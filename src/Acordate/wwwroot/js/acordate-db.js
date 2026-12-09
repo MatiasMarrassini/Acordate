@@ -15,7 +15,16 @@ function abrir() {
                 if (!db.objectStoreNames.contains("notas")) db.createObjectStore("notas", { keyPath: "id" });
                 if (!db.objectStoreNames.contains("config")) db.createObjectStore("config");
             };
-            req.onsuccess = () => resolve(req.result);
+            req.onblocked = () => {
+                dbPromise = null;
+                reject(new Error("La base está abierta en otra pestaña con una versión vieja. Cerrala y recargá."));
+            };
+            req.onsuccess = () => {
+                const db = req.result;
+                // Si otra pestaña necesita actualizar la base, se cierra esta conexión para no bloquearla.
+                db.onversionchange = () => { db.close(); dbPromise = null; };
+                resolve(db);
+            };
             req.onerror = () => { dbPromise = null; reject(req.error); };
         });
     }

@@ -1,7 +1,11 @@
+using System.Text.Json.Serialization;
+
 namespace Acordate.Models;
 
+[JsonConverter(typeof(JsonStringEnumConverter<Tema>))]
 public enum Tema { Sistema, Claro, Oscuro }
 
+[JsonConverter(typeof(JsonStringEnumConverter<VistaInicio>))]
 public enum VistaInicio { DosSemanas, Mes }
 
 /// <summary>Preferencias del usuario (diseño §13). Los valores por defecto son los del diseño.</summary>
