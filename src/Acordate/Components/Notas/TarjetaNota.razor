@@ -1,0 +1,38 @@
+@using Acordate.Services
+
+<article class="ac-card nota @ClaseColor" data-nota="@Nota.Id" @onclick="AlAbrir">
+    <button type="button" class="fijar @(Nota.Fijada ? "fijada" : "")" data-test="fijar-@Nota.Id"
+            aria-pressed="@(Nota.Fijada ? "true" : "false")" title="@(Nota.Fijada ? "Desfijar" : "Fijar arriba")"
+            @onclick="AlFijar" @onclick:stopPropagation="true">
+        <MudIcon Icon="@(Nota.Fijada ? Icons.Material.Filled.PushPin : Icons.Material.Outlined.PushPin)" Size="Size.Small" />
+    </button>
+    @if (!string.IsNullOrWhiteSpace(Nota.Titulo))
+    {
+        <div class="nota-titulo">@Nota.Titulo</div>
+    }
+    <div class="nota-cuerpo">
+        @foreach (var linea in FormatoNota.Lineas(Nota.Cuerpo))
+        {
+            if (linea.EsVineta)
+            {
+                <div class="vineta">@linea.Texto</div>
+            }
+            else if (string.IsNullOrWhiteSpace(linea.Texto))
+            {
+                <div class="vacia"></div>
+            }
+            else
+            {
+                <div>@linea.Texto</div>
+            }
+        }
+    </div>
+</article>
+
+@code {
+    [Parameter, EditorRequired] public Nota Nota { get; set; } = default!;
+    [Parameter] public EventCallback AlAbrir { get; set; }
+    [Parameter] public EventCallback AlFijar { get; set; }
+
+    private string ClaseColor => Nota.Color is { } c && NotasService.Colores.Contains(c) ? $"color-{c}" : "";
+}

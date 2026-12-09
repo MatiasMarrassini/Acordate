@@ -19,6 +19,13 @@
     --ac-barra-max: 220px;
     --ac-radio-panel: 12px;
     --ac-radio-card: 8px;
+
+    --ac-nota-rojo: #ffd6d1;
+    --ac-nota-naranja: #ffe2bd;
+    --ac-nota-amarillo: #fff3b0;
+    --ac-nota-verde: #d3f1df;
+    --ac-nota-azul: #d6e6ff;
+    --ac-nota-violeta: #e7dcff;
 }
 
 .tema-oscuro {
@@ -31,6 +38,12 @@
     --ac-hoy: #1c2b41;
     --ac-hoy-texto: #85b8ff;
     --ac-barra: #161a1d;
+    --ac-nota-rojo: #4a2826;
+    --ac-nota-naranja: #4a3520;
+    --ac-nota-amarillo: #4a4220;
+    --ac-nota-verde: #1f3d2c;
+    --ac-nota-azul: #1f3049;
+    --ac-nota-violeta: #352a4d;
 }
 
 html, body {

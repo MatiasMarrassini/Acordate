@@ -1,0 +1,211 @@
+using Acordate.Components.Notas;
+using Acordate.Models;
+using Acordate.Services;
+using Acordate.Storage;
+using Bunit;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+using MudBlazor;
+
+namespace Acordate.Tests.Components;
+
+public class NotasTests : MudBunitContext
+{
+    private readonly RepositorioEnMemoria<Nota> _repo = new();
+    private readonly FakeTimeProvider _tiempo = new(new DateTimeOffset(2026, 12, 9, 10, 0, 0, TimeSpan.Zero));
+    private readonly NotasService _svc;
+    private readonly IRenderedComponent<MudDialogProvider> _dialogos;
+
+    public NotasTests()
+    {
+        _svc = new NotasService(_repo, _tiempo);
+        Services.AddSingleton<TimeProvider>(_tiempo);
+        Services.AddSingleton(_svc);
+        Render<MudPopoverProvider>();
+        _dialogos = Render<MudDialogProvider>();
+    }
+
+    private Nota Guardar(string titulo, string cuerpo = "", bool fijada = false, string? color = null, int diasAtras = 1)
+    {
+        var fecha = new DateTime(2026, 12, 9, 10, 0, 0).AddDays(-diasAtras);
+        var n = new Nota { Id = Guid.NewGuid(), Titulo = titulo, Cuerpo = cuerpo, Fijada = fijada, Color = color, CreadoEn = fecha, ActualizadoEn = fecha };
+        _repo.GuardarAsync(n).GetAwaiter().GetResult();
+        return n;
+    }
+
+    // ---- TarjetaNota ----
+
+    [Fact]
+    public void Tarjeta_MuestraViñetasYTitulo()
+    {
+        var n = Guardar("Películas", "- Uncharted\n- La La Land");
+        var cut = Render<TarjetaNota>(p => p.Add(x => x.Nota, n));
+        Assert.Equal(2, cut.FindAll(".vineta").Count);
+        Assert.Equal("Películas", cut.Find(".nota-titulo").TextContent.Trim());
+    }
+
+    [Fact]
+    public void Tarjeta_ColorConocido_AplicaClase_DesconocidoNo()
+    {
+        var verde = Render<TarjetaNota>(p => p.Add(x => x.Nota, Guardar("A", color: "verde")));
+        Assert.Contains("color-verde", verde.Find("article").ClassList);
+        var raro = Render<TarjetaNota>(p => p.Add(x => x.Nota, Guardar("B", color: "fucsia")));
+        Assert.DoesNotContain(raro.Find("article").ClassList, c => c.StartsWith("color-"));
+    }
+
+    [Fact]
+    public void Tarjeta_Fijar_NoAbre()
+    {
+        var n = Guardar("A");
+        int abrir = 0, fijar = 0;
+        var cut = Render<TarjetaNota>(p => p.Add(x => x.Nota, n)
+            .Add(x => x.AlAbrir, () => abrir++)
+            .Add(x => x.AlFijar, () => fijar++));
+        cut.Find($"[data-test=fijar-{n.Id}]").Click();
+        Assert.Equal((0, 1), (abrir, fijar));
+    }
+
+    // ---- EditorNota ----
+
+    private void AbrirNueva() =>
+        _ = _dialogos.InvokeAsync(() => AbrirNota.NuevaAsync(Services.GetRequiredService<IDialogService>()));
+
+    private void AbrirExistente(Guid id) =>
+        _ = _dialogos.InvokeAsync(() => AbrirNota.EditarAsync(Services.GetRequiredService<IDialogService>(), id));
+
+    private AngleSharp.Dom.IElement En(string dataTest) => _dialogos.WaitForElement($"[data-test={dataTest}]");
+
+    private IReadOnlyList<Nota> Repo() => _repo.ObtenerTodosAsync().GetAwaiter().GetResult();
+
+    private void SinDialogo() => _dialogos.WaitForAssertion(() => Assert.Empty(_dialogos.FindAll(".mud-dialog")));
+
+    [Fact]
+    public void Editor_Nueva_CerrarSinEscribir_NoGuarda()
+    {
+        AbrirNueva();
+        En("listo").Click();
+        SinDialogo();
+        Assert.Empty(Repo());
+    }
+
+    [Fact]
+    public void Editor_EscribirYEsperarLaPausa_Guarda()
+    {
+        AbrirNueva();
+        En("titulo-nota").Input("Películas");
+        Assert.Empty(Repo());
+
+        _tiempo.Advance(EditorNota.Pausa);
+
+        _dialogos.WaitForAssertion(() => Assert.Equal("Películas", Assert.Single(Repo()).Titulo));
+        Assert.Single(_dialogos.FindAll(".mud-dialog"));
+    }
+
+    [Fact]
+    public void Editor_EscribirYCerrarEnseguida_Guarda()
+    {
+        AbrirNueva();
+        En("cuerpo-nota").Input("- Uncharted");
+        En("listo").Click();
+        SinDialogo();
+        Assert.Equal("- Uncharted", Assert.Single(Repo()).Cuerpo);
+    }
+
+    [Fact]
+    public void Editor_EscribirYCerrarConLaX_Guarda()
+    {
+        AbrirNueva();
+        En("titulo-nota").Input("Ideas regalos");
+        _dialogos.Find(".mud-dialog .mud-button-close").Click();
+        SinDialogo();
+        _dialogos.WaitForAssertion(() => Assert.Equal("Ideas regalos", Assert.Single(Repo()).Titulo));
+    }
+
+    [Fact]
+    public void Editor_BorrarTodoElTexto_EliminaLaNota()
+    {
+        var n = Guardar("Ideas", "- Libro");
+        AbrirExistente(n.Id);
+        En("titulo-nota").Input("");
+        En("cuerpo-nota").Input("");
+        En("listo").Click();
+        SinDialogo();
+        Assert.Empty(Repo());
+    }
+
+    [Fact]
+    public void Editor_ColorYFijar_SeGuardan()
+    {
+        var n = Guardar("Ideas");
+        AbrirExistente(n.Id);
+        En("color-azul").Click();
+        En("fijar-nota").Click();
+        En("listo").Click();
+        SinDialogo();
+        var g = Assert.Single(Repo());
+        Assert.Equal(("azul", true), (g.Color, g.Fijada));
+    }
+
+    // ---- Página ----
+
+    private IRenderedComponent<Acordate.Pages.Notas> Pagina() => Render<Acordate.Pages.Notas>();
+
+    [Fact]
+    public void Pagina_SinNotas_MuestraInvitacion()
+    {
+        var cut = Pagina();
+        cut.WaitForAssertion(() => Assert.Contains("Todavía no tenés notas", cut.Markup));
+        Assert.Empty(cut.FindAll("[data-nota]"));
+    }
+
+    [Fact]
+    public void Pagina_ConFijadas_SeccionesFijadasYOtras()
+    {
+        var fijada = Guardar("Películas", fijada: true, diasAtras: 5);
+        Guardar("Ideas regalos");
+        var cut = Pagina();
+        cut.WaitForAssertion(() => Assert.Equal(["Fijadas", "Otras"], cut.FindAll("h2").Select(h => h.TextContent.Trim())));
+        Assert.Equal(fijada.Id.ToString(), cut.Find("section [data-nota]").GetAttribute("data-nota"));
+    }
+
+    [Fact]
+    public void Pagina_Buscar_FiltraYSinResultados()
+    {
+        Guardar("Películas", "- Uncharted");
+        Guardar("Ideas regalos");
+        var cut = Pagina();
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("[data-nota]").Count));
+
+        cut.Find("[data-test=buscar-notas]").Input("pelicula");
+        Assert.Single(cut.FindAll("[data-nota]"));
+
+        cut.Find("[data-test=buscar-notas]").Input("zzz");
+        Assert.Empty(cut.FindAll("[data-nota]"));
+        Assert.Contains("No hay notas que coincidan.", cut.Markup);
+    }
+
+    [Fact]
+    public void Pagina_NuevaNota_AlGuardar_ApareceEnLaGrilla()
+    {
+        var cut = Pagina();
+        cut.Find("[data-test=nueva-nota]").Click();
+        En("titulo-nota").Input("Películas");
+        En("listo").Click();
+        cut.WaitForAssertion(() => Assert.Contains("Películas", cut.Find("[data-nota]").TextContent));
+    }
+
+    [Fact]
+    public void Pagina_FijarDesdeLaTarjeta_LaSubeAFijadas()
+    {
+        Guardar("Películas");
+        var ideas = Guardar("Ideas regalos", diasAtras: 3);
+        var cut = Pagina();
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("[data-nota]").Count));
+
+        cut.Find($"[data-test=fijar-{ideas.Id}]").Click();
+
+        cut.WaitForAssertion(() => Assert.Equal(["Fijadas", "Otras"], cut.FindAll("h2").Select(h => h.TextContent.Trim())));
+        Assert.Equal(ideas.Id.ToString(), cut.Find("section [data-nota]").GetAttribute("data-nota"));
+    }
+}

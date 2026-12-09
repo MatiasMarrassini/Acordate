@@ -1,0 +1,22 @@
+.nota { position: relative; cursor: pointer; display: flex; flex-direction: column; gap: 6px;
+        box-shadow: 0 1px 1px rgba(9, 30, 66, .15); color: var(--ac-texto); }
+.nota:hover { border-color: var(--ac-hoy-texto); }
+.nota-titulo { font-size: 15px; font-weight: 600; padding-right: 26px; word-break: break-word; }
+.nota-cuerpo { font-size: 14px; line-height: 1.4; max-height: 260px; overflow: hidden; word-break: break-word;
+               position: relative;
+               -webkit-mask-image: linear-gradient(to bottom, #000 220px, transparent 260px);
+               mask-image: linear-gradient(to bottom, #000 220px, transparent 260px); }
+.vineta { padding-left: 16px; position: relative; }
+.vineta::before { content: "•"; position: absolute; left: 3px; }
+.nota-cuerpo > div { white-space: pre-wrap; }
+.vacia { height: .6em; }
+.fijar { position: absolute; top: 6px; right: 6px; border: none; background: transparent; color: var(--ac-texto2);
+         border-radius: 50%; width: 28px; height: 28px; display: grid; place-items: center; cursor: pointer; opacity: 0; }
+.nota:hover .fijar, .fijar:focus-visible, .fijar.fijada { opacity: 1; }
+.fijar:hover { background: rgba(9, 30, 66, .08); color: var(--ac-texto); }
+.nota.color-rojo { background: var(--ac-nota-rojo); }
+.nota.color-naranja { background: var(--ac-nota-naranja); }
+.nota.color-amarillo { background: var(--ac-nota-amarillo); }
+.nota.color-verde { background: var(--ac-nota-verde); }
+.nota.color-azul { background: var(--ac-nota-azul); }
+.nota.color-violeta { background: var(--ac-nota-violeta); }

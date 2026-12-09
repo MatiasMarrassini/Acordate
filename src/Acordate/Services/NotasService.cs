@@ -1,0 +1,63 @@
+using Acordate.Models;
+using Acordate.Storage;
+
+namespace Acordate.Services;
+
+/// <summary>Notas rápidas estilo Keep (diseño §10): se guardan solas y una nota vacía no queda.</summary>
+public sealed class NotasService(IRepositorio<Nota> repo, TimeProvider tiempo)
+{
+    public static readonly IReadOnlyList<string> Colores = ["rojo", "naranja", "amarillo", "verde", "azul", "violeta"];
+
+    public event Action? Cambio;
+
+    private DateTime Ahora => tiempo.GetLocalNow().DateTime;
+
+    public async Task<IReadOnlyList<Nota>> ObtenerTodasAsync() =>
+        FormatoNota.Ordenar(await repo.ObtenerTodosAsync());
+
+    public Task<Nota?> ObtenerAsync(Guid id) => repo.ObtenerAsync(id);
+
+    /// <summary>Una nota en memoria; no se guarda hasta que tenga texto.</summary>
+    public Nota Nueva()
+    {
+        var ahora = Ahora;
+        return new Nota { Id = Guid.NewGuid(), CreadoEn = ahora, ActualizadoEn = ahora };
+    }
+
+    public async Task GuardarAsync(Nota nota)
+    {
+        if (string.IsNullOrWhiteSpace(nota.Titulo) && string.IsNullOrWhiteSpace(nota.Cuerpo))
+        {
+            // Como en Keep: vaciar una nota la elimina, y una nueva vacía nunca se guarda.
+            if (await repo.ObtenerAsync(nota.Id) is null) return;
+            await repo.BorrarAsync(nota.Id);
+            Cambio?.Invoke();
+            return;
+        }
+
+        nota.ActualizadoEn = Ahora;
+        if (nota.Color is not null && !Colores.Contains(nota.Color)) nota.Color = null;
+        await repo.GuardarAsync(nota);
+        Cambio?.Invoke();
+    }
+
+    public Task FijarAsync(Guid id, bool fijada) => ModificarAsync(id, n => n.Fijada = fijada);
+
+    public Task CambiarColorAsync(Guid id, string? color) =>
+        ModificarAsync(id, n => n.Color = color is not null && Colores.Contains(color) ? color : null);
+
+    public async Task BorrarAsync(Guid id)
+    {
+        await repo.BorrarAsync(id);
+        Cambio?.Invoke();
+    }
+
+    /// <summary>Fijar y el color no cuentan como edición: no tocan ActualizadoEn.</summary>
+    private async Task ModificarAsync(Guid id, Action<Nota> cambio)
+    {
+        if (await repo.ObtenerAsync(id) is not { } n) return;
+        cambio(n);
+        await repo.GuardarAsync(n);
+        Cambio?.Invoke();
+    }
+}

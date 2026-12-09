@@ -28,6 +28,7 @@ builder.Services.AddSingleton<ITemaDom, TemaDomJs>();
 builder.Services.AddSingleton<TemaService>();
 builder.Services.AddSingleton<BackupService>();
 builder.Services.AddSingleton<RecordatoriosService>();
+builder.Services.AddSingleton<NotasService>();
 builder.Services.AddSingleton<IAlmacenEstadoAvisos, AlmacenEstadoAvisosIndexedDb>();
 builder.Services.AddSingleton<INotificadorNavegador, NotificadorJs>();
 builder.Services.AddSingleton<NotificacionesService>();

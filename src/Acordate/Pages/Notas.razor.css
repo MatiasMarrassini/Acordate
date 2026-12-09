@@ -1,0 +1,13 @@
+.encabezado { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+.encabezado .titulo-pagina { margin: 0; }
+.controles { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.buscar { font: inherit; font-size: 14px; padding: 7px 12px; border-radius: 6px; border: none; width: 260px; max-width: 60vw;
+          background: rgba(255, 255, 255, .9); color: #172b4d; }
+.buscar:focus { outline: 2px solid #fff; background: #fff; }
+.vb { font: inherit; font-size: 13px; padding: 7px 12px; border-radius: 6px; border: none;
+      background: rgba(255, 255, 255, .18); color: #fff; cursor: pointer; }
+.vb:hover { background: rgba(255, 255, 255, .28); }
+h2 { color: rgba(255, 255, 255, .85); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; margin: 8px 0 8px 2px; }
+.grilla { columns: 240px; column-gap: 12px; margin-bottom: 16px; }
+.grilla ::deep .nota { break-inside: avoid; margin-bottom: 12px; }
+.vacio { color: var(--ac-texto2); }

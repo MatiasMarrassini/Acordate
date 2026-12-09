@@ -1,0 +1,139 @@
+@using System.Text.Json
+@using Acordate.Services
+@implements IAsyncDisposable
+@inject NotasService Svc
+@inject TimeProvider Tiempo
+@inject IDialogService Dialogos
+
+<MudDialog>
+    <DialogContent>
+        @if (_n is not null)
+        {
+            <input class="editor-titulo" data-test="titulo-nota" placeholder="Título" value="@_n.Titulo"
+                   @oninput="e => Escribir(t => _n.Titulo = t, e)" />
+            <textarea class="editor-cuerpo" data-test="cuerpo-nota" rows="6"
+                      placeholder="Escribí una nota… (las líneas con - son viñetas)" value="@_n.Cuerpo"
+                      @oninput="e => Escribir(t => _n.Cuerpo = t, e)"></textarea>
+        }
+    </DialogContent>
+    <DialogActions>
+        @if (_n is not null)
+        {
+            <div class="colores" role="group" aria-label="Color">
+                <button type="button" class="color ninguno" data-test="color-ninguno" title="Sin color"
+                        aria-pressed="@(_n.Color is null ? "true" : "false")" @onclick="() => ColorAsync(null)"></button>
+                @foreach (var c in NotasService.Colores)
+                {
+                    var clave = c;
+                    <button type="button" class="color" data-test="color-@clave" title="@clave" style="background:var(--ac-nota-@clave)"
+                            aria-pressed="@(_n.Color == clave ? "true" : "false")" @onclick="() => ColorAsync(clave)"></button>
+                }
+            </div>
+            <MudIconButton Icon="@(_n.Fijada ? Icons.Material.Filled.PushPin : Icons.Material.Outlined.PushPin)"
+                           aria-label="@(_n.Fijada ? "Desfijar" : "Fijar arriba")" data-test="fijar-nota" OnClick="FijarAsync" />
+            @if (_existe)
+            {
+                <MudIconButton Icon="@Icons.Material.Outlined.Delete" aria-label="Borrar" data-test="borrar-nota" OnClick="BorrarAsync" />
+            }
+            <MudSpacer />
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" data-test="listo" OnClick="ListoAsync">Listo</MudButton>
+        }
+    </DialogActions>
+</MudDialog>
+
+@code {
+    public static readonly TimeSpan Pausa = TimeSpan.FromMilliseconds(600);
+
+    [CascadingParameter] public IMudDialogInstance MudDialog { get; set; } = default!;
+    [Parameter] public Guid? Id { get; set; }
+
+    private Nota? _n;
+    private bool _existe;
+    private bool _pendiente;
+    private ITimer? _timer;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Id is { } id)
+        {
+            _n = Copia(await Svc.ObtenerAsync(id));
+            _existe = _n is not null;
+            if (_n is null) MudDialog.Cancel();
+        }
+        else
+        {
+            _n = Svc.Nueva();
+        }
+    }
+
+    // El editor trabaja sobre una copia: el repo en memoria comparte instancias, IndexedDB no.
+    private static Nota? Copia(Nota? n) => n is null ? null : JsonSerializer.Deserialize<Nota>(JsonSerializer.Serialize(n));
+
+    private void Escribir(Action<string> asignar, ChangeEventArgs e)
+    {
+        asignar(e.Value?.ToString() ?? "");
+        _pendiente = true;
+        _timer?.Dispose();
+        _timer = Tiempo.CreateTimer(_ => InvokeAsync(GuardarPendienteAsync), null, Pausa, Timeout.InfiniteTimeSpan);
+    }
+
+    private async Task GuardarPendienteAsync()
+    {
+        if (!_pendiente || _n is null) return;
+        _pendiente = false;
+        _timer?.Dispose();
+        _timer = null;
+        await Svc.GuardarAsync(Copia(_n)!);
+        _existe = !string.IsNullOrWhiteSpace(_n.Titulo) || !string.IsNullOrWhiteSpace(_n.Cuerpo);
+        StateHasChanged();
+    }
+
+    private Task FijarAsync()
+    {
+        _n!.Fijada = !_n.Fijada;
+        return AplicarAsync(() => Svc.FijarAsync(_n.Id, _n.Fijada));
+    }
+
+    private Task ColorAsync(string? color)
+    {
+        _n!.Color = color;
+        return AplicarAsync(() => Svc.CambiarColorAsync(_n.Id, color));
+    }
+
+    // Con texto pendiente, fijar o el color viajan con ese guardado: si fueran aparte, la lectura del
+    // servicio podría cruzarse con el guardado automático y pisar el texto nuevo con el viejo.
+    private async Task AplicarAsync(Func<Task> soloEsto)
+    {
+        if (_pendiente) await GuardarPendienteAsync();
+        else if (_existe) await soloEsto();
+    }
+
+    private async Task ListoAsync()
+    {
+        await GuardarPendienteAsync();
+        MudDialog.Close();
+    }
+
+    private async Task BorrarAsync()
+    {
+        var nombre = string.IsNullOrWhiteSpace(_n!.Titulo) ? "esta nota" : _n.Titulo.Trim();
+        var ok = await Dialogos.ShowMessageBoxAsync("Borrar nota", $"Se va a borrar «{nombre}». No se puede deshacer.",
+            yesText: "Borrar", cancelText: "Cancelar");
+        if (ok != true) return;
+        _pendiente = false;
+        _timer?.Dispose();
+        await Svc.BorrarAsync(_n.Id);
+        MudDialog.Close();
+    }
+
+    /// <summary>Cerrar con la X, Escape o click afuera también guarda lo último escrito.</summary>
+    public async ValueTask DisposeAsync()
+    {
+        _timer?.Dispose();
+        if (_pendiente && _n is not null)
+        {
+            _pendiente = false;
+            await Svc.GuardarAsync(Copia(_n)!);
+        }
+    }
+}
