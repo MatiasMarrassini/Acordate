@@ -120,7 +120,7 @@ public class InicioTests : MudBunitContext
     }
 
     [Fact]
-    public async Task RutinaHoy_Tildar_GuardaHechoSoloPorHoy()
+    public void RutinaHoy_Tildar_GuardaHechoSoloPorHoy()
     {
         var r = Guardar("Sacar la basura", null, TipoRecordatorio.Rutina, hora: new(8, 0));
         var cut = Render<PanelRutinaHoy>(p => p.Add(c => c.Recordatorios, Activos()).Add(c => c.Hoy, Hoy));
@@ -130,7 +130,6 @@ public class InicioTests : MudBunitContext
         cut.WaitForAssertion(() => Assert.Equal([Hoy], _repo.ObtenerAsync(r.Id).GetAwaiter().GetResult()!.DiasCompletados));
         cut.Render(p => p.Add(c => c.Recordatorios, Activos()));
         Assert.Contains("hecha", cut.Find($"[data-rutina-hoy='{r.Id}'] .rutina-titulo").ClassName);
-        await Task.CompletedTask;
     }
 
     [Fact]
@@ -180,6 +179,23 @@ public class InicioTests : MudBunitContext
 
         _dialogos.WaitForAssertion(() =>
             Assert.Equal("Turno médico", _dialogos.Find("input[data-test=titulo]").GetAttribute("value")));
+    }
+
+    [Fact]
+    public async Task Inicio_AlCrearUnRecordatorio_AparecenSuChipYSuCardSinRecargar()
+    {
+        var cut = Render<Acordate.Pages.Inicio>();
+        cut.WaitForAssertion(() => Assert.Equal(14, cut.FindAll(".celda").Count));
+
+        var nuevo = RecordatorioFactory.Crear(TipoRecordatorio.Importante, "Turno dentista", Ahora);
+        nuevo.Fecha = new DateOnly(2026, 12, 15);
+        await cut.InvokeAsync(() => _svc.CrearAsync(nuevo));
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Single(cut.FindAll($"[data-evento='{nuevo.Id}']"));
+            Assert.Single(cut.FindAll($"[data-importante='{nuevo.Id}']"));
+        });
     }
 
     [Fact]

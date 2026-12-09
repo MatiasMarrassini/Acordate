@@ -45,7 +45,8 @@
         // La vista por defecto sale de Configuración; cambiarla acá no la guarda.
         _vista = Cfg.Actual.VistaInicio;
         Cfg.Cambio += Refrescar;
-        // Cambio también llega al pasar la medianoche (TareasPeriodicas): se recalcula "hoy".
+        // Cualquier cambio en los recordatorios (diálogo, tildar, archivado automático) recarga los datos.
+        // "Hoy" se recalcula en cada render; el reloj de un minuto cubre el paso de la medianoche.
         Svc.Cambio += Recargar;
         // La pestaña queda abierta todo el día: el saludo y la fecha se actualizan solos.
         _reloj = Tiempo.CreateTimer(_ => Refrescar(), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));

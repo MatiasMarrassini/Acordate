@@ -31,16 +31,18 @@ public static class AgendaInicio
         var porDia = new Dictionary<DateOnly, List<Recordatorio>>();
         foreach (var r in todos)
         {
-            if (r.Archivado || r.Tipo == TipoRecordatorio.Rutina || r.Estado == EstadoTablero.Finalizado || r.Fecha is not { } fecha)
+            if (r.Archivado || r.Tipo == TipoRecordatorio.Rutina || r.Estado == EstadoTablero.Finalizado)
                 continue;
 
             if (r.Repeticion is null)
             {
-                if (fecha >= desde && fecha <= hasta) Agregar(fecha, r);
+                if (r.Fecha is { } fecha && fecha >= desde && fecha <= hasta) Agregar(fecha, r);
                 continue;
             }
 
-            for (var d = fecha > desde ? fecha : desde; d <= hasta; d = d.AddDays(1))
+            // Un repetido sin fecha arranca el día que se creó (la misma regla que usan Recurrencia y los avisos).
+            var inicio = r.Fecha ?? DateOnly.FromDateTime(r.CreadoEn);
+            for (var d = inicio > desde ? inicio : desde; d <= hasta; d = d.AddDays(1))
                 if (Recurrencia.OcurreEn(r, d)) Agregar(d, r);
         }
 

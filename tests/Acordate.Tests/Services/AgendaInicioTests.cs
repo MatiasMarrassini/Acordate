@@ -99,6 +99,17 @@ public class AgendaInicioTests
     }
 
     [Fact]
+    public void Eventos_RepetidoSinFecha_ArrancaElDiaQueSeCreo()
+    {
+        var r = R("Pagar alquiler", null, rep: new Repeticion(FrecuenciaRepeticion.Semanal, [DayOfWeek.Wednesday]));
+        r.CreadoEn = new DateTime(2026, 12, 9, 10, 0, 0);   // miércoles
+
+        var ev = AgendaInicio.EventosPorDia([r], Desde, Hasta);
+
+        Assert.Equal([new DateOnly(2026, 12, 9), new DateOnly(2026, 12, 16)], ev.Keys.Order());
+    }
+
+    [Fact]
     public void Eventos_MensualDia31_EnFebreroCaeEl28()
     {
         var r = R("Pagar alquiler", new(2027, 1, 31), rep: new Repeticion(FrecuenciaRepeticion.Mensual, DiaDelMes: 31));
