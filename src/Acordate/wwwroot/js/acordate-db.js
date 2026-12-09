@@ -1,0 +1,86 @@
+// Acceso a IndexedDB para Acordate. Base "acordate", versión 1.
+const NOMBRE_DB = "acordate";
+const VERSION_DB = 1;
+const CLAVE_CONFIG = "app";
+
+let dbPromise = null;
+
+function abrir() {
+    if (!dbPromise) {
+        dbPromise = new Promise((resolve, reject) => {
+            const req = indexedDB.open(NOMBRE_DB, VERSION_DB);
+            req.onupgradeneeded = () => {
+                const db = req.result;
+                if (!db.objectStoreNames.contains("recordatorios")) db.createObjectStore("recordatorios", { keyPath: "id" });
+                if (!db.objectStoreNames.contains("notas")) db.createObjectStore("notas", { keyPath: "id" });
+                if (!db.objectStoreNames.contains("config")) db.createObjectStore("config");
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => { dbPromise = null; reject(req.error); };
+        });
+    }
+    return dbPromise;
+}
+
+function promesa(req) {
+    return new Promise((resolve, reject) => {
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+    });
+}
+
+function fin(tx) {
+    return new Promise((resolve, reject) => {
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error);
+    });
+}
+
+export async function getAll(store) {
+    const db = await abrir();
+    return promesa(db.transaction(store).objectStore(store).getAll());
+}
+
+export async function get(store, id) {
+    const db = await abrir();
+    const r = await promesa(db.transaction(store).objectStore(store).get(id));
+    return r ?? null;
+}
+
+export async function put(store, obj) {
+    const db = await abrir();
+    const tx = db.transaction(store, "readwrite");
+    tx.objectStore(store).put(obj);
+    await fin(tx);
+}
+
+export async function remove(store, id) {
+    const db = await abrir();
+    const tx = db.transaction(store, "readwrite");
+    tx.objectStore(store).delete(id);
+    await fin(tx);
+}
+
+// Reemplaza todo en una sola transacción: si algo falla, no se pierde nada.
+export async function replaceAll(store, arr) {
+    const db = await abrir();
+    const tx = db.transaction(store, "readwrite");
+    const os = tx.objectStore(store);
+    os.clear();
+    for (const obj of arr) os.put(obj);
+    await fin(tx);
+}
+
+export async function getConfig() {
+    const db = await abrir();
+    const r = await promesa(db.transaction("config").objectStore("config").get(CLAVE_CONFIG));
+    return r ?? null;
+}
+
+export async function putConfig(obj) {
+    const db = await abrir();
+    const tx = db.transaction("config", "readwrite");
+    tx.objectStore("config").put(obj, CLAVE_CONFIG);
+    await fin(tx);
+}

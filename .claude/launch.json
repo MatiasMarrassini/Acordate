@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "acordate",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": ["run", "--project", "src/Acordate", "--launch-profile", "http", "--no-launch-browser"],
+      "port": 5278
+    }
+  ]
+}
