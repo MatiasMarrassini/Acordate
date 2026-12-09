@@ -1,5 +1,7 @@
 @page "/recordatorios"
 @using Acordate.Components.Recordatorios
+@inject IDialogService Dialogos
+@inject NavigationManager Nav
 
 <PageTitle>Recordatorios · Acordate</PageTitle>
 
@@ -35,7 +37,25 @@
 
     private string _vista = "tablero";
 
-    private Task NuevoAsync() => Task.CompletedTask;
+    private Task NuevoAsync() => AbrirRecordatorio.NuevoAsync(Dialogos, TipoRecordatorio.Importante);
 
-    private Task EditarAsync(Guid id) => Task.CompletedTask;
+    private Task EditarAsync(Guid id) => AbrirRecordatorio.EditarAsync(Dialogos, id);
+
+    private Guid? _abrirPendiente;
+
+    // Viene de una notificación (?abrir={id}): se abre después de renderizar, cuando el proveedor de diálogos ya está listo.
+    protected override void OnParametersSet()
+    {
+        if (Abrir is { } id) _abrirPendiente = id;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_abrirPendiente is not { } id) return;
+
+        _abrirPendiente = null;
+        // MudBlazor cierra los diálogos cuando cambia la dirección: se limpia ?abrir recién al cerrarlo.
+        await EditarAsync(id);
+        Nav.NavigateTo("recordatorios", replace: true);
+    }
 }

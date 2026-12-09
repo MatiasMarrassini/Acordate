@@ -1,0 +1,274 @@
+@using System.Text.Json
+@using Acordate.Services
+@inject RecordatoriosService Svc
+@inject ConfiguracionService Cfg
+@inject TimeProvider Tiempo
+
+<MudDialog>
+    <DialogContent>
+        @if (_r is null)
+        {
+            <MudProgressLinear Indeterminate="true" />
+        }
+        else
+        {
+            <div class="detalle">
+                <MudTextField T="string" Label="Título" Variant="Variant.Outlined" data-test="titulo" AutoFocus="@(Id is null)"
+                              Value="@_r.Titulo" ValueChanged="CambiarTitulo"
+                              Error="_errorTitulo" ErrorText="Poné un título" />
+
+                <MudTextField T="string" Label="Descripción" Variant="Variant.Outlined" Lines="2" Sizing="InputSizing.Auto" data-test="descripcion"
+                              @bind-Value="_r.Descripcion" />
+
+                <div>
+                    <p class="etiqueta">Tipo</p>
+                    <div class="opciones" role="radiogroup" aria-label="Tipo">
+                        @foreach (var tipo in Enum.GetValues<TipoRecordatorio>())
+                        {
+                            <button type="button" class="opcion @(_r.Tipo == tipo ? "elegida" : "")" role="radio" aria-checked="@(_r.Tipo == tipo)"
+                                    data-test="tipo-@tipo" @onclick="() => CambiarTipo(tipo)">@tipo</button>
+                        }
+                    </div>
+                </div>
+
+                <div>
+                    <p class="etiqueta">Importancia</p>
+                    <div class="opciones" role="radiogroup" aria-label="Importancia">
+                        @foreach (var imp in Enum.GetValues<Importancia>())
+                        {
+                            <button type="button" class="opcion @(_r.Importancia == imp ? "elegida" : "")" role="radio" aria-checked="@(_r.Importancia == imp)"
+                                    data-test="importancia-@imp" @onclick="() => _r.Importancia = imp">
+                                <span class="punto" style="background:@PresentacionRecordatorio.VariableColor(imp)"></span>
+                                @PresentacionRecordatorio.TextoImportancia(imp)
+                            </button>
+                        }
+                    </div>
+                </div>
+
+                <div class="fila">
+                    <MudDatePicker Label="Fecha" Variant="Variant.Outlined" Editable="true" Placeholder="dd/mm/aaaa" data-test="fecha" DateFormat="dd/MM/yyyy"
+                                   Date="@_r.Fecha?.ToDateTime(TimeOnly.MinValue)"
+                                   DateChanged="@(d => _r.Fecha = d is null ? null : DateOnly.FromDateTime(d.Value))" />
+                    @if (_r.Fecha is not null)
+                    {
+                        <button type="button" class="enlace" data-test="quitar-fecha" @onclick="() => _r.Fecha = null">Quitar fecha</button>
+                    }
+                </div>
+
+                <div class="fila">
+                    <MudTimePicker Label="Hora" Variant="Variant.Outlined" AmPm="false" TimeFormat="HH:mm" Editable="true" Placeholder="hh:mm" data-test="hora"
+                                   Time="@_r.Hora?.ToTimeSpan()"
+                                   TimeChanged="@(t => { _r.Hora = t is null ? null : TimeOnly.FromTimeSpan(t.Value); _errorHora = false; })" />
+                    @if (_r.Hora is not null)
+                    {
+                        <button type="button" class="enlace" data-test="todo-el-dia" @onclick="() => _r.Hora = null">Todo el día</button>
+                    }
+                </div>
+                @if (_errorHora)
+                {
+                    <p class="error">Las rutinas necesitan una hora</p>
+                }
+
+                <div>
+                    <p class="etiqueta">Repetición</p>
+                    <div class="opciones" role="radiogroup" aria-label="Repetición">
+                        @foreach (var (clave, texto) in OpcionesRepeticion)
+                        {
+                            var deshabilitada = clave == "Ninguna" && _r.Tipo == TipoRecordatorio.Rutina;
+                            <button type="button" class="opcion @(ClaveRepeticion == clave ? "elegida" : "")" role="radio" aria-checked="@(ClaveRepeticion == clave)"
+                                    data-test="repeticion-@clave" disabled="@deshabilitada" @onclick="() => CambiarRepeticion(clave)">@texto</button>
+                        }
+                    </div>
+                    @if (_r.Repeticion?.Frecuencia == FrecuenciaRepeticion.Semanal)
+                    {
+                        <div class="opciones dias">
+                            @foreach (var (dia, texto) in Dias)
+                            {
+                                var elegido = _r.Repeticion.Dias?.Contains(dia) ?? false;
+                                <button type="button" class="opcion chico @(elegido ? "elegida" : "")" aria-pressed="@elegido"
+                                        data-test="dia-@dia" @onclick="() => AlternarDia(dia)">@texto</button>
+                            }
+                        </div>
+                    }
+                    @if (_errorDias)
+                    {
+                        <p class="error">Elegí al menos un día</p>
+                    }
+                </div>
+
+                <div class="fila">
+                    <MudSwitch T="bool" @bind-Value="_r.Notificar" Label="Avisarme" Color="Color.Primary" data-test="notificar" />
+                    @if (_r.Notificar)
+                    {
+                        <MudSelect T="AvisoAnticipado" Label="Cuándo" Variant="Variant.Outlined" Dense data-test="aviso"
+                                   @bind-Value="_r.AvisoAnticipado">
+                            @foreach (var (aviso, texto) in OpcionesAviso)
+                            {
+                                <MudSelectItem Value="aviso">@texto</MudSelectItem>
+                            }
+                        </MudSelect>
+                    }
+                </div>
+
+                <div>
+                    <MudSwitch T="bool" Value="false" Disabled Label="Enviar a Google Calendar" data-test="google" />
+                    <p class="ayuda">Disponible cuando conectes Google (próximamente).</p>
+                </div>
+
+                @if (Id is not null)
+                {
+                    <div class="historial">
+                        <p class="etiqueta">Historial de avances</p>
+                        <div class="nuevo-avance">
+                            <input data-test="avance" placeholder="Agregar avance" @bind="_textoAvance" @bind:event="oninput"
+                                   @onkeydown="TeclaAvanceAsync" />
+                            <button type="button" class="opcion chico" @onclick="AgregarAvanceAsync">Agregar</button>
+                        </div>
+                        <ul data-test="historial">
+                            @foreach (var a in _r.Historial.OrderByDescending(a => a.Fecha))
+                            {
+                                <li><span class="fecha-avance">@a.Fecha.ToString("dd/MM HH:mm")</span> @a.Texto</li>
+                            }
+                        </ul>
+                    </div>
+                }
+            </div>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => MudDialog.Cancel()">Cancelar</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" data-test="guardar" OnClick="GuardarAsync">Guardar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] public IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter] public Guid? Id { get; set; }
+    [Parameter] public TipoRecordatorio TipoInicial { get; set; } = TipoRecordatorio.Importante;
+    [Parameter] public DateOnly? FechaInicial { get; set; }
+
+    private static readonly (string Clave, string Texto)[] OpcionesRepeticion =
+        [("Ninguna", "Sin repetir"), ("Diaria", "Diaria"), ("Semanal", "Semanal"), ("Mensual", "Mensual")];
+
+    private static readonly (DayOfWeek Dia, string Texto)[] Dias =
+    [
+        (DayOfWeek.Monday, "Lun"), (DayOfWeek.Tuesday, "Mar"), (DayOfWeek.Wednesday, "Mié"), (DayOfWeek.Thursday, "Jue"),
+        (DayOfWeek.Friday, "Vie"), (DayOfWeek.Saturday, "Sáb"), (DayOfWeek.Sunday, "Dom"),
+    ];
+
+    private static readonly (AvisoAnticipado Aviso, string Texto)[] OpcionesAviso =
+    [
+        (AvisoAnticipado.EnElMomento, "En el momento"), (AvisoAnticipado.Minutos5, "5 min antes"),
+        (AvisoAnticipado.Minutos15, "15 min antes"), (AvisoAnticipado.Hora1, "1 hora antes"), (AvisoAnticipado.Dia1, "1 día antes"),
+    ];
+
+    private Recordatorio? _r;
+    private bool _errorTitulo, _errorHora, _errorDias;
+    private string _textoAvance = "";
+
+    private DateTime Ahora => Tiempo.GetLocalNow().DateTime;
+
+    private string ClaveRepeticion => _r?.Repeticion?.Frecuencia.ToString() ?? "Ninguna";
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Id is { } id)
+        {
+            // Se edita una copia: si se cancela, lo guardado no cambia.
+            _r = Copiar(await Svc.ObtenerAsync(id));
+            if (_r is null) MudDialog.Cancel();
+            return;
+        }
+
+        _r = Nuevo(TipoInicial, "");
+        if (FechaInicial is not null) _r.Fecha = FechaInicial;
+    }
+
+    private static Recordatorio? Copiar(Recordatorio? r) =>
+        r is null ? null : JsonSerializer.Deserialize<Recordatorio>(JsonSerializer.Serialize(r));
+
+    private Recordatorio Nuevo(TipoRecordatorio tipo, string titulo)
+    {
+        var r = RecordatorioFactory.Crear(tipo, titulo, Ahora);
+        r.AvisoAnticipado = Cfg.Actual.AvisoPorDefecto;
+        return r;
+    }
+
+    private void CambiarTitulo(string? titulo)
+    {
+        _r!.Titulo = titulo ?? "";
+        if (!string.IsNullOrWhiteSpace(titulo)) _errorTitulo = false;
+    }
+
+    private void CambiarTipo(TipoRecordatorio tipo)
+    {
+        if (_r is null || _r.Tipo == tipo) return;
+
+        if (Id is not null)
+        {
+            // Al editar, cambiar el tipo no toca el resto de los campos.
+            _r.Tipo = tipo;
+            if (tipo == TipoRecordatorio.Rutina && _r.Repeticion is null) _r.Repeticion = new Repeticion(FrecuenciaRepeticion.Diaria);
+            return;
+        }
+
+        // Al crear, el tipo vuelve a aplicar sus valores por defecto, conservando lo que ya se escribió.
+        var nuevo = Nuevo(tipo, _r.Titulo);
+        nuevo.Descripcion = _r.Descripcion;
+        nuevo.Fecha = _r.Fecha ?? nuevo.Fecha;
+        _r = nuevo;
+        _errorHora = _errorDias = false;
+    }
+
+    private void CambiarRepeticion(string clave)
+    {
+        _errorDias = false;
+        _r!.Repeticion = clave switch
+        {
+            "Diaria" => new Repeticion(FrecuenciaRepeticion.Diaria),
+            "Semanal" => new Repeticion(FrecuenciaRepeticion.Semanal, []),
+            "Mensual" => new Repeticion(FrecuenciaRepeticion.Mensual),
+            _ => null,
+        };
+    }
+
+    private void AlternarDia(DayOfWeek dia)
+    {
+        var dias = _r!.Repeticion?.Dias?.ToList() ?? [];
+        if (!dias.Remove(dia)) dias.Add(dia);
+        _r.Repeticion = new Repeticion(FrecuenciaRepeticion.Semanal, dias.OrderBy(d => ((int)d + 6) % 7).ToList());
+        if (dias.Count > 0) _errorDias = false;
+    }
+
+    private async Task TeclaAvanceAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await AgregarAvanceAsync();
+    }
+
+    private async Task AgregarAvanceAsync()
+    {
+        if (_r is null || string.IsNullOrWhiteSpace(_textoAvance)) return;
+
+        // El avance se guarda enseguida (aunque después se cancele la edición).
+        await Svc.AgregarAvanceAsync(_r.Id, _textoAvance);
+        _textoAvance = "";
+        if (await Svc.ObtenerAsync(_r.Id) is { } guardado) _r.Historial = [.. guardado.Historial];
+    }
+
+    private async Task GuardarAsync()
+    {
+        if (_r is null) return;
+
+        _errorTitulo = string.IsNullOrWhiteSpace(_r.Titulo);
+        _errorHora = _r.Tipo == TipoRecordatorio.Rutina && _r.Hora is null;
+        _errorDias = _r.Repeticion is { Frecuencia: FrecuenciaRepeticion.Semanal, Dias: null or { Count: 0 } };
+        if (_errorTitulo || _errorHora || _errorDias) return;
+
+        _r.Titulo = _r.Titulo.Trim();
+        if (Id is null) await Svc.CrearAsync(_r);
+        else await Svc.GuardarAsync(_r);
+
+        MudDialog.Close(DialogResult.Ok(true));
+    }
+}
