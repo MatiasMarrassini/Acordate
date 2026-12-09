@@ -1,0 +1,8 @@
+.archivo { max-width: 720px; display: flex; flex-direction: column; gap: 8px; }
+.buscador { font: inherit; font-size: 14px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--ac-linea); background: var(--ac-card); color: var(--ac-texto); margin-bottom: 4px; }
+.vacio { color: var(--ac-texto2); margin: 8px 0; }
+.fila { display: flex; align-items: center; gap: 8px; }
+.texto { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.archivo-titulo { color: var(--ac-texto); font-size: 14px; }
+.finalizado { color: var(--ac-texto2); font-size: 12px; }
+.opcion.chico { padding: 6px 10px; font-size: 13px; }

@@ -23,10 +23,10 @@
         <Tablero AlAbrir="EditarAsync" />
         break;
     case "rutinas":
-        <div class="ac-panel">Próximamente.</div>
+        <ListaRutinas />
         break;
     default:
-        <div class="ac-panel">Próximamente.</div>
+        <VistaArchivo />
         break;
 }
 
@@ -34,6 +34,7 @@
     private static readonly (string Vista, string Texto)[] Vistas = [("tablero", "Tablero"), ("rutinas", "Rutinas"), ("archivo", "Archivo")];
 
     [SupplyParameterFromQuery] public Guid? Abrir { get; set; }
+    [SupplyParameterFromQuery] public string? Vista { get; set; }
 
     private string _vista = "tablero";
 
@@ -46,6 +47,7 @@
     // Viene de una notificación (?abrir={id}): se abre después de renderizar, cuando el proveedor de diálogos ya está listo.
     protected override void OnParametersSet()
     {
+        if (Vistas.Any(v => v.Vista == Vista)) _vista = Vista!;
         if (Abrir is { } id) _abrirPendiente = id;
     }
 

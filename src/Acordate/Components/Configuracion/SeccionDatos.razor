@@ -28,7 +28,11 @@
 <p class="ayuda">El backup guarda todos tus recordatorios, notas y configuración en un archivo JSON.</p>
 
 <p class="etiqueta" style="margin-top:24px">Archivo</p>
-<p class="ayuda" style="margin-top:0">El Archivo va a estar disponible en la fase de Recordatorios.</p>
+<a class="opcion" href="recordatorios?vista=archivo" data-test="ir-archivo" style="display:inline-flex; text-decoration:none">
+    <MudIcon Icon="@Icons.Material.Outlined.Inventory2" />
+    <span>Ir al Archivo</span>
+</a>
+<p class="ayuda">Lo finalizado se archiva solo; desde ahí lo podés buscar, restaurar o borrar.</p>
 
 <p class="etiqueta" style="margin-top:24px">Zona de peligro</p>
 <button type="button" class="opcion peligro" data-test="borrar-todo" @onclick="BorrarTodoAsync">

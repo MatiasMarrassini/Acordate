@@ -1,0 +1,64 @@
+@using Acordate.Services
+@implements IDisposable
+@inject RecordatoriosService Svc
+@inject IDialogService Dialogos
+@inject TimeProvider Tiempo
+
+<div class="ac-panel rutinas">
+    <div class="cabecera">
+        <h2>Rutinas</h2>
+        <button class="opcion" data-test="nueva-rutina" @onclick="() => AbrirRecordatorio.NuevoAsync(Dialogos, TipoRecordatorio.Rutina)">+ Nueva rutina</button>
+    </div>
+
+    @if (_rutinas.Count == 0)
+    {
+        <p class="vacio">Todavía no tenés rutinas. Creá la primera, por ejemplo «Sacar la basura» a las 8.</p>
+    }
+    else
+    {
+        @foreach (var r in _rutinas)
+        {
+            var hecha = r.DiasCompletados.Contains(Hoy);
+            <div class="ac-card rutina" data-rutina="@r.Id" @onclick="() => AbrirRecordatorio.EditarAsync(Dialogos, r.Id)">
+                <input type="checkbox" aria-label="Hecha hoy" data-test="hecha-@r.Id" checked="@hecha"
+                       @onclick:stopPropagation @onchange="e => Svc.MarcarRutinaAsync(r.Id, Hoy, e.Value is true)" />
+                <span class="hora">@(r.Hora?.ToString("HH:mm") ?? "—")</span>
+                <span class="rutina-titulo @(hecha ? "hecha" : "")">@r.Titulo</span>
+                <span class="resumen">@ResumenRepeticion(r)</span>
+                <span class="barra-importancia" style="background:@PresentacionRecordatorio.VariableColor(r.Importancia)"
+                      title="Importancia @PresentacionRecordatorio.TextoImportancia(r.Importancia)"></span>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private static readonly string[] DiasCortos = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+
+    private IReadOnlyList<Recordatorio> _rutinas = [];
+
+    private DateOnly Hoy => DateOnly.FromDateTime(Tiempo.GetLocalNow().DateTime);
+
+    protected override async Task OnInitializedAsync()
+    {
+        Svc.Cambio += AlCambiar;
+        _rutinas = await Svc.ObtenerRutinasAsync();
+    }
+
+    private void AlCambiar() => InvokeAsync(async () => { _rutinas = await Svc.ObtenerRutinasAsync(); StateHasChanged(); });
+
+    public static string ResumenRepeticion(Recordatorio r)
+    {
+        var inicio = r.Fecha ?? DateOnly.FromDateTime(r.CreadoEn);
+        return r.Repeticion switch
+        {
+            null => "Sin repetir",
+            { Frecuencia: FrecuenciaRepeticion.Diaria } => "Todos los días",
+            { Frecuencia: FrecuenciaRepeticion.Mensual } => $"Todos los meses, día {inicio.Day}",
+            { Dias: { Count: > 0 } dias } => string.Join(", ", dias.OrderBy(d => ((int)d + 6) % 7).Select(d => DiasCortos[(int)d])),
+            _ => $"Todos los {DiasCortos[(int)inicio.DayOfWeek]}",
+        };
+    }
+
+    public void Dispose() => Svc.Cambio -= AlCambiar;
+}

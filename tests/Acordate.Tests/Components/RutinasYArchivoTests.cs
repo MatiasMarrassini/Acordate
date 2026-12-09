@@ -1,0 +1,136 @@
+using Acordate.Components.Recordatorios;
+using Acordate.Models;
+using Acordate.Services;
+using Acordate.Storage;
+using Bunit;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+using MudBlazor;
+using RecordatoriosPage = Acordate.Pages.Recordatorios;
+
+namespace Acordate.Tests.Components;
+
+public class RutinasYArchivoTests : MudBunitContext
+{
+    private static readonly DateTime Ahora = new(2026, 12, 9, 10, 0, 0);
+    private static readonly DateOnly Hoy = new(2026, 12, 9);
+    private readonly RepositorioEnMemoria<Recordatorio> _repo = new();
+    private readonly IRenderedComponent<MudDialogProvider> _dialogos;
+
+    public RutinasYArchivoTests()
+    {
+        var cfg = new ConfiguracionService(new AlmacenConfiguracionEnMemoria());
+        cfg.InicializarAsync().GetAwaiter().GetResult();
+        var tiempo = new FakeTimeProvider(new DateTimeOffset(Ahora, TimeSpan.Zero));
+        Services.AddSingleton<TimeProvider>(tiempo);
+        Services.AddSingleton(cfg);
+        Services.AddSingleton(new RecordatoriosService(_repo, cfg, tiempo));
+        Render<MudPopoverProvider>();
+        _dialogos = Render<MudDialogProvider>();
+    }
+
+    private Recordatorio Rutina(string titulo, Repeticion repeticion)
+    {
+        var r = RecordatorioFactory.Crear(TipoRecordatorio.Rutina, titulo, Ahora);
+        r.Hora = new TimeOnly(8, 0);
+        r.Repeticion = repeticion;
+        _repo.GuardarAsync(r).GetAwaiter().GetResult();
+        return r;
+    }
+
+    private Recordatorio Archivado(string titulo, string? avance = null)
+    {
+        var r = RecordatorioFactory.Crear(TipoRecordatorio.General, titulo, Ahora);
+        r.Estado = EstadoTablero.Finalizado;
+        r.FinalizadoEn = new DateTime(2026, 11, 20);
+        r.Archivado = true;
+        if (avance is not null) r.Historial.Add(new Avance { Fecha = Ahora, Texto = avance });
+        _repo.GuardarAsync(r).GetAwaiter().GetResult();
+        return r;
+    }
+
+    [Fact]
+    public void Rutinas_TildarHoy_GuardaElDiaYTacha()
+    {
+        var r = Rutina("Sacar la basura", new Repeticion(FrecuenciaRepeticion.Diaria));
+        var cut = Render<ListaRutinas>();
+
+        cut.Find($"input[data-test=hecha-{r.Id}]").Change(true);
+
+        cut.WaitForAssertion(() => Assert.Contains("hecha", cut.Find($"[data-rutina='{r.Id}'] .rutina-titulo").ClassName));
+        Assert.Contains(Hoy, r.DiasCompletados);
+    }
+
+    [Fact]
+    public void Rutinas_ResumenDeRepeticion()
+    {
+        Rutina("Gimnasio", new Repeticion(FrecuenciaRepeticion.Semanal, [DayOfWeek.Monday, DayOfWeek.Wednesday, DayOfWeek.Friday]));
+        var mensual = Rutina("Pagar alquiler", new Repeticion(FrecuenciaRepeticion.Mensual));
+        mensual.Fecha = new DateOnly(2026, 12, 5);
+
+        var cut = Render<ListaRutinas>();
+
+        var resumenes = cut.FindAll(".resumen").Select(e => e.TextContent.Trim()).ToList();
+        Assert.Contains("Lun, Mié, Vie", resumenes);
+        Assert.Contains("Todos los meses, día 5", resumenes);
+    }
+
+    [Fact]
+    public void Rutinas_Vacio_MuestraInvitacion()
+    {
+        var cut = Render<ListaRutinas>();
+
+        Assert.Contains("Todavía no tenés rutinas", cut.Markup);
+    }
+
+    [Fact]
+    public void Archivo_BuscarFiltra()
+    {
+        Archivado("Compras", "comida del perro");
+        Archivado("Banco");
+        var cut = Render<VistaArchivo>();
+        Assert.Equal(2, cut.FindAll("[data-archivado]").Count);
+
+        cut.Find("input[data-test=buscar-archivo]").Input("perro");
+
+        cut.WaitForAssertion(() => Assert.Equal("Compras", cut.Find("[data-archivado] .archivo-titulo").TextContent.Trim()));
+        Assert.Single(cut.FindAll("[data-archivado]"));
+    }
+
+    [Fact]
+    public void Archivo_Restaurar_LaSacaDeLaLista()
+    {
+        var r = Archivado("Compras");
+        var cut = Render<VistaArchivo>();
+
+        cut.Find($"[data-test=restaurar-{r.Id}]").Click();
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-archivado]")));
+        Assert.False(r.Archivado);
+    }
+
+    [Fact]
+    public async Task Archivo_BorrarConfirmado_LaEliminaDelRepo()
+    {
+        var r = Archivado("Compras");
+        var cut = Render<VistaArchivo>();
+
+        cut.Find($"[data-test=borrar-{r.Id}]").Click();
+        _dialogos.WaitForAssertion(() => Assert.Contains("Se va a borrar «Compras» para siempre", _dialogos.Markup));
+        _dialogos.FindAll(".mud-dialog button").Single(b => b.TextContent.Trim().Equals("Borrar", StringComparison.OrdinalIgnoreCase)).Click();
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-archivado]")));
+        Assert.Null(await _repo.ObtenerAsync(r.Id));
+    }
+
+    [Fact]
+    public void Pagina_ConVistaArchivo_ArrancaEnElArchivo()
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo("recordatorios?vista=archivo");
+
+        var cut = Render<RecordatoriosPage>();
+
+        Assert.NotNull(cut.Find("input[data-test=buscar-archivo]"));
+    }
+}
