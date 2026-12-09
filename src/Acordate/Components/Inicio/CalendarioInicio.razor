@@ -1,0 +1,52 @@
+@using Acordate.Services
+
+<div class="grid7 encabezados">
+    @foreach (var d in AgendaInicio.DiasDeLaSemana(PrimerDia))
+    {
+        <div class="dia-semana">@DiasCortos[(int)d]</div>
+    }
+</div>
+<div class="grid7">
+    @for (var i = 0; i < _rango.CeldasVaciasAlInicio; i++)
+    {
+        <div class="celda-vacia"></div>
+    }
+    @for (var dia = _rango.Desde; dia <= _rango.Hasta; dia = dia.AddDays(1))
+    {
+        var eventos = _eventos.TryGetValue(dia, out var lista) ? lista : [];
+        <div class="celda @(dia == Hoy ? "hoy" : "")" data-dia="@dia.ToString("yyyy-MM-dd")">
+            <div class="numero">@dia.Day</div>
+            @foreach (var r in eventos.Take(MaxPorCelda))
+            {
+                var color = PresentacionRecordatorio.VariableColor(r.Importancia);
+                <div class="evento" data-evento="@r.Id" title="@r.Titulo"
+                     style="border-left:3px solid @color;background:color-mix(in srgb, @color 20%, transparent)"
+                     @onclick="() => AlAbrir.InvokeAsync(r.Id)">@r.Titulo</div>
+            }
+            @if (eventos.Count > MaxPorCelda)
+            {
+                <div class="mas">+@(eventos.Count - MaxPorCelda) más</div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private const int MaxPorCelda = 3;
+    private static readonly string[] DiasCortos = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+
+    [Parameter] public VistaInicio Vista { get; set; }
+    [Parameter] public DateOnly Hoy { get; set; }
+    [Parameter] public DayOfWeek PrimerDia { get; set; } = DayOfWeek.Monday;
+    [Parameter] public IReadOnlyList<Recordatorio> Recordatorios { get; set; } = [];
+    [Parameter] public EventCallback<Guid> AlAbrir { get; set; }
+
+    private RangoCalendario _rango = new(default, default, 0);
+    private IReadOnlyDictionary<DateOnly, IReadOnlyList<Recordatorio>> _eventos = new Dictionary<DateOnly, IReadOnlyList<Recordatorio>>();
+
+    protected override void OnParametersSet()
+    {
+        _rango = AgendaInicio.Rango(Vista, Hoy, PrimerDia);
+        _eventos = AgendaInicio.EventosPorDia(Recordatorios, _rango.Desde, _rango.Hasta);
+    }
+}

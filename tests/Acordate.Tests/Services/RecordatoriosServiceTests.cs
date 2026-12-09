@@ -192,6 +192,20 @@ public class RecordatoriosServiceTests
     }
 
     [Fact]
+    public async Task ObtenerActivos_IncluyeTodosLosTiposMenosArchivados()
+    {
+        await Card("general", EstadoTablero.Pendiente, 0);
+        await Card("rutina", EstadoTablero.Pendiente, 0, TipoRecordatorio.Rutina);
+        var archivado = await Card("archivado", EstadoTablero.Finalizado, 0);
+        archivado.Archivado = true;
+        await _repo.GuardarAsync(archivado);
+
+        var activos = await _svc.ObtenerActivosAsync();
+
+        Assert.Equal(["general", "rutina"], activos.Select(r => r.Titulo).Order());
+    }
+
+    [Fact]
     public async Task AgregarAvance_RecortaEIgnoraVacios()
     {
         var a = await Card("a", EstadoTablero.EnCurso, 0);
