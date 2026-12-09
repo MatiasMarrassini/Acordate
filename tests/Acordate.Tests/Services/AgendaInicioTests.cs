@@ -121,4 +121,76 @@ public class AgendaInicioTests
 
         Assert.Equal(["Todo el día", "10:00 urgente", "10:00 baja", "16:00"], ev[dia].Select(r => r.Titulo));
     }
+
+    // ---- Lo importante ----
+
+    [Fact]
+    public void LoImportante_IncluyeConFechaYAltasSinFecha_ExcluyeBajaSinFecha()
+    {
+        var conFecha = R("Con fecha", new(2026, 12, 12), imp: Importancia.Baja);
+        var altaSinFecha = R("Alta sin fecha", null, imp: Importancia.Alta);
+        var bajaSinFecha = R("Baja sin fecha", null, imp: Importancia.Baja);
+
+        var lista = AgendaInicio.LoImportante([conFecha, altaSinFecha, bajaSinFecha]);
+
+        Assert.Equal(["Alta sin fecha", "Con fecha"], lista.Select(r => r.Titulo));
+    }
+
+    [Fact]
+    public void LoImportante_ExcluyeFinalizadosArchivadosYRutinas()
+    {
+        var rutina = R("Rutina urgente", new(2026, 12, 9), tipo: TipoRecordatorio.Rutina, imp: Importancia.Urgente);
+        var finalizada = R("Finalizada urgente", new(2026, 12, 9), imp: Importancia.Urgente);
+        finalizada.Estado = EstadoTablero.Finalizado;
+        var archivada = R("Archivada urgente", new(2026, 12, 9), imp: Importancia.Urgente);
+        archivada.Archivado = true;
+        var enCurso = R("En curso", new(2026, 12, 9));
+        enCurso.Estado = EstadoTablero.EnCurso;
+
+        Assert.Equal(["En curso"], AgendaInicio.LoImportante([rutina, finalizada, archivada, enCurso]).Select(r => r.Titulo));
+    }
+
+    [Fact]
+    public void LoImportante_OrdenImportanciaLuegoFechaCercana_SinFechaAlFinalDeSuImportancia()
+    {
+        var lista = AgendaInicio.LoImportante(
+        [
+            R("Baja 20/12", new(2026, 12, 20), imp: Importancia.Baja),
+            R("Urgente sin fecha", null, imp: Importancia.Urgente),
+            R("Media 9/12", new(2026, 12, 9), imp: Importancia.Media),
+            R("Alta 10/12", new(2026, 12, 10), imp: Importancia.Alta),
+            R("Urgente 15/12", new(2026, 12, 15), imp: Importancia.Urgente),
+        ]);
+
+        Assert.Equal(["Urgente 15/12", "Urgente sin fecha", "Alta 10/12", "Media 9/12", "Baja 20/12"], lista.Select(r => r.Titulo));
+    }
+
+    // ---- Rutina de hoy ----
+
+    private static Recordatorio Rutina(string titulo, TimeOnly? hora, Repeticion rep)
+    {
+        var r = R(titulo, null, hora, TipoRecordatorio.Rutina, Importancia.Baja, rep);
+        return r;
+    }
+
+    [Fact]
+    public void RutinasDeHoy_SoloLasQueTocanHoy_OrdenadasPorHora()
+    {
+        var noche = Rutina("22:00", new(22, 0), new Repeticion(FrecuenciaRepeticion.Diaria));
+        var manana = Rutina("08:00", new(8, 0), new Repeticion(FrecuenciaRepeticion.Diaria));
+        var jueves = Rutina("Jueves", new(9, 0), new Repeticion(FrecuenciaRepeticion.Semanal, [DayOfWeek.Thursday]));
+
+        var hoy = AgendaInicio.RutinasDeHoy([noche, manana, jueves], new(2026, 12, 9));   // miércoles
+
+        Assert.Equal(["08:00", "22:00"], hoy.Select(r => r.Titulo));
+    }
+
+    [Fact]
+    public void RutinasDeHoy_ExcluyeArchivadas()
+    {
+        var archivada = Rutina("Vieja", new(8, 0), new Repeticion(FrecuenciaRepeticion.Diaria));
+        archivada.Archivado = true;
+
+        Assert.Empty(AgendaInicio.RutinasDeHoy([archivada], new(2026, 12, 9)));
+    }
 }

@@ -57,5 +57,26 @@ public static class AgendaInicio
         }
     }
 
+    /// <summary>
+    /// Importantes y Generales pendientes o en curso con fecha, más cualquiera Alta o Urgente.
+    /// Las rutinas quedan afuera: tienen su propio panel. Orden: de Urgente a Baja, después la fecha más cercana.
+    /// </summary>
+    public static IReadOnlyList<Recordatorio> LoImportante(IEnumerable<Recordatorio> todos) =>
+        todos
+            .Where(r => !r.Archivado && r.Tipo != TipoRecordatorio.Rutina && r.Estado != EstadoTablero.Finalizado
+                        && (r.Fecha is not null || r.Importancia >= Importancia.Alta))
+            .OrderByDescending(r => r.Importancia)
+            .ThenBy(r => r.Fecha is null).ThenBy(r => r.Fecha)
+            .ThenBy(r => r.Hora is not null).ThenBy(r => r.Hora)
+            .ThenBy(r => r.Orden)
+            .ToList();
+
+    public static IReadOnlyList<Recordatorio> RutinasDeHoy(IEnumerable<Recordatorio> todos, DateOnly hoy) =>
+        todos
+            .Where(r => r.Tipo == TipoRecordatorio.Rutina && !r.Archivado && Recurrencia.OcurreEn(r, hoy))
+            .OrderBy(r => r.Hora is null).ThenBy(r => r.Hora)
+            .ThenBy(r => r.Titulo, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
     private static int DiasDesdeElPrimero(DayOfWeek dia, DayOfWeek primerDia) => ((int)dia - (int)primerDia + 7) % 7;
 }
