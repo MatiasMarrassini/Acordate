@@ -20,6 +20,10 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
             .OrderBy(r => r.Estado).ThenBy(r => r.Orden)
             .ToList();
 
+    /// <summary>Todo lo no archivado, de cualquier tipo (lo usa el Inicio).</summary>
+    public async Task<IReadOnlyList<Recordatorio>> ObtenerActivosAsync() =>
+        (await repo.ObtenerTodosAsync()).Where(r => !r.Archivado).ToList();
+
     public async Task<IReadOnlyList<Recordatorio>> ObtenerRutinasAsync() =>
         (await repo.ObtenerTodosAsync())
             .Where(r => r.Tipo == TipoRecordatorio.Rutina && !r.Archivado)

@@ -1,0 +1,220 @@
+using Acordate.Components.Inicio;
+using Acordate.Models;
+using Acordate.Services;
+using Acordate.Storage;
+using Bunit;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+using MudBlazor;
+
+namespace Acordate.Tests.Components;
+
+public class InicioTests : MudBunitContext
+{
+    private static readonly DateTime Ahora = new(2026, 12, 9, 10, 0, 0);   // miércoles
+    private static readonly DateOnly Hoy = DateOnly.FromDateTime(Ahora);
+    private readonly RepositorioEnMemoria<Recordatorio> _repo = new();
+    private readonly FakeTimeProvider _tiempo = new(new DateTimeOffset(Ahora, TimeSpan.Zero));
+    private readonly ConfiguracionService _cfg = new(new AlmacenConfiguracionEnMemoria());
+    private readonly RecordatoriosService _svc;
+    private readonly IRenderedComponent<MudDialogProvider> _dialogos;
+
+    public InicioTests()
+    {
+        _cfg.InicializarAsync().GetAwaiter().GetResult();
+        _svc = new RecordatoriosService(_repo, _cfg, _tiempo);
+        Services.AddSingleton<TimeProvider>(_tiempo);
+        Services.AddSingleton(_cfg);
+        Services.AddSingleton(_svc);
+        Render<MudPopoverProvider>();
+        _dialogos = Render<MudDialogProvider>();
+    }
+
+    private Recordatorio Guardar(string titulo, DateOnly? fecha, TipoRecordatorio tipo = TipoRecordatorio.General,
+        Importancia imp = Importancia.Media, TimeOnly? hora = null, Repeticion? rep = null)
+    {
+        var r = RecordatorioFactory.Crear(tipo, titulo, Ahora);
+        r.Fecha = fecha;
+        r.Importancia = imp;
+        r.Hora = hora;
+        if (rep is not null) r.Repeticion = rep;
+        _repo.GuardarAsync(r).GetAwaiter().GetResult();
+        return r;
+    }
+
+    private IRenderedComponent<CalendarioInicio> Calendario(VistaInicio vista, Action<Guid>? alAbrir = null) =>
+        Render<CalendarioInicio>(p => p
+            .Add(c => c.Vista, vista)
+            .Add(c => c.Hoy, Hoy)
+            .Add(c => c.PrimerDia, DayOfWeek.Monday)
+            .Add(c => c.Recordatorios, _repo.ObtenerTodosAsync().GetAwaiter().GetResult())
+            .Add(c => c.AlAbrir, alAbrir ?? (_ => { })));
+
+    // ---- Calendario ----
+
+    [Fact]
+    public void Calendario_DosSemanas_14CeldasYHoyResaltado()
+    {
+        var cut = Calendario(VistaInicio.DosSemanas);
+
+        Assert.Equal(14, cut.FindAll(".celda").Count);
+        Assert.Equal("2026-12-09", cut.Find(".celda.hoy").GetAttribute("data-dia"));
+    }
+
+    [Fact]
+    public void Calendario_MesConLunes_CeldasVaciasAntesDelUno()
+    {
+        var cut = Calendario(VistaInicio.Mes);
+
+        Assert.Single(cut.FindAll(".celda-vacia"));
+        Assert.Equal(31, cut.FindAll(".celda").Count);
+        Assert.Equal("Lun", cut.FindAll(".dia-semana")[0].TextContent.Trim());
+    }
+
+    [Fact]
+    public void Calendario_MasDeTresEventos_MuestraMas()
+    {
+        for (var i = 0; i < 5; i++) Guardar($"Evento {i}", Hoy);
+
+        var cut = Calendario(VistaInicio.DosSemanas);
+
+        var celda = cut.Find(".celda.hoy");
+        Assert.Equal(3, celda.QuerySelectorAll(".evento").Length);
+        Assert.Contains("+2 más", celda.TextContent);
+    }
+
+    [Fact]
+    public void Calendario_ClickEnEvento_AvisaElId()
+    {
+        var r = Guardar("Turno médico", new(2026, 12, 16));
+        Guid? abierto = null;
+
+        var cut = Calendario(VistaInicio.DosSemanas, id => abierto = id);
+        cut.Find($"[data-evento='{r.Id}']").Click();
+
+        Assert.Equal(r.Id, abierto);
+    }
+
+    // ---- Paneles ----
+
+    private IReadOnlyList<Recordatorio> Activos() => _svc.ObtenerActivosAsync().GetAwaiter().GetResult();
+
+    [Fact]
+    public void Importante_MasDeSeis_MuestraSeisYVerTodos()
+    {
+        for (var i = 0; i < 8; i++) Guardar($"Cosa {i}", Hoy.AddDays(i));
+
+        var cut = Render<PanelImportante>(p => p.Add(c => c.Recordatorios, Activos()).Add(c => c.Hoy, Hoy));
+
+        Assert.Equal(6, cut.FindAll("[data-importante]").Count);
+        Assert.Equal("recordatorios", cut.Find("[data-test=ver-todos]").GetAttribute("href"));
+    }
+
+    [Fact]
+    public void Importante_Vacio_MuestraMensaje()
+    {
+        var cut = Render<PanelImportante>(p => p.Add(c => c.Recordatorios, Activos()).Add(c => c.Hoy, Hoy));
+
+        Assert.Contains("Nada urgente por ahora", cut.Markup);
+        Assert.Empty(cut.FindAll("[data-test=ver-todos]"));
+    }
+
+    [Fact]
+    public void RutinaHoy_Tildar_GuardaHechoSoloPorHoy()
+    {
+        var r = Guardar("Sacar la basura", null, TipoRecordatorio.Rutina, hora: new(8, 0));
+        var cut = Render<PanelRutinaHoy>(p => p.Add(c => c.Recordatorios, Activos()).Add(c => c.Hoy, Hoy));
+
+        cut.Find($"[data-test=tildar-{r.Id}]").Change(true);
+
+        cut.WaitForAssertion(() => Assert.Equal([Hoy], _repo.ObtenerAsync(r.Id).GetAwaiter().GetResult()!.DiasCompletados));
+        cut.Render(p => p.Add(c => c.Recordatorios, Activos()));
+        Assert.Contains("hecha", cut.Find($"[data-rutina-hoy='{r.Id}'] .rutina-titulo").ClassName);
+    }
+
+    [Fact]
+    public void RutinaHoy_SemanalQueNoTocaHoy_NoAparece()
+    {
+        Guardar("Los jueves", null, TipoRecordatorio.Rutina, hora: new(9, 0),
+                rep: new Repeticion(FrecuenciaRepeticion.Semanal, [DayOfWeek.Thursday]));
+
+        var cut = Render<PanelRutinaHoy>(p => p.Add(c => c.Recordatorios, Activos()).Add(c => c.Hoy, Hoy));
+
+        Assert.Empty(cut.FindAll("[data-rutina-hoy]"));
+        Assert.Contains("No tenés rutinas para hoy.", cut.Markup);
+    }
+
+    // ---- Página ----
+
+    [Fact]
+    public async Task Inicio_ArrancaEnLaVistaDeLaConfiguracion()
+    {
+        await _cfg.ActualizarAsync(c => c with { VistaInicio = VistaInicio.Mes });
+
+        var cut = Render<Acordate.Pages.Inicio>();
+
+        cut.WaitForAssertion(() => Assert.Equal(31, cut.FindAll(".celda").Count));
+    }
+
+    [Fact]
+    public void Inicio_SelectorCambiaLaVistaSinTocarLaConfiguracion()
+    {
+        var cut = Render<Acordate.Pages.Inicio>();
+        cut.WaitForAssertion(() => Assert.Equal(14, cut.FindAll(".celda").Count));
+
+        cut.Find("[data-test=ver-mes]").Click();
+
+        Assert.Equal(31, cut.FindAll(".celda").Count);
+        Assert.Equal("true", cut.Find("[data-test=ver-mes]").GetAttribute("aria-pressed"));
+        Assert.Equal(VistaInicio.DosSemanas, _cfg.Actual.VistaInicio);
+    }
+
+    [Fact]
+    public void Inicio_ClickEnEvento_AbreElDetalle()
+    {
+        var r = Guardar("Turno médico", new(2026, 12, 16));
+        var cut = Render<Acordate.Pages.Inicio>();
+
+        cut.WaitForElement($"[data-evento='{r.Id}']").Click();
+
+        _dialogos.WaitForAssertion(() =>
+            Assert.Equal("Turno médico", _dialogos.Find("input[data-test=titulo]").GetAttribute("value")));
+    }
+
+    [Fact]
+    public async Task Inicio_AlCrearUnRecordatorio_AparecenSuChipYSuCardSinRecargar()
+    {
+        var cut = Render<Acordate.Pages.Inicio>();
+        cut.WaitForAssertion(() => Assert.Equal(14, cut.FindAll(".celda").Count));
+
+        var nuevo = RecordatorioFactory.Crear(TipoRecordatorio.Importante, "Turno dentista", Ahora);
+        nuevo.Fecha = new DateOnly(2026, 12, 15);
+        await cut.InvokeAsync(() => _svc.CrearAsync(nuevo));
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Single(cut.FindAll($"[data-evento='{nuevo.Id}']"));
+            Assert.Single(cut.FindAll($"[data-importante='{nuevo.Id}']"));
+        });
+    }
+
+    [Fact]
+    public void Inicio_AlPasarLaMedianoche_MueveHoyYRutinaDeHoy()
+    {
+        _tiempo.SetUtcNow(new DateTimeOffset(2026, 12, 9, 23, 59, 0, TimeSpan.Zero));
+        var jueves = Guardar("Los jueves", null, TipoRecordatorio.Rutina, hora: new(9, 0),
+                             rep: new Repeticion(FrecuenciaRepeticion.Semanal, [DayOfWeek.Thursday]));
+        var cut = Render<Acordate.Pages.Inicio>();
+        cut.WaitForAssertion(() => Assert.Equal("2026-12-09", cut.Find(".celda.hoy").GetAttribute("data-dia")));
+        Assert.Empty(cut.FindAll("[data-rutina-hoy]"));
+
+        _tiempo.SetUtcNow(new DateTimeOffset(2026, 12, 10, 0, 1, 0, TimeSpan.Zero));
+        _svc.AvisarCambioDeDia();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Equal("2026-12-10", cut.Find(".celda.hoy").GetAttribute("data-dia"));
+            Assert.Single(cut.FindAll($"[data-rutina-hoy='{jueves.Id}']"));
+        });
+    }
+}

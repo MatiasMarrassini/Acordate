@@ -1,0 +1,11 @@
+.grid7 { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.encabezados { margin-bottom: 6px; }
+.dia-semana { color: var(--ac-texto2); font-size: 12px; padding-left: 4px; }
+.celda { background: var(--ac-card); border: 1px solid var(--ac-linea); border-radius: 6px; padding: 6px; min-height: 70px; min-width: 0; }
+.celda.hoy { background: var(--ac-hoy); border-color: var(--ac-hoy-texto); }
+.numero { font-weight: 600; color: var(--ac-texto); font-size: 13px; }
+.celda.hoy .numero { color: var(--ac-hoy-texto); }
+.evento { font-size: 12px; padding: 2px 5px; margin-top: 4px; border-radius: 3px; color: var(--ac-texto);
+          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.evento:hover { filter: brightness(.95); }
+.mas { font-size: 11px; color: var(--ac-texto2); margin-top: 3px; padding-left: 4px; }

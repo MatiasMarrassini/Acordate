@@ -1,4 +1,9 @@
 .encabezado {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
     margin-bottom: 16px;
 }
 
@@ -12,4 +17,32 @@
 .fecha {
     color: rgba(255, 255, 255, .75);
     font-size: 14px;
+}
+
+.selector { display: flex; gap: 6px; }
+
+.vb {
+    font: inherit;
+    font-size: 13px;
+    padding: 5px 12px;
+    border-radius: 6px;
+    border: none;
+    background: rgba(255, 255, 255, .18);
+    color: #fff;
+    cursor: pointer;
+}
+
+.vb.on { background: #fff; color: #172b4d; }
+
+.calendario { margin-bottom: 16px; }
+
+.paneles {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+}
+
+@media (max-width: 900px) {
+    .paneles { grid-template-columns: minmax(0, 1fr); }
 }

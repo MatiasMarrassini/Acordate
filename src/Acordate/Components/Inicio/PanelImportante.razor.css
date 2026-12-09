@@ -1,0 +1,5 @@
+.panel { display: flex; flex-direction: column; gap: 8px; }
+h2 { margin: 0 0 2px; font-size: 15px; font-weight: 600; color: var(--ac-texto); }
+.vacio { color: var(--ac-texto2); margin: 4px 0; }
+.ver-todos { align-self: flex-end; color: var(--ac-hoy-texto); font-size: 13px; text-decoration: none; }
+.ver-todos:hover { text-decoration: underline; }

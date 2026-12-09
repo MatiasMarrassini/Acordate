@@ -1,0 +1,35 @@
+@using Acordate.Components.Recordatorios
+@using Acordate.Services
+
+<div class="ac-panel panel">
+    <h2>Lo importante</h2>
+    @if (_lista.Count == 0)
+    {
+        <p class="vacio">Nada urgente por ahora. 🎉</p>
+    }
+    else
+    {
+        @foreach (var r in _lista.Take(Maximo))
+        {
+            <div data-importante="@r.Id">
+                <CardRecordatorio Recordatorio="r" Hoy="Hoy" AlClick="() => AlAbrir.InvokeAsync(r.Id)" />
+            </div>
+        }
+        @if (_lista.Count > Maximo)
+        {
+            <a class="ver-todos" href="recordatorios" data-test="ver-todos">Ver todos</a>
+        }
+    }
+</div>
+
+@code {
+    private const int Maximo = 6;
+
+    [Parameter] public IReadOnlyList<Recordatorio> Recordatorios { get; set; } = [];
+    [Parameter] public DateOnly Hoy { get; set; }
+    [Parameter] public EventCallback<Guid> AlAbrir { get; set; }
+
+    private IReadOnlyList<Recordatorio> _lista = [];
+
+    protected override void OnParametersSet() => _lista = AgendaInicio.LoImportante(Recordatorios);
+}
