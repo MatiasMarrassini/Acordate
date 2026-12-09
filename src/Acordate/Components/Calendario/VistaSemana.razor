@@ -1,0 +1,104 @@
+@using Acordate.Services
+
+<div class="contenedor">
+    <div class="grilla">
+        <div class="esquina"></div>
+        @for (var i = 0; i < 7; i++)
+        {
+            var dia = Desde.AddDays(i);
+            <div class="cabecera-dia @(dia == Hoy ? "hoy" : "")" data-dia="@dia.ToString("yyyy-MM-dd")">
+                @DiasCortos[(int)dia.DayOfWeek] <span class="numero">@dia.Day</span>
+            </div>
+        }
+
+        @foreach (var franja in Franjas)
+        {
+            var estaFranja = franja;
+            <div class="etiqueta">@Etiqueta(franja)</div>
+            @for (var i = 0; i < 7; i++)
+            {
+                var dia = Desde.AddDays(i);
+                var eventos = _eventos.TryGetValue(dia, out var lista)
+                    ? lista.Where(r => AgendaCalendario.Franja(r.Hora) == franja).ToList()
+                    : [];
+                <div class="franja @(franja is null ? "todo-el-dia" : "") @(dia == Hoy ? "hoy" : "") @(AlCrear.HasDelegate ? "clickeable" : "") @(_sobre == (dia, franja) ? "destino" : "")"
+                     data-dia="@dia.ToString("yyyy-MM-dd")" data-franja="@(franja?.ToString() ?? "todo")"
+                     @onclick="() => CrearAsync(dia, estaFranja)"
+                     @ondragenter="() => { if (_arrastrado is not null) _sobre = (dia, estaFranja); }"
+                     @ondragover="() => { }" @ondragover:preventDefault="AlMover.HasDelegate"
+                     @ondrop="() => SoltarAsync(dia, estaFranja)">
+                    @foreach (var r in eventos)
+                    {
+                        var color = PresentacionRecordatorio.VariableColor(r.Importancia);
+                        var arrastrable = Arrastrable(r);
+                        <div class="evento @(arrastrable ? "arrastrable" : "")" data-evento="@r.Id" title="@r.Titulo"
+                             draggable="@(arrastrable ? "true" : "false")"
+                             style="border-left:3px solid @color;background:color-mix(in srgb, @color 20%, transparent)"
+                             @ondragstart="() => _arrastrado = r" @ondragend="Limpiar"
+                             @onclick="() => AlAbrir.InvokeAsync(r.Id)" @onclick:stopPropagation>@(r.Hora is { } h ? $"{h:HH:mm} " : "")@r.Titulo</div>
+                    }
+                </div>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    private static readonly string[] DiasCortos = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+
+    /// <summary>null = todo el día, 0 = madrugada (00–06), después una fila por hora.</summary>
+    private static readonly int?[] Franjas =
+        [null, 0, .. Enumerable.Range(AgendaCalendario.PrimeraHora, 24 - AgendaCalendario.PrimeraHora).Select(h => (int?)h)];
+
+    [Parameter] public DateOnly Desde { get; set; }
+    [Parameter] public DateOnly Hoy { get; set; }
+    [Parameter] public IReadOnlyList<Recordatorio> Recordatorios { get; set; } = [];
+    [Parameter] public bool IncluirRutinas { get; set; }
+    [Parameter] public EventCallback<Guid> AlAbrir { get; set; }
+    [Parameter] public EventCallback<(DateOnly Dia, TimeOnly? Hora)> AlCrear { get; set; }
+    [Parameter] public EventCallback<(Guid Id, DateOnly Dia, int? Franja)> AlMover { get; set; }
+
+    private IReadOnlyDictionary<DateOnly, IReadOnlyList<Recordatorio>> _eventos = new Dictionary<DateOnly, IReadOnlyList<Recordatorio>>();
+    private Recordatorio? _arrastrado;
+    private (DateOnly, int?)? _sobre;
+
+    protected override void OnParametersSet() =>
+        _eventos = AgendaInicio.EventosPorDia(Recordatorios, Desde, Desde.AddDays(6), IncluirRutinas);
+
+    private static string Etiqueta(int? franja) => franja switch
+    {
+        null => "Todo el día",
+        0 => "00–06",
+        { } h => $"{h:00}:00",
+    };
+
+    private bool Arrastrable(Recordatorio r) =>
+        AlMover.HasDelegate && r.Repeticion is null && r.Tipo != TipoRecordatorio.Rutina;
+
+    private Task CrearAsync(DateOnly dia, int? franja)
+    {
+        if (!AlCrear.HasDelegate) return Task.CompletedTask;
+        TimeOnly? hora = franja switch
+        {
+            null => null,
+            0 => new TimeOnly(AgendaCalendario.PrimeraHora - 1, 0),
+            { } h => new TimeOnly(h, 0),
+        };
+        return AlCrear.InvokeAsync((dia, hora));
+    }
+
+    private async Task SoltarAsync(DateOnly dia, int? franja)
+    {
+        var r = _arrastrado;
+        Limpiar();
+        if (r is null || !AlMover.HasDelegate) return;
+        if (r.Fecha == dia && AgendaCalendario.Franja(r.Hora) == franja) return;
+        await AlMover.InvokeAsync((r.Id, dia, franja));
+    }
+
+    private void Limpiar()
+    {
+        _arrastrado = null;
+        _sobre = null;
+    }
+}

@@ -121,4 +121,78 @@ public class CalendarioTests : MudBunitContext
 
         Assert.Equal(Hoy, visto);
     }
+
+    // ---- VistaSemana ----
+
+    private IRenderedComponent<VistaSemana> Semana(Action<ComponentParameterCollectionBuilder<VistaSemana>>? extra = null) =>
+        Render<VistaSemana>(p =>
+        {
+            p.Add(c => c.Desde, new DateOnly(2026, 12, 7))
+             .Add(c => c.Hoy, Hoy)
+             .Add(c => c.Recordatorios, Activos());
+            extra?.Invoke(p);
+        });
+
+    [Fact]
+    public void Semana_EncabezadoConHoyResaltado()
+    {
+        var cut = Semana();
+
+        Assert.Equal(7, cut.FindAll(".cabecera-dia").Count);
+        Assert.Equal("2026-12-09", cut.Find(".cabecera-dia.hoy").GetAttribute("data-dia"));
+        Assert.Contains("Lun 7", cut.FindAll(".cabecera-dia")[0].TextContent);
+    }
+
+    [Fact]
+    public void Semana_EventosEnSuFranja()
+    {
+        var madrugada = Guardar("Vuelo", new(2026, 12, 8), new(2, 0));
+        var noche = Guardar("Pastilla", new(2026, 12, 10), new(23, 45));
+        var todoElDia = Guardar("Feriado", new(2026, 12, 11));
+
+        var cut = Semana();
+
+        Assert.Single(cut.FindAll($".franja[data-dia='2026-12-08'][data-franja='0'] [data-evento='{madrugada.Id}']"));
+        Assert.Single(cut.FindAll($".franja[data-dia='2026-12-10'][data-franja='23'] [data-evento='{noche.Id}']"));
+        Assert.Single(cut.FindAll($".franja[data-dia='2026-12-11'][data-franja='todo'] [data-evento='{todoElDia.Id}']"));
+        Assert.Contains("23:45 Pastilla", cut.Find($"[data-evento='{noche.Id}']").TextContent);
+    }
+
+    [Fact]
+    public void Semana_ClickEnFranja_AvisaCrearConHora()
+    {
+        var creados = new List<(DateOnly, TimeOnly?)>();
+        var cut = Semana(p => p.Add(c => c.AlCrear, ((DateOnly Dia, TimeOnly? Hora) x) => creados.Add(x)));
+
+        cut.Find(".franja[data-dia='2026-12-10'][data-franja='15']").Click();
+        cut.Find(".franja[data-dia='2026-12-10'][data-franja='todo']").Click();
+
+        Assert.Equal([(new DateOnly(2026, 12, 10), (TimeOnly?)new TimeOnly(15, 0)), (new DateOnly(2026, 12, 10), (TimeOnly?)null)], creados);
+    }
+
+    [Fact]
+    public void Semana_SoltarEnOtraFranja_AvisaMover()
+    {
+        var r = Guardar("Turno", Hoy, new(10, 30));
+        (Guid, DateOnly, int?)? movido = null;
+        var cut = Semana(p => p.Add(c => c.AlMover, ((Guid Id, DateOnly Dia, int? Franja) m) => movido = m));
+
+        cut.Find($"[data-evento='{r.Id}']").DragStart();
+        cut.Find(".franja[data-dia='2026-12-11'][data-franja='15']").Drop();
+
+        Assert.Equal((r.Id, new DateOnly(2026, 12, 11), (int?)15), movido);
+    }
+
+    [Fact]
+    public void Semana_SoltarEnLaMismaFranja_NoAvisa()
+    {
+        var r = Guardar("Turno", Hoy, new(10, 30));
+        var avisos = 0;
+        var cut = Semana(p => p.Add(c => c.AlMover, ((Guid Id, DateOnly Dia, int? Franja) _) => avisos++));
+
+        cut.Find($"[data-evento='{r.Id}']").DragStart();
+        cut.Find(".franja[data-dia='2026-12-09'][data-franja='10']").Drop();
+
+        Assert.Equal(0, avisos);
+    }
 }
