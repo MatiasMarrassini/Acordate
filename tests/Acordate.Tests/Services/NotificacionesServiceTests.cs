@@ -1,3 +1,5 @@
+using Acordate.Services.Google;
+using Acordate.Tests.Fakes;
 using Acordate.Models;
 using Acordate.Services;
 using Acordate.Storage;
@@ -177,5 +179,45 @@ public class NotificacionesServiceTests
         Assert.Equal("🟡", PresentacionRecordatorio.Marca(Importancia.Media));
         Assert.Equal("🟠", PresentacionRecordatorio.Marca(Importancia.Alta));
         Assert.Equal("🔴", PresentacionRecordatorio.Marca(Importancia.Urgente));
+    }
+
+    // ---- Eventos de Google ----
+
+    private async Task<NotificacionesService> ConEventoDeGoogleAsync()
+    {
+        var cache = new RepositorioEnMemoria<EventoExterno>();
+        await cache.GuardarAsync(ClienteGoogleFalso.Evento("principal@x", "d", "Dentista", new DateTime(2026, 12, 9, 15, 0, 0)));
+        await _cfg.ActualizarAsync(c => c with { CalendariosGoogle = ["principal@x"] });
+        var google = new GoogleCalendarService(new ClienteGoogleFalso(_tiempo), cache, _cfg, _tiempo);
+        return new NotificacionesService(_repo, _cfg, _almacen, _notificador, _tiempo, google);
+    }
+
+    [Fact]
+    public async Task Chequear_EventoGoogle_SinOpcion_NoAvisa()
+    {
+        IrA(14, 45);
+        var svc = await ConEventoDeGoogleAsync();
+        await svc.ChequearAsync();
+
+        IrA(14, 51);
+        await svc.ChequearAsync();
+
+        Assert.Empty(_notificador.Mostradas);
+    }
+
+    [Fact]
+    public async Task Chequear_EventoGoogle_ConOpcion_AvisaConTituloYSinAbrir()
+    {
+        await _cfg.ActualizarAsync(c => c with { AvisarEventosGoogle = true });
+        IrA(14, 45);
+        var svc = await ConEventoDeGoogleAsync();
+        await svc.ChequearAsync();
+
+        IrA(14, 51);
+        await svc.ChequearAsync();
+
+        var n = Assert.Single(_notificador.Mostradas);
+        Assert.Equal("📅 Acordate: Dentista", n.Titulo);
+        Assert.Null(n.AbrirId);
     }
 }

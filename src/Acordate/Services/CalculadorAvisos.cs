@@ -46,6 +46,26 @@ public static class CalculadorAvisos
         return avisos.OrderBy(a => a.Momento).ToList();
     }
 
+    /// <summary>Los eventos de Google avisan 10 minutos antes (opción de Configuración → Notificaciones).</summary>
+    public static readonly TimeSpan AnticipacionExternos = TimeSpan.FromMinutes(10);
+
+    /// <summary>Avisos de eventos de Google con hora en (<paramref name="desdeExclusivo"/>, <paramref name="hastaInclusivo"/>]. Los de todo el día no avisan.</summary>
+    public static IReadOnlyList<Aviso> CalcularExternos(
+        IEnumerable<EventoExterno> eventos,
+        DateTime desdeExclusivo,
+        DateTime hastaInclusivo,
+        IReadOnlySet<string> yaAvisados)
+    {
+        var hoy = DateOnly.FromDateTime(hastaInclusivo);
+        return eventos
+            .Where(e => !e.TodoElDia)
+            .Select(e => new Aviso(e.Id, e.PrimerDia, e.Inicio - AnticipacionExternos, e.Titulo,
+                PresentacionRecordatorio.TextoFecha(e.PrimerDia, TimeOnly.FromDateTime(e.Inicio), hoy), Importancia.Media) { Externo = true })
+            .Where(a => a.Momento > desdeExclusivo && a.Momento <= hastaInclusivo && !yaAvisados.Contains(a.Clave))
+            .OrderBy(a => a.Momento)
+            .ToList();
+    }
+
     private static bool PuedeAvisar(Recordatorio r) =>
         r.Notificar
         && !r.Archivado
