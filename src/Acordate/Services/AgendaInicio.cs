@@ -26,12 +26,12 @@ public static class AgendaInicio
         Enumerable.Range(0, 7).Select(i => (DayOfWeek)(((int)primerDia + i) % 7)).ToList();
 
     public static IReadOnlyDictionary<DateOnly, IReadOnlyList<Recordatorio>> EventosPorDia(
-        IEnumerable<Recordatorio> todos, DateOnly desde, DateOnly hasta)
+        IEnumerable<Recordatorio> todos, DateOnly desde, DateOnly hasta, bool incluirRutinas = false)
     {
         var porDia = new Dictionary<DateOnly, List<Recordatorio>>();
         foreach (var r in todos)
         {
-            if (r.Archivado || r.Tipo == TipoRecordatorio.Rutina || r.Estado == EstadoTablero.Finalizado)
+            if (r.Archivado || (r.Tipo == TipoRecordatorio.Rutina && !incluirRutinas) || r.Estado == EstadoTablero.Finalizado)
                 continue;
 
             if (r.Repeticion is null)
