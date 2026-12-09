@@ -1,0 +1,45 @@
+@using Acordate.Services
+@implements IDisposable
+@inject ConfiguracionService Cfg
+
+<nav class="sidebar @(Fijada ? "fijada" : "")" aria-label="Navegación principal">
+    <div class="marca">
+        <MudIcon Icon="@Icons.Material.Outlined.NotificationsActive" />
+        <span class="texto">Acordate</span>
+    </div>
+
+    @foreach (var item in NavItems.Principales)
+    {
+        <NavLink class="item" href="@item.Ruta" data-seccion="@item.Ruta"
+                 Match="@(item.Ruta == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)">
+            <MudIcon Icon="@item.Icono" />
+            <span class="texto">@item.Titulo</span>
+        </NavLink>
+    }
+
+    <div class="espacio"></div>
+
+    <button type="button" class="item" data-test="fijar" @onclick="AlternarFijadaAsync"
+            title="@(Fijada ? "Desfijar" : "Fijar abierta")">
+        <MudIcon Icon="@(Fijada ? Icons.Material.Outlined.PushPin : Icons.Material.Filled.PushPin)" />
+        <span class="texto">@(Fijada ? "Desfijar" : "Fijar abierta")</span>
+    </button>
+
+    <NavLink class="item" href="@NavItems.RutaConfiguracion" data-test="configuracion">
+        <MudIcon Icon="@Icons.Material.Outlined.Settings" />
+        <span class="texto">Configuración</span>
+    </NavLink>
+</nav>
+
+@code {
+    private bool Fijada => Cfg.Actual.BarraLateralFijada;
+
+    protected override void OnInitialized() => Cfg.Cambio += AlCambiar;
+
+    private void AlCambiar() => InvokeAsync(StateHasChanged);
+
+    private Task AlternarFijadaAsync() =>
+        Cfg.ActualizarAsync(c => c with { BarraLateralFijada = !c.BarraLateralFijada });
+
+    public void Dispose() => Cfg.Cambio -= AlCambiar;
+}

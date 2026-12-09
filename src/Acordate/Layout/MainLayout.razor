@@ -1,4 +1,34 @@
 ﻿@inherits LayoutComponentBase
-<main>
-    @Body
-</main>
+@implements IDisposable
+@using Acordate.Services
+@using Acordate.Theme
+@inject ConfiguracionService Cfg
+@inject TemaService Tema
+
+<MudThemeProvider Theme="AcordateTheme.Tema" IsDarkMode="Tema.EsOscuro" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<div class="app">
+    <Sidebar />
+    <main class="contenido @(Cfg.Actual.BarraLateralFijada ? "con-barra-fijada" : "")">
+        @Body
+    </main>
+</div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        Cfg.Cambio += AlCambiar;
+        Tema.Cambio += AlCambiar;
+    }
+
+    private void AlCambiar() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Cfg.Cambio -= AlCambiar;
+        Tema.Cambio -= AlCambiar;
+    }
+}

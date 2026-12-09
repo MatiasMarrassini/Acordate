@@ -1,1 +1,15 @@
-﻿
+﻿.app {
+    min-height: 100vh;
+    background: var(--ac-fondo);
+}
+
+.contenido {
+    margin-left: var(--ac-barra-min);
+    padding: 24px;
+    min-width: 0;
+    transition: margin-left .18s ease;
+}
+
+.contenido.con-barra-fijada {
+    margin-left: var(--ac-barra-max);
+}

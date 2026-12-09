@@ -52,3 +52,11 @@ html, body {
     border: 1px solid var(--ac-linea);
     padding: 10px 12px;
 }
+
+.titulo-pagina {
+    color: #fff;
+    font-size: 26px;
+    font-weight: 600;
+    margin: 0 0 16px;
+}
+
