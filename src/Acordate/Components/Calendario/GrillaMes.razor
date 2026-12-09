@@ -1,0 +1,94 @@
+@using Acordate.Services
+
+<div class="grid7 encabezados">
+    @foreach (var d in AgendaInicio.DiasDeLaSemana(PrimerDia))
+    {
+        <div class="dia-semana">@DiasCortos[(int)d]</div>
+    }
+</div>
+<div class="grid7">
+    @for (var i = 0; i < Rango.CeldasVaciasAlInicio; i++)
+    {
+        <div class="celda-vacia"></div>
+    }
+    @for (var dia = Rango.Desde; dia <= Rango.Hasta; dia = dia.AddDays(1))
+    {
+        var esteDia = dia;
+        var eventos = _eventos.TryGetValue(dia, out var lista) ? lista : [];
+        <div class="celda @(dia == Hoy ? "hoy" : "") @(AlCrear.HasDelegate ? "clickeable" : "") @(_sobre == dia ? "destino" : "")"
+             data-dia="@dia.ToString("yyyy-MM-dd")"
+             @onclick="() => CrearAsync(esteDia)"
+             @ondragenter="() => { if (_arrastrado is not null) _sobre = esteDia; }"
+             @ondragover="() => { }" @ondragover:preventDefault="AlMover.HasDelegate"
+             @ondrop="() => SoltarAsync(esteDia)">
+            <div class="numero">@dia.Day</div>
+            @foreach (var r in eventos.Take(MaxPorCelda))
+            {
+                var color = PresentacionRecordatorio.VariableColor(r.Importancia);
+                var arrastrable = Arrastrable(r);
+                <div class="evento @(arrastrable ? "arrastrable" : "")" data-evento="@r.Id" title="@r.Titulo"
+                     draggable="@(arrastrable ? "true" : "false")"
+                     style="border-left:3px solid @color;background:color-mix(in srgb, @color 20%, transparent)"
+                     @ondragstart="() => _arrastrado = r" @ondragend="Limpiar"
+                     @onclick="() => AlAbrir.InvokeAsync(r.Id)" @onclick:stopPropagation>@r.Titulo</div>
+            }
+            @if (eventos.Count > MaxPorCelda)
+            {
+                var resto = eventos.Count - MaxPorCelda;
+                @if (AlVerMas.HasDelegate)
+                {
+                    <button type="button" class="mas boton" data-test="ver-mas-@dia.ToString("yyyy-MM-dd")"
+                            @onclick="() => AlVerMas.InvokeAsync(esteDia)" @onclick:stopPropagation>+@resto más</button>
+                }
+                else
+                {
+                    <div class="mas">+@resto más</div>
+                }
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private const int MaxPorCelda = 3;
+    private static readonly string[] DiasCortos = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+
+    [Parameter] public RangoCalendario Rango { get; set; } = new(default, default, 0);
+    [Parameter] public DateOnly Hoy { get; set; }
+    [Parameter] public DayOfWeek PrimerDia { get; set; } = DayOfWeek.Monday;
+    [Parameter] public IReadOnlyList<Recordatorio> Recordatorios { get; set; } = [];
+    [Parameter] public bool IncluirRutinas { get; set; }
+    [Parameter] public EventCallback<Guid> AlAbrir { get; set; }
+    /// <summary>Click en el fondo de un día. Sin este callback la celda no es clickeable.</summary>
+    [Parameter] public EventCallback<DateOnly> AlCrear { get; set; }
+    /// <summary>Soltar un evento en otro día. Sin este callback no se puede arrastrar.</summary>
+    [Parameter] public EventCallback<(Guid Id, DateOnly Dia)> AlMover { get; set; }
+    [Parameter] public EventCallback<DateOnly> AlVerMas { get; set; }
+
+    private IReadOnlyDictionary<DateOnly, IReadOnlyList<Recordatorio>> _eventos = new Dictionary<DateOnly, IReadOnlyList<Recordatorio>>();
+    private Recordatorio? _arrastrado;
+    private DateOnly? _sobre;
+
+    protected override void OnParametersSet() =>
+        _eventos = AgendaInicio.EventosPorDia(Recordatorios, Rango.Desde, Rango.Hasta, IncluirRutinas);
+
+    /// <summary>Solo se arrastra lo que no se repite: mover una ocurrencia cambiaría toda la serie.</summary>
+    private bool Arrastrable(Recordatorio r) =>
+        AlMover.HasDelegate && r.Repeticion is null && r.Tipo != TipoRecordatorio.Rutina;
+
+    private Task CrearAsync(DateOnly dia) => AlCrear.HasDelegate ? AlCrear.InvokeAsync(dia) : Task.CompletedTask;
+
+    private async Task SoltarAsync(DateOnly dia)
+    {
+        var r = _arrastrado;
+        Limpiar();
+        if (r is null || !AlMover.HasDelegate || r.Fecha == dia) return;
+        await AlMover.InvokeAsync((r.Id, dia));
+    }
+
+    private void Limpiar()
+    {
+        _arrastrado = null;
+        _sobre = null;
+    }
+}

@@ -9,3 +9,9 @@
           white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .evento:hover { filter: brightness(.95); }
 .mas { font-size: 11px; color: var(--ac-texto2); margin-top: 3px; padding-left: 4px; }
+.celda.clickeable { cursor: pointer; }
+.celda.clickeable:hover { border-color: var(--ac-hoy-texto); }
+.celda.destino { outline: 2px dashed var(--ac-hoy-texto); outline-offset: -2px; }
+.evento.arrastrable { cursor: grab; }
+.mas.boton { background: none; border: none; font: inherit; font-size: 11px; cursor: pointer; color: var(--ac-hoy-texto); }
+.mas.boton:hover { text-decoration: underline; }

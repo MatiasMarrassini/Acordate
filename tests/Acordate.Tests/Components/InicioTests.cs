@@ -1,3 +1,4 @@
+using Acordate.Components.Calendario;
 using Acordate.Components.Inicio;
 using Acordate.Models;
 using Acordate.Services;
@@ -42,9 +43,9 @@ public class InicioTests : MudBunitContext
         return r;
     }
 
-    private IRenderedComponent<CalendarioInicio> Calendario(VistaInicio vista, Action<Guid>? alAbrir = null) =>
-        Render<CalendarioInicio>(p => p
-            .Add(c => c.Vista, vista)
+    private IRenderedComponent<GrillaMes> Calendario(VistaInicio vista, Action<Guid>? alAbrir = null) =>
+        Render<GrillaMes>(p => p
+            .Add(c => c.Rango, AgendaInicio.Rango(vista, Hoy, DayOfWeek.Monday))
             .Add(c => c.Hoy, Hoy)
             .Add(c => c.PrimerDia, DayOfWeek.Monday)
             .Add(c => c.Recordatorios, _repo.ObtenerTodosAsync().GetAwaiter().GetResult())
@@ -196,6 +197,17 @@ public class InicioTests : MudBunitContext
             Assert.Single(cut.FindAll($"[data-evento='{nuevo.Id}']"));
             Assert.Single(cut.FindAll($"[data-importante='{nuevo.Id}']"));
         });
+    }
+
+    [Fact]
+    public void Inicio_VerMas_NavegaALaSemanaDeEseDia()
+    {
+        for (var i = 0; i < 5; i++) Guardar($"Evento {i}", Hoy);
+        var cut = Render<Acordate.Pages.Inicio>();
+
+        cut.WaitForElement("[data-test='ver-mas-2026-12-09']").Click();
+
+        Assert.EndsWith("calendario?vista=semana&dia=2026-12-09", Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().Uri);
     }
 
     [Fact]
