@@ -27,6 +27,7 @@ builder.Services.AddSingleton<IPreferenciaSistema, PreferenciaSistemaJs>();
 builder.Services.AddSingleton<ITemaDom, TemaDomJs>();
 builder.Services.AddSingleton<TemaService>();
 builder.Services.AddSingleton<BackupService>();
+builder.Services.AddSingleton<RecordatoriosService>();
 
 var host = builder.Build();
 await host.Services.GetRequiredService<ConfiguracionService>().InicializarAsync();
