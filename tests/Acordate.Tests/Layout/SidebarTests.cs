@@ -8,14 +8,12 @@ using MudBlazor.Services;
 
 namespace Acordate.Tests.Layout;
 
-public class SidebarTests : BunitContext
+public class SidebarTests : MudBunitContext
 {
     private readonly ConfiguracionService _cfg = new(new AlmacenConfiguracionEnMemoria());
 
     public SidebarTests()
     {
-        JSInterop.Mode = JSRuntimeMode.Loose;
-        Services.AddMudServices();
         Services.AddSingleton(_cfg);
     }
 

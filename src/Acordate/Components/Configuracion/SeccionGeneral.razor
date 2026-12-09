@@ -1,0 +1,38 @@
+@using Acordate.Services
+@inherits SeccionBase
+
+<h2 class="seccion-titulo">General</h2>
+
+<div class="campos">
+    <MudTextField T="string" Label="Tu nombre (para el saludo)" Variant="Variant.Outlined"
+                  Value="@Actual.NombreUsuario" data-test="nombre"
+                  ValueChanged="@(v => Cfg.ActualizarAsync(c => c with { NombreUsuario = (v ?? "").Trim() }))" />
+
+    <MudNumericField T="int" Label="Días hasta archivar lo finalizado" Variant="Variant.Outlined"
+                     Value="@Actual.DiasHastaArchivar" data-test="dias-archivar"
+                     HelperText="Las cards finalizadas pasan solas al Archivo después de estos días."
+                     ValueChanged="CambiarDiasAsync" />
+
+    <MudTimePicker Label="Hora de aviso para recordatorios de todo el día" Variant="Variant.Outlined"
+                   AmPm="false" Time="@Actual.HoraAvisoTodoElDia.ToTimeSpan()"
+                   TimeChanged="@(t => t is null ? Task.CompletedTask : Cfg.ActualizarAsync(c => c with { HoraAvisoTodoElDia = TimeOnly.FromTimeSpan(t.Value) }))" />
+
+    <MudSelect T="DayOfWeek" Label="Primer día de la semana" Variant="Variant.Outlined"
+               Value="@Actual.PrimerDiaSemana"
+               ValueChanged="@(d => Cfg.ActualizarAsync(c => c with { PrimerDiaSemana = d }))">
+        <MudSelectItem Value="DayOfWeek.Monday">Lunes</MudSelectItem>
+        <MudSelectItem Value="DayOfWeek.Sunday">Domingo</MudSelectItem>
+    </MudSelect>
+</div>
+
+@code {
+    private Task CambiarDiasAsync(int dias)
+    {
+        if (dias < 1)
+        {
+            StateHasChanged(); // vuelve a mostrar el valor guardado
+            return Task.CompletedTask;
+        }
+        return Cfg.ActualizarAsync(c => c with { DiasHastaArchivar = dias });
+    }
+}

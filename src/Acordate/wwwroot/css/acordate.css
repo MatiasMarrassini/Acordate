@@ -60,3 +60,14 @@ html, body {
     margin: 0 0 16px;
 }
 
+
+/* Secciones de Configuración */
+.seccion-titulo { font-size: 18px; font-weight: 600; margin: 0 0 16px; color: var(--ac-texto); }
+.etiqueta { font-size: 13px; color: var(--ac-texto2); margin: 0 0 8px; }
+.ayuda { font-size: 13px; color: var(--ac-texto2); margin: 12px 0 0; }
+.campos { display: flex; flex-direction: column; gap: 16px; max-width: 420px; }
+.opciones { display: flex; gap: 8px; flex-wrap: wrap; }
+.opcion { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 8px; border: 1px solid var(--ac-linea); background: var(--ac-card); color: var(--ac-texto); font: inherit; font-size: 14px; cursor: pointer; }
+.opcion:hover { border-color: var(--ac-hoy-texto); }
+.opcion.elegida { border: 2px solid var(--ac-hoy-texto); background: var(--ac-hoy); color: var(--ac-hoy-texto); }
+.proximamente { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 40px 0; color: var(--ac-texto2); }

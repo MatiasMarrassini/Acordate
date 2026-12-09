@@ -1,6 +1,45 @@
 @page "/configuracion"
+@using Acordate.Components.Configuracion
 
 <PageTitle>Configuración · Acordate</PageTitle>
 
 <h1 class="titulo-pagina">Configuración</h1>
-<div class="ac-panel">Próximamente.</div>
+
+<div class="config">
+    <nav class="ac-panel categorias" aria-label="Categorías">
+        @foreach (var (clave, titulo, icono) in Categorias)
+        {
+            <button type="button" data-test="cat-@clave"
+                    class="categoria @(clave == _actual ? "activa" : "")"
+                    @onclick="() => _actual = clave">
+                <MudIcon Icon="@icono" Size="Size.Small" />
+                <span>@titulo</span>
+            </button>
+        }
+    </nav>
+
+    <section class="ac-panel contenido-config">
+        @switch (_actual)
+        {
+            case "general": <SeccionGeneral />; break;
+            case "pestanas": <SeccionPestanas />; break;
+            case "diseno": <SeccionDiseno />; break;
+            case "datos": <SeccionDatos />; break;
+            default: <SeccionProximamente />; break;
+        }
+    </section>
+</div>
+
+@code {
+    private static readonly (string Clave, string Titulo, string Icono)[] Categorias =
+    [
+        ("general", "General", Icons.Material.Outlined.Tune),
+        ("pestanas", "Pestañas", Icons.Material.Outlined.Tab),
+        ("diseno", "Diseño", Icons.Material.Outlined.Palette),
+        ("notificaciones", "Notificaciones", Icons.Material.Outlined.Notifications),
+        ("integraciones", "Integraciones", Icons.Material.Outlined.Extension),
+        ("datos", "Datos", Icons.Material.Outlined.Storage),
+    ];
+
+    private string _actual = "general";
+}

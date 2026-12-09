@@ -1,0 +1,44 @@
+.config {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+}
+
+.categorias {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px;
+}
+
+.categoria {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 9px 12px;
+    border: none;
+    border-radius: 6px;
+    background: none;
+    color: var(--ac-texto2);
+    font: inherit;
+    font-size: 14px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.categoria:hover {
+    background: var(--ac-card);
+    color: var(--ac-texto);
+}
+
+.categoria.activa {
+    background: var(--ac-hoy);
+    color: var(--ac-hoy-texto);
+}
+
+.contenido-config {
+    padding: 20px 24px;
+    color: var(--ac-texto);
+}

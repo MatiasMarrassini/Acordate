@@ -1,0 +1,26 @@
+@inherits SeccionBase
+
+<h2 class="seccion-titulo">Diseño</h2>
+
+<p class="etiqueta">Tema</p>
+<div class="opciones" role="radiogroup" aria-label="Tema">
+    @foreach (var (tema, clave, texto, icono) in Opciones)
+    {
+        <button type="button" role="radio" aria-checked="@(Actual.Tema == tema)" data-test="tema-@clave"
+                class="opcion @(Actual.Tema == tema ? "elegida" : "")"
+                @onclick="() => Cfg.ActualizarAsync(c => c with { Tema = tema })">
+            <MudIcon Icon="@icono" />
+            <span>@texto</span>
+        </button>
+    }
+</div>
+<p class="ayuda">Más adelante vas a poder elegir fondos y colores propios.</p>
+
+@code {
+    private static readonly (Tema Tema, string Clave, string Texto, string Icono)[] Opciones =
+    [
+        (Tema.Claro, "claro", "Claro", Icons.Material.Outlined.LightMode),
+        (Tema.Oscuro, "oscuro", "Oscuro", Icons.Material.Outlined.DarkMode),
+        (Tema.Sistema, "sistema", "Según el sistema", Icons.Material.Outlined.Computer),
+    ];
+}
