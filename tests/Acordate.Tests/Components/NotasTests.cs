@@ -146,4 +146,66 @@ public class NotasTests : MudBunitContext
         var g = Assert.Single(Repo());
         Assert.Equal(("azul", true), (g.Color, g.Fijada));
     }
+
+    // ---- Página ----
+
+    private IRenderedComponent<Acordate.Pages.Notas> Pagina() => Render<Acordate.Pages.Notas>();
+
+    [Fact]
+    public void Pagina_SinNotas_MuestraInvitacion()
+    {
+        var cut = Pagina();
+        cut.WaitForAssertion(() => Assert.Contains("Todavía no tenés notas", cut.Markup));
+        Assert.Empty(cut.FindAll("[data-nota]"));
+    }
+
+    [Fact]
+    public void Pagina_ConFijadas_SeccionesFijadasYOtras()
+    {
+        var fijada = Guardar("Películas", fijada: true, diasAtras: 5);
+        Guardar("Ideas regalos");
+        var cut = Pagina();
+        cut.WaitForAssertion(() => Assert.Equal(["Fijadas", "Otras"], cut.FindAll("h2").Select(h => h.TextContent.Trim())));
+        Assert.Equal(fijada.Id.ToString(), cut.Find("section [data-nota]").GetAttribute("data-nota"));
+    }
+
+    [Fact]
+    public void Pagina_Buscar_FiltraYSinResultados()
+    {
+        Guardar("Películas", "- Uncharted");
+        Guardar("Ideas regalos");
+        var cut = Pagina();
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("[data-nota]").Count));
+
+        cut.Find("[data-test=buscar-notas]").Input("pelicula");
+        Assert.Single(cut.FindAll("[data-nota]"));
+
+        cut.Find("[data-test=buscar-notas]").Input("zzz");
+        Assert.Empty(cut.FindAll("[data-nota]"));
+        Assert.Contains("No hay notas que coincidan.", cut.Markup);
+    }
+
+    [Fact]
+    public void Pagina_NuevaNota_AlGuardar_ApareceEnLaGrilla()
+    {
+        var cut = Pagina();
+        cut.Find("[data-test=nueva-nota]").Click();
+        En("titulo-nota").Input("Películas");
+        En("listo").Click();
+        cut.WaitForAssertion(() => Assert.Contains("Películas", cut.Find("[data-nota]").TextContent));
+    }
+
+    [Fact]
+    public void Pagina_FijarDesdeLaTarjeta_LaSubeAFijadas()
+    {
+        Guardar("Películas");
+        var ideas = Guardar("Ideas regalos", diasAtras: 3);
+        var cut = Pagina();
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("[data-nota]").Count));
+
+        cut.Find($"[data-test=fijar-{ideas.Id}]").Click();
+
+        cut.WaitForAssertion(() => Assert.Equal(["Fijadas", "Otras"], cut.FindAll("h2").Select(h => h.TextContent.Trim())));
+        Assert.Equal(ideas.Id.ToString(), cut.Find("section [data-nota]").GetAttribute("data-nota"));
+    }
 }

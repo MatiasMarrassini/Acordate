@@ -1,6 +1,77 @@
 @page "/notas"
+@using Acordate.Components.Notas
+@using Acordate.Services
+@implements IDisposable
+@inject NotasService Svc
+@inject IDialogService Dialogos
 
 <PageTitle>Notas · Acordate</PageTitle>
 
-<h1 class="titulo-pagina">Notas</h1>
-<div class="ac-panel">Próximamente.</div>
+<header class="encabezado">
+    <h1 class="titulo-pagina">Notas</h1>
+    <div class="controles">
+        <input type="search" class="buscar" data-test="buscar-notas" placeholder="Buscar en las notas…" aria-label="Buscar en las notas"
+               @bind="_busqueda" @bind:event="oninput" />
+        <button type="button" class="vb nueva" data-test="nueva-nota" @onclick="() => AbrirNota.NuevaAsync(Dialogos)">+ Nueva nota</button>
+    </div>
+</header>
+
+@if (_notas.Count == 0)
+{
+    <div class="ac-panel vacio">Todavía no tenés notas. Creá la primera, por ejemplo «Películas para ver» o «Ideas de regalos».</div>
+}
+else if (Visibles.Count == 0)
+{
+    <div class="ac-panel vacio">No hay notas que coincidan.</div>
+}
+else
+{
+    var fijadas = Visibles.Where(n => n.Fijada).ToList();
+    var otras = Visibles.Where(n => !n.Fijada).ToList();
+    if (fijadas.Count > 0)
+    {
+        <h2>Fijadas</h2>
+        @Grilla(fijadas)
+        @if (otras.Count > 0)
+        {
+            <h2>Otras</h2>
+            @Grilla(otras)
+        }
+    }
+    else
+    {
+        @Grilla(otras)
+    }
+}
+
+@code {
+    private IReadOnlyList<Nota> _notas = [];
+    private string? _busqueda;
+
+    private IReadOnlyList<Nota> Visibles => FormatoNota.Filtrar(_notas, _busqueda);
+
+    private RenderFragment Grilla(IEnumerable<Nota> notas) =>
+        @<section class="grilla">
+            @foreach (var n in notas)
+            {
+                var nota = n;
+                <TarjetaNota @key="nota.Id" Nota="nota"
+                             AlAbrir="() => AbrirNota.EditarAsync(Dialogos, nota.Id)"
+                             AlFijar="() => Svc.FijarAsync(nota.Id, !nota.Fijada)" />
+            }
+        </section>;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Svc.Cambio += Recargar;
+        _notas = await Svc.ObtenerTodasAsync();
+    }
+
+    private void Recargar() => InvokeAsync(async () =>
+    {
+        _notas = await Svc.ObtenerTodasAsync();
+        StateHasChanged();
+    });
+
+    public void Dispose() => Svc.Cambio -= Recargar;
+}

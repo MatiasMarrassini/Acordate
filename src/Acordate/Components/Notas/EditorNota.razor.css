@@ -1,5 +1,5 @@
 .editor-titulo, .editor-cuerpo { width: 100%; box-sizing: border-box; border: none; outline: none; background: transparent;
-    color: var(--ac-texto); font: inherit; resize: none; }
+    color: inherit; font: inherit; resize: none; }
 .editor-titulo { font-size: 18px; font-weight: 600; padding: 4px 0 8px; }
 .editor-cuerpo { font-size: 15px; line-height: 1.45; min-height: 140px; max-height: 60vh; field-sizing: content; }
 .colores { display: flex; gap: 6px; align-items: center; }
@@ -7,3 +7,4 @@
 .color.ninguno { background: var(--ac-card); position: relative; }
 .color.ninguno::after { content: ""; position: absolute; left: 3px; right: 3px; top: 50%; border-top: 1px solid var(--ac-texto2); transform: rotate(-45deg); }
 .color[aria-pressed="true"] { outline: 2px solid var(--ac-hoy-texto); outline-offset: 1px; }
+.editor-titulo::placeholder, .editor-cuerpo::placeholder { color: inherit; opacity: .55; }
