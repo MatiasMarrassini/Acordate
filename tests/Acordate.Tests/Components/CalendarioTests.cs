@@ -195,4 +195,95 @@ public class CalendarioTests : MudBunitContext
 
         Assert.Equal(0, avisos);
     }
+
+    // ---- Página ----
+
+    private IRenderedComponent<Acordate.Pages.Calendario> Pagina(string? query = null)
+    {
+        if (query is not null) Services.GetRequiredService<NavigationManager>().NavigateTo($"calendario{query}");
+        var cut = Render<Acordate.Pages.Calendario>();
+        cut.WaitForElement("[data-test=titulo]");
+        return cut;
+    }
+
+    private static string Titulo(IRenderedComponent<Acordate.Pages.Calendario> cut) => cut.Find("[data-test=titulo]").TextContent.Trim();
+
+    [Fact]
+    public void Pagina_ArrancaEnMesDeHoy()
+    {
+        var cut = Pagina();
+
+        Assert.Equal("Diciembre 2026", Titulo(cut));
+        Assert.Equal(31, cut.FindAll(".celda").Count);
+    }
+
+    [Fact]
+    public void Pagina_SiguienteYAnterior_YHoy()
+    {
+        var cut = Pagina();
+
+        cut.Find("[data-test=siguiente]").Click();
+        Assert.Equal("Enero 2027", Titulo(cut));
+        cut.Find("[data-test=anterior]").Click();
+        cut.Find("[data-test=anterior]").Click();
+        Assert.Equal("Noviembre 2026", Titulo(cut));
+        cut.Find("[data-test=hoy]").Click();
+        Assert.Equal("Diciembre 2026", Titulo(cut));
+    }
+
+    [Fact]
+    public void Pagina_QueryVistaSemanaYDia()
+    {
+        var cut = Pagina("?vista=semana&dia=2026-12-30");
+
+        Assert.Equal("28 dic 2026 – 3 ene 2027", Titulo(cut));
+        Assert.Equal(7, cut.FindAll(".cabecera-dia").Count);
+    }
+
+    [Fact]
+    public void Pagina_QueryDiaInvalido_CaeEnHoy()
+    {
+        var cut = Pagina("?vista=cualquiera&dia=cualquiera");
+
+        Assert.Equal("Diciembre 2026", Titulo(cut));
+    }
+
+    [Fact]
+    public void Pagina_MostrarRutinas()
+    {
+        Guardar("Basura", null, new(8, 0), TipoRecordatorio.Rutina);
+        var cut = Pagina();
+        Assert.Empty(cut.FindAll(".evento"));
+
+        cut.Find("input[data-test=mostrar-rutinas], [data-test=mostrar-rutinas] input").Change(true);
+
+        cut.WaitForAssertion(() => Assert.Equal(31, cut.FindAll(".evento").Count));
+    }
+
+    [Fact]
+    public void Pagina_SoltarEnOtroDia_Reprograma()
+    {
+        var r = Guardar("Turno", Hoy, new(10, 30));
+        var cut = Pagina();
+
+        cut.Find($"[data-evento='{r.Id}']").DragStart();
+        cut.Find(".celda[data-dia='2026-12-15']").Drop();
+
+        cut.WaitForAssertion(() =>
+            Assert.Single(cut.FindAll($".celda[data-dia='2026-12-15'] [data-evento='{r.Id}']")));
+        var guardado = _repo.ObtenerAsync(r.Id).GetAwaiter().GetResult()!;
+        Assert.Equal(new DateOnly(2026, 12, 15), guardado.Fecha);
+        Assert.Equal(new TimeOnly(10, 30), guardado.Hora);
+    }
+
+    [Fact]
+    public void Pagina_ClickEnDiaVacio_AbreNuevoConEsaFecha()
+    {
+        var cut = Pagina();
+
+        cut.Find(".celda[data-dia='2026-12-15']").Click();
+
+        _dialogos.WaitForAssertion(() =>
+            Assert.Contains(_dialogos.FindAll(".mud-dialog input"), i => i.GetAttribute("value") == "15/12/2026"));
+    }
 }

@@ -1,6 +1,105 @@
 @page "/calendario"
+@using System.Globalization
+@using Acordate.Components.Calendario
+@using Acordate.Components.Recordatorios
+@using Acordate.Services
+@implements IDisposable
+@inject ConfiguracionService Cfg
+@inject RecordatoriosService Svc
+@inject IDialogService Dialogos
+@inject TimeProvider Tiempo
 
 <PageTitle>Calendario · Acordate</PageTitle>
 
-<h1 class="titulo-pagina">Calendario</h1>
-<div class="ac-panel">Próximamente.</div>
+<header class="encabezado">
+    <h1 class="titulo-pagina" data-test="titulo">@AgendaCalendario.Titulo(_vista, _ancla, PrimerDia)</h1>
+    <div class="controles">
+        <div class="navegacion">
+            <button type="button" class="vb" data-test="anterior" aria-label="Anterior" @onclick="() => Mover(-1)">‹</button>
+            <button type="button" class="vb" data-test="hoy" @onclick="() => _ancla = Hoy">Hoy</button>
+            <button type="button" class="vb" data-test="siguiente" aria-label="Siguiente" @onclick="() => Mover(1)">›</button>
+        </div>
+        <div class="selector" role="group" aria-label="Vista del calendario">
+            <button type="button" class="vb @(_vista == VistaCalendario.Mes ? "on" : "")" data-test="ver-mes"
+                    aria-pressed="@(_vista == VistaCalendario.Mes ? "true" : "false")" @onclick="() => _vista = VistaCalendario.Mes">Mes</button>
+            <button type="button" class="vb @(_vista == VistaCalendario.Semana ? "on" : "")" data-test="ver-semana"
+                    aria-pressed="@(_vista == VistaCalendario.Semana ? "true" : "false")" @onclick="() => _vista = VistaCalendario.Semana">Semana</button>
+        </div>
+        <MudSwitch T="bool" @bind-Value="_mostrarRutinas" Label="Mostrar rutinas" Color="Color.Primary" Class="interruptor" data-test="mostrar-rutinas" />
+    </div>
+</header>
+
+<section class="ac-panel">
+    @if (_vista == VistaCalendario.Mes)
+    {
+        <GrillaMes Rango="AgendaCalendario.Rango(VistaCalendario.Mes, _ancla, PrimerDia)" Hoy="Hoy" PrimerDia="PrimerDia"
+                   Recordatorios="_activos" IncluirRutinas="_mostrarRutinas"
+                   AlAbrir="AbrirAsync" AlCrear="@(dia => CrearAsync(dia, null))" AlMover="MoverEnMesAsync" AlVerMas="VerSemana" />
+    }
+    else
+    {
+        <VistaSemana Desde="AgendaCalendario.Rango(VistaCalendario.Semana, _ancla, PrimerDia).Desde" Hoy="Hoy"
+                     Recordatorios="_activos" IncluirRutinas="_mostrarRutinas"
+                     AlAbrir="AbrirAsync" AlCrear="@(x => CrearAsync(x.Dia, x.Hora))" AlMover="MoverEnSemanaAsync" />
+    }
+</section>
+
+@code {
+    [SupplyParameterFromQuery] public string? Vista { get; set; }
+    [SupplyParameterFromQuery] public string? Dia { get; set; }
+
+    private DateOnly Hoy => DateOnly.FromDateTime(Tiempo.GetLocalNow().DateTime);
+    private DayOfWeek PrimerDia => Cfg.Actual.PrimerDiaSemana;
+
+    private VistaCalendario _vista = VistaCalendario.Mes;
+    private DateOnly _ancla;
+    private bool _mostrarRutinas;
+    private IReadOnlyList<Recordatorio> _activos = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        Cfg.Cambio += Refrescar;
+        Svc.Cambio += Recargar;
+        _activos = await Svc.ObtenerActivosAsync();
+    }
+
+    protected override void OnParametersSet()
+    {
+        // ?vista=semana&dia=2026-12-09 llega desde el "+N más" del Inicio; lo inválido cae en Mes y hoy.
+        _vista = string.Equals(Vista, "semana", StringComparison.OrdinalIgnoreCase) ? VistaCalendario.Semana : VistaCalendario.Mes;
+        _ancla = DateOnly.TryParseExact(Dia, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : Hoy;
+    }
+
+    private void Mover(int pasos) => _ancla = AgendaCalendario.Mover(_vista, _ancla, pasos);
+
+    private void VerSemana(DateOnly dia)
+    {
+        _vista = VistaCalendario.Semana;
+        _ancla = dia;
+    }
+
+    private Task AbrirAsync(Guid id) => AbrirRecordatorio.EditarAsync(Dialogos, id);
+
+    private Task CrearAsync(DateOnly dia, TimeOnly? hora) =>
+        AbrirRecordatorio.NuevoAsync(Dialogos, TipoRecordatorio.Importante, dia, hora);
+
+    private Task MoverEnMesAsync((Guid Id, DateOnly Dia) m) =>
+        Svc.ReprogramarAsync(m.Id, m.Dia, _activos.FirstOrDefault(r => r.Id == m.Id)?.Hora);
+
+    private Task MoverEnSemanaAsync((Guid Id, DateOnly Dia, int? Franja) m) =>
+        Svc.ReprogramarAsync(m.Id, m.Dia, AgendaCalendario.HoraAlSoltar(_activos.FirstOrDefault(r => r.Id == m.Id)?.Hora, m.Franja));
+
+    private void Refrescar() => InvokeAsync(StateHasChanged);
+
+    private void Recargar() => InvokeAsync(async () =>
+    {
+        _activos = await Svc.ObtenerActivosAsync();
+        StateHasChanged();
+    });
+
+    public void Dispose()
+    {
+        Cfg.Cambio -= Refrescar;
+        Svc.Cambio -= Recargar;
+    }
+}
