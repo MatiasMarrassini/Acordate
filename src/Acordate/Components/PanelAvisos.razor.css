@@ -1,0 +1,10 @@
+.panel-avisos { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; max-width: 720px; }
+header { display: flex; align-items: center; gap: 8px; color: var(--ac-texto); }
+h2 { margin: 0; font-size: 15px; font-weight: 600; flex: 1; }
+.enlace { background: none; border: none; color: var(--ac-hoy-texto); font: inherit; font-size: 13px; cursor: pointer; }
+.aviso { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.aviso:hover { border-color: var(--ac-hoy-texto); }
+.barra { width: 6px; height: 22px; border-radius: 3px; }
+.titulo { flex: 1; font-size: 14px; color: var(--ac-texto); }
+.detalle { font-size: 12px; color: var(--ac-texto2); }
+.cerrar { background: none; border: none; color: var(--ac-texto2); font-size: 18px; line-height: 1; cursor: pointer; padding: 0 4px; }
