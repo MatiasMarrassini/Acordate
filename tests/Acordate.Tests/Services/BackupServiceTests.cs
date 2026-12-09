@@ -1,0 +1,97 @@
+using Acordate.Models;
+using Acordate.Services;
+using Acordate.Storage;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Acordate.Tests.Services;
+
+public class BackupServiceTests
+{
+    private readonly RepositorioEnMemoria<Recordatorio> _recordatorios = new();
+    private readonly RepositorioEnMemoria<Nota> _notas = new();
+    private readonly ConfiguracionService _cfg = new(new AlmacenConfiguracionEnMemoria());
+    private readonly BackupService _backup;
+
+    public BackupServiceTests()
+    {
+        _cfg.InicializarAsync().GetAwaiter().GetResult();
+        _backup = new BackupService(_recordatorios, _notas, _cfg,
+            new FakeTimeProvider(new DateTimeOffset(2026, 12, 9, 15, 0, 0, TimeSpan.Zero)));
+    }
+
+    [Fact]
+    public async Task ExportarEImportar_IdaYVuelta_ConservaTodo()
+    {
+        var ahora = new DateTime(2026, 12, 9, 10, 0, 0);
+        var importante = RecordatorioFactory.Crear(TipoRecordatorio.Importante, "Comida perro", ahora);
+        importante.Historial.Add(new Avance { Fecha = ahora, Texto = "Se realizó la compra" });
+        var rutina = RecordatorioFactory.Crear(TipoRecordatorio.Rutina, "Sacar la basura", ahora);
+        rutina.DiasCompletados.Add(new DateOnly(2026, 12, 8));
+        var nota = new Nota { Id = Guid.NewGuid(), Titulo = "Películas", Cuerpo = "- Uncharted" };
+        await _recordatorios.GuardarAsync(importante);
+        await _recordatorios.GuardarAsync(rutina);
+        await _notas.GuardarAsync(nota);
+        await _cfg.ActualizarAsync(c => c with { NombreUsuario = "Matías" });
+
+        var json = await _backup.ExportarAsync();
+        await _recordatorios.ReemplazarTodosAsync([]);
+        await _notas.ReemplazarTodosAsync([]);
+        await _cfg.ReemplazarAsync(new Configuracion());
+        var resultado = await _backup.ImportarAsync(json);
+
+        Assert.True(resultado.Exito);
+        Assert.Equal(2, resultado.Recordatorios);
+        Assert.Equal(1, resultado.Notas);
+        var imp = await _recordatorios.ObtenerAsync(importante.Id);
+        Assert.Equal("Se realizó la compra", imp!.Historial[0].Texto);
+        var rut = await _recordatorios.ObtenerAsync(rutina.Id);
+        Assert.Contains(new DateOnly(2026, 12, 8), rut!.DiasCompletados);
+        Assert.Equal("Películas", (await _notas.ObtenerAsync(nota.Id))!.Titulo);
+        Assert.Equal("Matías", _cfg.Actual.NombreUsuario);
+    }
+
+    [Theory]
+    [InlineData("esto no es json")]
+    [InlineData("{\"version\": 99, \"recordatorios\": [], \"notas\": []}")]
+    [InlineData("")]
+    public async Task Importar_Invalido_DevuelveErrorYNoTocaLosDatos(string json)
+    {
+        var existente = RecordatorioFactory.Crear(TipoRecordatorio.General, "No me borres", DateTime.Now);
+        await _recordatorios.GuardarAsync(existente);
+        await _cfg.ActualizarAsync(c => c with { NombreUsuario = "Matías" });
+
+        var resultado = await _backup.ImportarAsync(json);
+
+        Assert.False(resultado.Exito);
+        Assert.False(string.IsNullOrWhiteSpace(resultado.Error));
+        Assert.Single(await _recordatorios.ObtenerTodosAsync());
+        Assert.Equal("Matías", _cfg.Actual.NombreUsuario);
+    }
+
+    [Fact]
+    public async Task Importar_SinConfiguracionNiCamposOpcionales_UsaValoresPorDefecto()
+    {
+        var id = Guid.NewGuid();
+        var json = $$"""
+            {"version":1,"exportadoEn":"2026-12-09T00:00:00","recordatorios":[{"id":"{{id}}","titulo":"x","historial":null,"diasCompletados":null}],"notas":null}
+            """;
+
+        var resultado = await _backup.ImportarAsync(json);
+
+        Assert.True(resultado.Exito);
+        Assert.Equal(7, _cfg.Actual.DiasHastaArchivar);
+        var r = await _recordatorios.ObtenerAsync(id);
+        Assert.NotNull(r!.Historial);
+        Assert.Empty(r.Historial);
+        Assert.NotNull(r.DiasCompletados);
+        Assert.Empty(await _notas.ObtenerTodosAsync());
+    }
+
+    [Fact]
+    public async Task Exportar_IncluyeVersionActual()
+    {
+        var json = await _backup.ExportarAsync();
+
+        Assert.Contains("\"version\": 1", json);
+    }
+}

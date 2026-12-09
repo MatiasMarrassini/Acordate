@@ -71,3 +71,5 @@ html, body {
 .opcion:hover { border-color: var(--ac-hoy-texto); }
 .opcion.elegida { border: 2px solid var(--ac-hoy-texto); background: var(--ac-hoy); color: var(--ac-hoy-texto); }
 .proximamente { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 40px 0; color: var(--ac-texto2); }
+.oculto { display: none; }
+.opcion.peligro { color: var(--ac-imp-urgente); border-color: var(--ac-imp-urgente); }

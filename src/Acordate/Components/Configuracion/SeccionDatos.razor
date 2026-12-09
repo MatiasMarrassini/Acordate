@@ -1,2 +1,97 @@
+@using Acordate.Services
+@using Acordate.Storage
+@using Microsoft.AspNetCore.Components.Forms
+@inject BackupService Backup
+@inject IRepositorio<Recordatorio> Recordatorios
+@inject IRepositorio<Nota> Notas
+@inject ConfiguracionService Cfg
+@inject TimeProvider Tiempo
+@inject IJSRuntime JS
+@inject IDialogService Dialogos
+@inject ISnackbar Snackbar
+
 <h2 class="seccion-titulo">Datos</h2>
-<p class="ayuda">Exportar, importar y borrar datos: en preparación.</p>
+
+<p class="etiqueta">Backup</p>
+<div class="opciones">
+    <button type="button" class="opcion" data-test="exportar" @onclick="ExportarAsync">
+        <MudIcon Icon="@Icons.Material.Outlined.Download" />
+        <span>Exportar backup</span>
+    </button>
+
+    <label class="opcion" data-test="importar">
+        <MudIcon Icon="@Icons.Material.Outlined.Upload" />
+        <span>Importar backup</span>
+        <InputFile OnChange="ImportarAsync" accept=".json,application/json" class="oculto" />
+    </label>
+</div>
+<p class="ayuda">El backup guarda todos tus recordatorios, notas y configuración en un archivo JSON.</p>
+
+<p class="etiqueta" style="margin-top:24px">Archivo</p>
+<p class="ayuda" style="margin-top:0">El Archivo va a estar disponible en la fase de Recordatorios.</p>
+
+<p class="etiqueta" style="margin-top:24px">Zona de peligro</p>
+<button type="button" class="opcion peligro" data-test="borrar-todo" @onclick="BorrarTodoAsync">
+    <MudIcon Icon="@Icons.Material.Outlined.DeleteForever" />
+    <span>Borrar todo</span>
+</button>
+
+@code {
+    private const long TamanoMaximo = 20 * 1024 * 1024;
+
+    private async Task ExportarAsync()
+    {
+        var json = await Backup.ExportarAsync();
+        var nombre = $"acordate-backup-{Tiempo.GetLocalNow():yyyy-MM-dd}.json";
+        var modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./js/acordate-util.js");
+        await modulo.InvokeVoidAsync("descargarArchivo", nombre, json);
+        Snackbar.Add("Backup exportado", Severity.Success);
+    }
+
+    private async Task ImportarAsync(InputFileChangeEventArgs e)
+    {
+        var confirmado = await Dialogos.ShowMessageBoxAsync(
+            "Importar backup",
+            "Esto reemplaza todos tus datos actuales por los del archivo. ¿Seguir?",
+            yesText: "Importar", cancelText: "Cancelar");
+        if (confirmado != true) return;
+
+        string json;
+        try
+        {
+            using var lector = new StreamReader(e.File.OpenReadStream(TamanoMaximo));
+            json = await lector.ReadToEndAsync();
+        }
+        catch (IOException)
+        {
+            Snackbar.Add("No se pudo leer el archivo.", Severity.Error);
+            return;
+        }
+
+        var resultado = await Backup.ImportarAsync(json);
+        if (resultado.Exito)
+            Snackbar.Add($"Backup importado: {resultado.Recordatorios} recordatorios y {resultado.Notas} notas", Severity.Success);
+        else
+            Snackbar.Add(resultado.Error!, Severity.Error);
+    }
+
+    private async Task BorrarTodoAsync()
+    {
+        var primero = await Dialogos.ShowMessageBoxAsync(
+            "Borrar todo",
+            "Se van a borrar todos tus recordatorios, notas y configuración. Esto no se puede deshacer.",
+            yesText: "Continuar", cancelText: "Cancelar");
+        if (primero != true) return;
+
+        var segundo = await Dialogos.ShowMessageBoxAsync(
+            "¿Seguro?",
+            "Última confirmación: ¿borrar todos tus datos? Te conviene exportar un backup antes.",
+            yesText: "Sí, borrar todo", cancelText: "Cancelar");
+        if (segundo != true) return;
+
+        await Recordatorios.ReemplazarTodosAsync([]);
+        await Notas.ReemplazarTodosAsync([]);
+        await Cfg.ReemplazarAsync(new Acordate.Models.Configuracion());
+        Snackbar.Add("Se borraron todos los datos", Severity.Info);
+    }
+}
