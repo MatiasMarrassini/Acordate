@@ -65,4 +65,85 @@ public class NotasTests : MudBunitContext
         cut.Find($"[data-test=fijar-{n.Id}]").Click();
         Assert.Equal((0, 1), (abrir, fijar));
     }
+
+    // ---- EditorNota ----
+
+    private void AbrirNueva() =>
+        _ = _dialogos.InvokeAsync(() => AbrirNota.NuevaAsync(Services.GetRequiredService<IDialogService>()));
+
+    private void AbrirExistente(Guid id) =>
+        _ = _dialogos.InvokeAsync(() => AbrirNota.EditarAsync(Services.GetRequiredService<IDialogService>(), id));
+
+    private AngleSharp.Dom.IElement En(string dataTest) => _dialogos.WaitForElement($"[data-test={dataTest}]");
+
+    private IReadOnlyList<Nota> Repo() => _repo.ObtenerTodosAsync().GetAwaiter().GetResult();
+
+    private void SinDialogo() => _dialogos.WaitForAssertion(() => Assert.Empty(_dialogos.FindAll(".mud-dialog")));
+
+    [Fact]
+    public void Editor_Nueva_CerrarSinEscribir_NoGuarda()
+    {
+        AbrirNueva();
+        En("listo").Click();
+        SinDialogo();
+        Assert.Empty(Repo());
+    }
+
+    [Fact]
+    public void Editor_EscribirYEsperarLaPausa_Guarda()
+    {
+        AbrirNueva();
+        En("titulo-nota").Input("Películas");
+        Assert.Empty(Repo());
+
+        _tiempo.Advance(EditorNota.Pausa);
+
+        _dialogos.WaitForAssertion(() => Assert.Equal("Películas", Assert.Single(Repo()).Titulo));
+        Assert.Single(_dialogos.FindAll(".mud-dialog"));
+    }
+
+    [Fact]
+    public void Editor_EscribirYCerrarEnseguida_Guarda()
+    {
+        AbrirNueva();
+        En("cuerpo-nota").Input("- Uncharted");
+        En("listo").Click();
+        SinDialogo();
+        Assert.Equal("- Uncharted", Assert.Single(Repo()).Cuerpo);
+    }
+
+    [Fact]
+    public void Editor_EscribirYCerrarConLaX_Guarda()
+    {
+        AbrirNueva();
+        En("titulo-nota").Input("Ideas regalos");
+        _dialogos.Find(".mud-dialog .mud-button-close").Click();
+        SinDialogo();
+        _dialogos.WaitForAssertion(() => Assert.Equal("Ideas regalos", Assert.Single(Repo()).Titulo));
+    }
+
+    [Fact]
+    public void Editor_BorrarTodoElTexto_EliminaLaNota()
+    {
+        var n = Guardar("Ideas", "- Libro");
+        AbrirExistente(n.Id);
+        En("titulo-nota").Input("");
+        En("cuerpo-nota").Input("");
+        En("listo").Click();
+        SinDialogo();
+        Assert.Empty(Repo());
+    }
+
+    [Fact]
+    public void Editor_ColorYFijar_SeGuardan()
+    {
+        var n = Guardar("Ideas");
+        AbrirExistente(n.Id);
+        En("color-azul").Click();
+        En("fijar-nota").Click();
+        En("listo").Click();
+        SinDialogo();
+        var g = Assert.Single(Repo());
+        Assert.Equal(("azul", true), (g.Color, g.Fijada));
+    }
 }
