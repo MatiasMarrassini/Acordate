@@ -1,34 +1,71 @@
 @page "/"
+@using Acordate.Components.Inicio
+@using Acordate.Components.Recordatorios
 @using Acordate.Services
 @implements IDisposable
 @inject ConfiguracionService Cfg
+@inject RecordatoriosService Svc
+@inject IDialogService Dialogos
 @inject TimeProvider Tiempo
 
 <PageTitle>Inicio · Acordate</PageTitle>
 
 <header class="encabezado">
-    <h1>@Saludo.Para(TimeOnly.FromDateTime(Ahora), Cfg.Actual.NombreUsuario)</h1>
-    <div class="fecha">@Saludo.FechaLarga(DateOnly.FromDateTime(Ahora))</div>
+    <div>
+        <h1>@Saludo.Para(TimeOnly.FromDateTime(Ahora), Cfg.Actual.NombreUsuario)</h1>
+        <div class="fecha">@Saludo.FechaLarga(Hoy)</div>
+    </div>
+    <div class="selector" role="group" aria-label="Vista del calendario">
+        <button type="button" class="vb @(_vista == VistaInicio.DosSemanas ? "on" : "")" data-test="ver-dos-semanas"
+                aria-pressed="@(_vista == VistaInicio.DosSemanas ? "true" : "false")" @onclick="() => _vista = VistaInicio.DosSemanas">2 semanas</button>
+        <button type="button" class="vb @(_vista == VistaInicio.Mes ? "on" : "")" data-test="ver-mes"
+                aria-pressed="@(_vista == VistaInicio.Mes ? "true" : "false")" @onclick="() => _vista = VistaInicio.Mes">Mes</button>
+    </div>
 </header>
 
-<div class="ac-panel">El calendario y tus recordatorios van a aparecer acá.</div>
+<section class="ac-panel calendario">
+    <CalendarioInicio Vista="_vista" Hoy="Hoy" PrimerDia="Cfg.Actual.PrimerDiaSemana" Recordatorios="_activos" AlAbrir="AbrirAsync" />
+</section>
+
+<div class="paneles">
+    <PanelImportante Recordatorios="_activos" Hoy="Hoy" AlAbrir="AbrirAsync" />
+    <PanelRutinaHoy Recordatorios="_activos" Hoy="Hoy" AlAbrir="AbrirAsync" />
+</div>
 
 @code {
     private DateTime Ahora => Tiempo.GetLocalNow().DateTime;
+    private DateOnly Hoy => DateOnly.FromDateTime(Ahora);
+
+    private VistaInicio _vista;
+    private IReadOnlyList<Recordatorio> _activos = [];
     private ITimer? _reloj;
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
+        // La vista por defecto sale de Configuración; cambiarla acá no la guarda.
+        _vista = Cfg.Actual.VistaInicio;
         Cfg.Cambio += Refrescar;
+        // Cambio también llega al pasar la medianoche (TareasPeriodicas): se recalcula "hoy".
+        Svc.Cambio += Recargar;
         // La pestaña queda abierta todo el día: el saludo y la fecha se actualizan solos.
         _reloj = Tiempo.CreateTimer(_ => Refrescar(), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
+        _activos = await Svc.ObtenerActivosAsync();
     }
 
+    private Task AbrirAsync(Guid id) => AbrirRecordatorio.EditarAsync(Dialogos, id);
+
     private void Refrescar() => InvokeAsync(StateHasChanged);
+
+    private void Recargar() => InvokeAsync(async () =>
+    {
+        _activos = await Svc.ObtenerActivosAsync();
+        StateHasChanged();
+    });
 
     public void Dispose()
     {
         Cfg.Cambio -= Refrescar;
+        Svc.Cambio -= Recargar;
         _reloj?.Dispose();
     }
 }

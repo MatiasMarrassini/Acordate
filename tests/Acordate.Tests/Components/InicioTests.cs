@@ -144,4 +144,61 @@ public class InicioTests : MudBunitContext
         Assert.Empty(cut.FindAll("[data-rutina-hoy]"));
         Assert.Contains("No tenés rutinas para hoy.", cut.Markup);
     }
+
+    // ---- Página ----
+
+    [Fact]
+    public async Task Inicio_ArrancaEnLaVistaDeLaConfiguracion()
+    {
+        await _cfg.ActualizarAsync(c => c with { VistaInicio = VistaInicio.Mes });
+
+        var cut = Render<Acordate.Pages.Inicio>();
+
+        cut.WaitForAssertion(() => Assert.Equal(31, cut.FindAll(".celda").Count));
+    }
+
+    [Fact]
+    public void Inicio_SelectorCambiaLaVistaSinTocarLaConfiguracion()
+    {
+        var cut = Render<Acordate.Pages.Inicio>();
+        cut.WaitForAssertion(() => Assert.Equal(14, cut.FindAll(".celda").Count));
+
+        cut.Find("[data-test=ver-mes]").Click();
+
+        Assert.Equal(31, cut.FindAll(".celda").Count);
+        Assert.Equal("true", cut.Find("[data-test=ver-mes]").GetAttribute("aria-pressed"));
+        Assert.Equal(VistaInicio.DosSemanas, _cfg.Actual.VistaInicio);
+    }
+
+    [Fact]
+    public void Inicio_ClickEnEvento_AbreElDetalle()
+    {
+        var r = Guardar("Turno médico", new(2026, 12, 16));
+        var cut = Render<Acordate.Pages.Inicio>();
+
+        cut.WaitForElement($"[data-evento='{r.Id}']").Click();
+
+        _dialogos.WaitForAssertion(() =>
+            Assert.Equal("Turno médico", _dialogos.Find("input[data-test=titulo]").GetAttribute("value")));
+    }
+
+    [Fact]
+    public void Inicio_AlPasarLaMedianoche_MueveHoyYRutinaDeHoy()
+    {
+        _tiempo.SetUtcNow(new DateTimeOffset(2026, 12, 9, 23, 59, 0, TimeSpan.Zero));
+        var jueves = Guardar("Los jueves", null, TipoRecordatorio.Rutina, hora: new(9, 0),
+                             rep: new Repeticion(FrecuenciaRepeticion.Semanal, [DayOfWeek.Thursday]));
+        var cut = Render<Acordate.Pages.Inicio>();
+        cut.WaitForAssertion(() => Assert.Equal("2026-12-09", cut.Find(".celda.hoy").GetAttribute("data-dia")));
+        Assert.Empty(cut.FindAll("[data-rutina-hoy]"));
+
+        _tiempo.SetUtcNow(new DateTimeOffset(2026, 12, 10, 0, 1, 0, TimeSpan.Zero));
+        _svc.AvisarCambioDeDia();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Equal("2026-12-10", cut.Find(".celda.hoy").GetAttribute("data-dia"));
+            Assert.Single(cut.FindAll($"[data-rutina-hoy='{jueves.Id}']"));
+        });
+    }
 }
