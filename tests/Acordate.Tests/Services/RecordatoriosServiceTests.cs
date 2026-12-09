@@ -206,6 +206,52 @@ public class RecordatoriosServiceTests
     }
 
     [Fact]
+    public async Task Reprogramar_CambiaFechaYHora_YAvisa()
+    {
+        var r = await Card("Turno", EstadoTablero.Pendiente, 0);
+        var cambios = 0;
+        _svc.Cambio += () => cambios++;
+
+        Assert.True(await _svc.ReprogramarAsync(r.Id, new DateOnly(2026, 12, 15), new TimeOnly(15, 30)));
+
+        var guardado = (await _repo.ObtenerAsync(r.Id))!;
+        Assert.Equal(new DateOnly(2026, 12, 15), guardado.Fecha);
+        Assert.Equal(new TimeOnly(15, 30), guardado.Hora);
+        Assert.Equal(1, cambios);
+    }
+
+    [Fact]
+    public async Task Reprogramar_MismoDiaYHora_NoGuardaNiAvisa()
+    {
+        var r = await Card("Turno", EstadoTablero.Pendiente, 0);
+        r.Fecha = new DateOnly(2026, 12, 15);
+        r.Hora = new TimeOnly(10, 0);
+        r.ActualizadoEn = new DateTime(2026, 1, 1);
+        await _repo.GuardarAsync(r);
+        var cambios = 0;
+        _svc.Cambio += () => cambios++;
+
+        Assert.False(await _svc.ReprogramarAsync(r.Id, new DateOnly(2026, 12, 15), new TimeOnly(10, 0)));
+
+        Assert.Equal(0, cambios);
+        Assert.Equal(new DateTime(2026, 1, 1), (await _repo.ObtenerAsync(r.Id))!.ActualizadoEn);
+    }
+
+    [Fact]
+    public async Task Reprogramar_RepetidoORutina_NoHaceNada()
+    {
+        var repetido = await Card("Regar", EstadoTablero.Pendiente, 0);
+        repetido.Fecha = new DateOnly(2026, 12, 9);
+        repetido.Repeticion = new Repeticion(FrecuenciaRepeticion.Diaria);
+        await _repo.GuardarAsync(repetido);
+        var rutina = await Card("Basura", EstadoTablero.Pendiente, 0, TipoRecordatorio.Rutina);
+
+        Assert.False(await _svc.ReprogramarAsync(repetido.Id, new DateOnly(2026, 12, 15), null));
+        Assert.False(await _svc.ReprogramarAsync(rutina.Id, new DateOnly(2026, 12, 15), null));
+        Assert.Equal(new DateOnly(2026, 12, 9), (await _repo.ObtenerAsync(repetido.Id))!.Fecha);
+    }
+
+    [Fact]
     public async Task AgregarAvance_RecortaEIgnoraVacios()
     {
         var a = await Card("a", EstadoTablero.EnCurso, 0);

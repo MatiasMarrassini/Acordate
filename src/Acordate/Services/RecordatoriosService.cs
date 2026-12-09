@@ -84,6 +84,22 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
         await GuardarYAvisarAsync(editado);
     }
 
+    /// <summary>
+    /// Cambia fecha y hora (arrastrar en el Calendario). No toca los repetidos ni las rutinas:
+    /// moverlos cambiaría toda la serie. Devuelve false si no cambió nada.
+    /// </summary>
+    public async Task<bool> ReprogramarAsync(Guid id, DateOnly fecha, TimeOnly? hora)
+    {
+        var r = await repo.ObtenerAsync(id);
+        if (r is null || r.Repeticion is not null || r.Tipo == TipoRecordatorio.Rutina) return false;
+        if (r.Fecha == fecha && r.Hora == hora) return false;
+
+        r.Fecha = fecha;
+        r.Hora = hora;
+        await GuardarYAvisarAsync(r);
+        return true;
+    }
+
     /// <summary>Avisa a las vistas que cambió el día (lo usa el reloj a medianoche).</summary>
     public void AvisarCambioDeDia() => Cambio?.Invoke();
 

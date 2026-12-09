@@ -147,6 +147,7 @@
     [Parameter] public Guid? Id { get; set; }
     [Parameter] public TipoRecordatorio TipoInicial { get; set; } = TipoRecordatorio.Importante;
     [Parameter] public DateOnly? FechaInicial { get; set; }
+    [Parameter] public TimeOnly? HoraInicial { get; set; }
 
     private static readonly (string Clave, string Texto)[] OpcionesRepeticion =
         [("Ninguna", "Sin repetir"), ("Diaria", "Diaria"), ("Semanal", "Semanal"), ("Mensual", "Mensual")];
@@ -183,6 +184,7 @@
 
         _r = Nuevo(TipoInicial, "");
         if (FechaInicial is not null) _r.Fecha = FechaInicial;
+        if (HoraInicial is not null) _r.Hora = HoraInicial;
     }
 
     private static Recordatorio? Copiar(Recordatorio? r) =>
@@ -217,6 +219,7 @@
         var nuevo = Nuevo(tipo, _r.Titulo);
         nuevo.Descripcion = _r.Descripcion;
         nuevo.Fecha = _r.Fecha ?? nuevo.Fecha;
+        nuevo.Hora = _r.Hora ?? nuevo.Hora;
         _r = nuevo;
         _errorHora = _errorDias = false;
     }

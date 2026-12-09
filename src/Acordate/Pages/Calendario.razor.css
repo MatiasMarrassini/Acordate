@@ -1,0 +1,9 @@
+.encabezado { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+.encabezado .titulo-pagina { margin: 0; }
+.controles { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.navegacion, .selector { display: flex; gap: 6px; }
+.vb { font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 6px; border: none;
+      background: rgba(255, 255, 255, .18); color: #fff; cursor: pointer; }
+.vb:hover { background: rgba(255, 255, 255, .28); }
+.vb.on { background: #fff; color: #172b4d; }
+::deep .interruptor .mud-switch-label, ::deep .interruptor { color: #fff; }

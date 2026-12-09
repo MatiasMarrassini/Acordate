@@ -1,4 +1,5 @@
 @page "/"
+@using Acordate.Components.Calendario
 @using Acordate.Components.Inicio
 @using Acordate.Components.Recordatorios
 @using Acordate.Services
@@ -7,6 +8,7 @@
 @inject RecordatoriosService Svc
 @inject IDialogService Dialogos
 @inject TimeProvider Tiempo
+@inject NavigationManager Nav
 
 <PageTitle>Inicio · Acordate</PageTitle>
 
@@ -24,7 +26,8 @@
 </header>
 
 <section class="ac-panel calendario">
-    <CalendarioInicio Vista="_vista" Hoy="Hoy" PrimerDia="Cfg.Actual.PrimerDiaSemana" Recordatorios="_activos" AlAbrir="AbrirAsync" />
+    <GrillaMes Rango="AgendaInicio.Rango(_vista, Hoy, Cfg.Actual.PrimerDiaSemana)" Hoy="Hoy" PrimerDia="Cfg.Actual.PrimerDiaSemana" Recordatorios="_activos" AlAbrir="AbrirAsync"
+               AlVerMas="@(dia => Nav.NavigateTo($"calendario?vista=semana&dia={dia:yyyy-MM-dd}"))" />
 </section>
 
 <div class="paneles">
