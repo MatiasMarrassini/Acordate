@@ -76,6 +76,24 @@ public class DialogoRecordatorioTests : MudBunitContext
     }
 
     [Fact]
+    public async Task Dialogo_NuevoConFechaYHora_LasConservaAlCambiarDeTipo()
+    {
+        var tarea = _provider.InvokeAsync(() =>
+            AbrirRecordatorio.NuevoAsync(Dialogos, TipoRecordatorio.Importante, new DateOnly(2026, 12, 15), new TimeOnly(15, 0)));
+        _provider.WaitForElement("input[data-test=titulo]");
+
+        Click("tipo-General");
+        _provider.Find("input[data-test=titulo]").Change("Turno dentista");
+        Click("guardar");
+
+        Assert.True(await tarea);
+        var r = Assert.Single(await _repo.ObtenerTodosAsync());
+        Assert.Equal(TipoRecordatorio.General, r.Tipo);
+        Assert.Equal(new DateOnly(2026, 12, 15), r.Fecha);
+        Assert.Equal(new TimeOnly(15, 0), r.Hora);
+    }
+
+    [Fact]
     public void Nuevo_CambiarTipoARutina_AplicaDefaultsDeRutina()
     {
         _ = AbrirNuevo(TipoRecordatorio.Importante);
