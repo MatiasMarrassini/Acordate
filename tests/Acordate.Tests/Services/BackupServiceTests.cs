@@ -88,6 +88,38 @@ public class BackupServiceTests
     }
 
     [Fact]
+    public async Task Importar_EntradasSinIdOConIdRepetido_NoSePierdenYElConteoEsReal()
+    {
+        var repetido = Guid.NewGuid();
+        var json = $$"""
+            {"version":1,"exportadoEn":"2026-12-09T00:00:00",
+             "recordatorios":[{"titulo":"a"},{"titulo":"b"},{"id":"{{repetido}}","titulo":"c"},{"id":"{{repetido}}","titulo":"d"}],
+             "notas":[{"titulo":"n1"},{"titulo":"n2"}]}
+            """;
+
+        var resultado = await _backup.ImportarAsync(json);
+
+        Assert.True(resultado.Exito);
+        var guardados = await _recordatorios.ObtenerTodosAsync();
+        Assert.Equal(4, guardados.Count);
+        Assert.Equal(4, resultado.Recordatorios);
+        Assert.DoesNotContain(guardados, r => r.Id == Guid.Empty);
+        Assert.Equal(2, (await _notas.ObtenerTodosAsync()).Count);
+        Assert.Equal(2, resultado.Notas);
+    }
+
+    [Theory]
+    [InlineData("esto no es json")]
+    [InlineData("{\"version\": 99}")]
+    public void Preparar_Invalido_DevuelveErrorSinBackup(string json)
+    {
+        var preparado = _backup.Preparar(json);
+
+        Assert.Null(preparado.Backup);
+        Assert.False(string.IsNullOrWhiteSpace(preparado.Error));
+    }
+
+    [Fact]
     public async Task Exportar_IncluyeVersionActual()
     {
         var json = await _backup.ExportarAsync();

@@ -22,7 +22,7 @@
     <label class="opcion" data-test="importar">
         <MudIcon Icon="@Icons.Material.Outlined.Upload" />
         <span>Importar backup</span>
-        <InputFile OnChange="ImportarAsync" accept=".json,application/json" class="oculto" />
+        <InputFile @key="_claveInput" OnChange="ImportarAsync" accept=".json,application/json" class="oculto" />
     </label>
 </div>
 <p class="ayuda">El backup guarda todos tus recordatorios, notas y configuración en un archivo JSON.</p>
@@ -48,31 +48,52 @@
         Snackbar.Add("Backup exportado", Severity.Success);
     }
 
+    private const string ErrorGuardado = "No se pudieron guardar los datos en el navegador. Probá de nuevo.";
+
+    // Cambiar la clave recrea el <input type=file>, así se puede volver a elegir el mismo archivo.
+    private Guid _claveInput = Guid.NewGuid();
+
     private async Task ImportarAsync(InputFileChangeEventArgs e)
     {
-        var confirmado = await Dialogos.ShowMessageBoxAsync(
-            "Importar backup",
-            "Esto reemplaza todos tus datos actuales por los del archivo. ¿Seguir?",
-            yesText: "Importar", cancelText: "Cancelar");
-        if (confirmado != true) return;
-
-        string json;
         try
         {
-            using var lector = new StreamReader(e.File.OpenReadStream(TamanoMaximo));
-            json = await lector.ReadToEndAsync();
-        }
-        catch (IOException)
-        {
-            Snackbar.Add("No se pudo leer el archivo.", Severity.Error);
-            return;
-        }
+            string json;
+            try
+            {
+                using var lector = new StreamReader(e.File.OpenReadStream(TamanoMaximo));
+                json = await lector.ReadToEndAsync();
+            }
+            catch (IOException)
+            {
+                Snackbar.Add("No se pudo leer el archivo.", Severity.Error);
+                return;
+            }
 
-        var resultado = await Backup.ImportarAsync(json);
-        if (resultado.Exito)
+            // Validar antes de preguntar: un archivo inválido nunca llega al "¿reemplazar todo?".
+            var (backup, error) = Backup.Preparar(json);
+            if (backup is null)
+            {
+                Snackbar.Add(error!, Severity.Error);
+                return;
+            }
+
+            var confirmado = await Dialogos.ShowMessageBoxAsync(
+                "Importar backup",
+                "Esto reemplaza todos tus datos actuales por los del archivo. ¿Seguir?",
+                yesText: "Importar", cancelText: "Cancelar");
+            if (confirmado != true) return;
+
+            var resultado = await Backup.AplicarAsync(backup);
             Snackbar.Add($"Backup importado: {resultado.Recordatorios} recordatorios y {resultado.Notas} notas", Severity.Success);
-        else
-            Snackbar.Add(resultado.Error!, Severity.Error);
+        }
+        catch (JSException)
+        {
+            Snackbar.Add(ErrorGuardado, Severity.Error);
+        }
+        finally
+        {
+            _claveInput = Guid.NewGuid();
+        }
     }
 
     private async Task BorrarTodoAsync()
@@ -89,9 +110,16 @@
             yesText: "Sí, borrar todo", cancelText: "Cancelar");
         if (segundo != true) return;
 
-        await Recordatorios.ReemplazarTodosAsync([]);
-        await Notas.ReemplazarTodosAsync([]);
-        await Cfg.ReemplazarAsync(new Acordate.Models.Configuracion());
-        Snackbar.Add("Se borraron todos los datos", Severity.Info);
+        try
+        {
+            await Recordatorios.ReemplazarTodosAsync([]);
+            await Notas.ReemplazarTodosAsync([]);
+            await Cfg.ReemplazarAsync(new Acordate.Models.Configuracion());
+            Snackbar.Add("Se borraron todos los datos", Severity.Info);
+        }
+        catch (JSException)
+        {
+            Snackbar.Add(ErrorGuardado, Severity.Error);
+        }
     }
 }

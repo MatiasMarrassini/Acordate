@@ -18,8 +18,9 @@ public sealed class ConfiguracionService(IAlmacenConfiguracion almacen)
 
     public async Task ReemplazarAsync(Configuracion nueva)
     {
-        Actual = nueva;
+        // Primero guardar: si falla, la app sigue mostrando lo que realmente está guardado.
         await almacen.GuardarAsync(nueva);
+        Actual = nueva;
         Cambio?.Invoke();
     }
 }

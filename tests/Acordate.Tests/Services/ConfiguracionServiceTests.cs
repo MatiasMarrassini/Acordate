@@ -35,6 +35,24 @@ public class ConfiguracionServiceTests
     }
 
     [Fact]
+    public async Task Actualizar_SiFallaElGuardado_NoCambiaLaConfiguracionActual()
+    {
+        var svc = new ConfiguracionService(new AlmacenQueFalla());
+        await svc.InicializarAsync();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            svc.ActualizarAsync(c => c with { NombreUsuario = "Matías" }));
+
+        Assert.Equal("", svc.Actual.NombreUsuario);
+    }
+
+    private sealed class AlmacenQueFalla : IAlmacenConfiguracion
+    {
+        public Task<Configuracion?> CargarAsync() => Task.FromResult<Configuracion?>(null);
+        public Task GuardarAsync(Configuracion configuracion) => throw new InvalidOperationException("IndexedDB no disponible");
+    }
+
+    [Fact]
     public async Task Actualizar_DisparaCambio()
     {
         var svc = new ConfiguracionService(new AlmacenConfiguracionEnMemoria());

@@ -62,14 +62,21 @@ export async function remove(store, id) {
     await fin(tx);
 }
 
-// Reemplaza todo en una sola transacción: si algo falla, no se pierde nada.
+// Reemplaza todo el store en una sola transacción: si algo falla, se aborta y el store queda como estaba.
 export async function replaceAll(store, arr) {
     const db = await abrir();
     const tx = db.transaction(store, "readwrite");
-    const os = tx.objectStore(store);
-    os.clear();
-    for (const obj of arr) os.put(obj);
-    await fin(tx);
+    const terminado = fin(tx);
+    try {
+        const os = tx.objectStore(store);
+        os.clear();
+        for (const obj of arr) os.put(obj);
+    } catch (e) {
+        tx.abort();
+        terminado.catch(() => { });
+        throw e;
+    }
+    await terminado;
 }
 
 export async function getConfig() {
