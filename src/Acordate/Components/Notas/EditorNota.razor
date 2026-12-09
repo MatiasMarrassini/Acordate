@@ -88,16 +88,24 @@
         StateHasChanged();
     }
 
-    private async Task FijarAsync()
+    private Task FijarAsync()
     {
         _n!.Fijada = !_n.Fijada;
-        if (_existe) await Svc.FijarAsync(_n.Id, _n.Fijada);
+        return AplicarAsync(() => Svc.FijarAsync(_n.Id, _n.Fijada));
     }
 
-    private async Task ColorAsync(string? color)
+    private Task ColorAsync(string? color)
     {
         _n!.Color = color;
-        if (_existe) await Svc.CambiarColorAsync(_n.Id, color);
+        return AplicarAsync(() => Svc.CambiarColorAsync(_n.Id, color));
+    }
+
+    // Con texto pendiente, fijar o el color viajan con ese guardado: si fueran aparte, la lectura del
+    // servicio podría cruzarse con el guardado automático y pisar el texto nuevo con el viejo.
+    private async Task AplicarAsync(Func<Task> soloEsto)
+    {
+        if (_pendiente) await GuardarPendienteAsync();
+        else if (_existe) await soloEsto();
     }
 
     private async Task ListoAsync()
