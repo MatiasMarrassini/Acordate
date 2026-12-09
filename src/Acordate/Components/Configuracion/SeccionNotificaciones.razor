@@ -1,0 +1,66 @@
+@using Acordate.Services
+@inherits SeccionBase
+@inject NotificacionesService Notificaciones
+@inject INotificadorNavegador Notificador
+
+<h2 class="seccion-titulo">Notificaciones</h2>
+
+<div class="campos">
+    <div>
+        <p class="etiqueta">Permiso del navegador</p>
+        <div class="permiso" data-test="permiso">
+            @switch (_permiso)
+            {
+                case null:
+                    <span>Consultando…</span>
+                    break;
+                case PermisoNotificaciones.Concedido:
+                    <span class="ok">Activadas</span>
+                    break;
+                case PermisoNotificaciones.Pendiente:
+                    <span>Todavía no diste permiso</span>
+                    <button type="button" class="opcion" data-test="pedir-permiso" @onclick="PedirPermisoAsync">
+                        <MudIcon Icon="@Icons.Material.Outlined.NotificationsActive" />
+                        <span>Activar notificaciones</span>
+                    </button>
+                    break;
+                case PermisoNotificaciones.Denegado:
+                    <span class="mal">Bloqueadas en el navegador: habilitalas desde el candado de la barra de direcciones</span>
+                    break;
+                default:
+                    <span class="mal">Este navegador no soporta notificaciones</span>
+                    break;
+            }
+        </div>
+    </div>
+
+    <div>
+        <button type="button" class="opcion" data-test="probar" @onclick="() => Notificaciones.ProbarAsync()">
+            <MudIcon Icon="@Icons.Material.Outlined.Campaign" />
+            <span>Probar notificación</span>
+        </button>
+    </div>
+
+    <MudSelect T="AvisoAnticipado" Label="Aviso anticipado por defecto" Variant="Variant.Outlined" data-test="aviso-defecto"
+               Value="@Actual.AvisoPorDefecto"
+               ValueChanged="@(a => Cfg.ActualizarAsync(c => c with { AvisoPorDefecto = a }))">
+        <MudSelectItem Value="AvisoAnticipado.EnElMomento">En el momento</MudSelectItem>
+        <MudSelectItem Value="AvisoAnticipado.Minutos5">5 min antes</MudSelectItem>
+        <MudSelectItem Value="AvisoAnticipado.Minutos15">15 min antes</MudSelectItem>
+        <MudSelectItem Value="AvisoAnticipado.Hora1">1 hora antes</MudSelectItem>
+        <MudSelectItem Value="AvisoAnticipado.Dia1">1 día antes</MudSelectItem>
+    </MudSelect>
+
+    <div class="ac-card guia">
+        <MudIcon Icon="@Icons.Material.Outlined.Info" Size="Size.Small" />
+        <p>Para que Acordate te avise siempre, Edge no tiene que dormir esta pestaña: Configuración → Sistema y rendimiento → «Nunca suspender estos sitios» → Agregar → la dirección de Acordate.</p>
+    </div>
+</div>
+
+@code {
+    private PermisoNotificaciones? _permiso;
+
+    protected override async Task OnInitializedAsync() => _permiso = await Notificador.PermisoAsync();
+
+    private async Task PedirPermisoAsync() => _permiso = await Notificador.PedirPermisoAsync();
+}

@@ -1,0 +1,43 @@
+@using Acordate.Components.Recordatorios
+@using Acordate.Services
+@implements IDisposable
+@inject NotificacionesService Notificaciones
+@inject IDialogService Dialogos
+@inject TimeProvider Tiempo
+
+@if (Notificaciones.EnPantalla.Count > 0)
+{
+    <section class="ac-panel panel-avisos" aria-live="polite">
+        <header>
+            <MudIcon Icon="@Icons.Material.Outlined.NotificationsActive" Size="Size.Small" />
+            <h2>@(HayAtrasados ? "Te perdiste esto mientras no estabas" : "Avisos")</h2>
+            <button type="button" class="enlace" data-test="descartar-todos" @onclick="Notificaciones.DescartarTodos">Descartar todos</button>
+        </header>
+        @foreach (var a in Notificaciones.EnPantalla)
+        {
+            <div class="ac-card aviso" data-aviso="@a.Clave" @onclick="() => AbrirAsync(a)">
+                <span class="barra" style="background:@PresentacionRecordatorio.VariableColor(a.Importancia)"></span>
+                <span class="titulo">@a.Titulo</span>
+                <span class="detalle">@a.Detalle</span>
+                <button type="button" class="cerrar" aria-label="Descartar" @onclick="() => Notificaciones.Descartar(a.Clave)" @onclick:stopPropagation>×</button>
+            </div>
+        }
+    </section>
+}
+
+@code {
+    private bool HayAtrasados =>
+        Notificaciones.EnPantalla.Any(a => a.Momento < Tiempo.GetLocalNow().DateTime - NotificacionesService.MargenAtrasado);
+
+    protected override void OnInitialized() => Notificaciones.Cambio += AlCambiar;
+
+    private void AlCambiar() => InvokeAsync(StateHasChanged);
+
+    private async Task AbrirAsync(Aviso a)
+    {
+        await AbrirRecordatorio.EditarAsync(Dialogos, a.RecordatorioId);
+        Notificaciones.Descartar(a.Clave);
+    }
+
+    public void Dispose() => Notificaciones.Cambio -= AlCambiar;
+}

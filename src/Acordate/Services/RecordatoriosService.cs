@@ -1,0 +1,202 @@
+using Acordate.Models;
+using Acordate.Storage;
+
+namespace Acordate.Services;
+
+/// <summary>Casos de uso de los recordatorios: tablero, rutinas y archivo (diseño §8).</summary>
+public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, ConfiguracionService cfg, TimeProvider tiempo)
+{
+    public event Action? Cambio;
+
+    private DateTime Ahora => tiempo.GetLocalNow().DateTime;
+
+    private static bool EnTablero(Recordatorio r) => r.Tipo != TipoRecordatorio.Rutina && !r.Archivado;
+
+    // ---- Consultas ----
+
+    public async Task<IReadOnlyList<Recordatorio>> ObtenerTableroAsync() =>
+        (await repo.ObtenerTodosAsync())
+            .Where(EnTablero)
+            .OrderBy(r => r.Estado).ThenBy(r => r.Orden)
+            .ToList();
+
+    public async Task<IReadOnlyList<Recordatorio>> ObtenerRutinasAsync() =>
+        (await repo.ObtenerTodosAsync())
+            .Where(r => r.Tipo == TipoRecordatorio.Rutina && !r.Archivado)
+            .OrderBy(r => r.Hora is null).ThenBy(r => r.Hora).ThenBy(r => r.Titulo, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
+    public async Task<IReadOnlyList<Recordatorio>> ObtenerArchivadosAsync(string? busqueda)
+    {
+        var texto = busqueda?.Trim();
+        return (await repo.ObtenerTodosAsync())
+            .Where(r => r.Archivado)
+            .Where(r => string.IsNullOrEmpty(texto) || Contiene(r, texto))
+            .OrderByDescending(r => r.FinalizadoEn)
+            .ToList();
+    }
+
+    private static bool Contiene(Recordatorio r, string texto) =>
+        r.Titulo.Contains(texto, StringComparison.CurrentCultureIgnoreCase)
+        || (r.Descripcion?.Contains(texto, StringComparison.CurrentCultureIgnoreCase) ?? false)
+        || r.Historial.Any(a => a.Texto.Contains(texto, StringComparison.CurrentCultureIgnoreCase));
+
+    public Task<Recordatorio?> ObtenerAsync(Guid id) => repo.ObtenerAsync(id);
+
+    // ---- Altas y edición ----
+
+    public async Task<Recordatorio> CrearRapidoAsync(EstadoTablero columna, string titulo)
+    {
+        var limpio = titulo?.Trim() ?? "";
+        if (limpio.Length == 0) throw new ArgumentException("El título no puede estar vacío.", nameof(titulo));
+
+        var nuevo = RecordatorioFactory.Crear(TipoRecordatorio.General, limpio, Ahora);
+        nuevo.Estado = columna;
+        nuevo.Orden = await SiguienteOrdenAsync(columna);
+        await GuardarYAvisarAsync(nuevo);
+        return nuevo;
+    }
+
+    public async Task CrearAsync(Recordatorio nuevo)
+    {
+        if (nuevo.Tipo != TipoRecordatorio.Rutina) nuevo.Orden = await SiguienteOrdenAsync(nuevo.Estado);
+        await GuardarYAvisarAsync(nuevo);
+    }
+
+    public async Task GuardarAsync(Recordatorio editado)
+    {
+        var anterior = await repo.ObtenerAsync(editado.Id);
+        if (editado.Tipo == TipoRecordatorio.Rutina)
+        {
+            // Las rutinas no viven en el tablero: no quedan finalizadas ni se archivan solas.
+            editado.Estado = EstadoTablero.Pendiente;
+            editado.FinalizadoEn = null;
+        }
+        else if (anterior?.Tipo == TipoRecordatorio.Rutina)
+        {
+            // Una rutina que pasa al tablero entra al final de su columna.
+            editado.Orden = await SiguienteOrdenAsync(editado.Estado);
+        }
+        await GuardarYAvisarAsync(editado);
+    }
+
+    /// <summary>Avisa a las vistas que cambió el día (lo usa el reloj a medianoche).</summary>
+    public void AvisarCambioDeDia() => Cambio?.Invoke();
+
+    public async Task AgregarAvanceAsync(Guid id, string texto)
+    {
+        var limpio = texto?.Trim() ?? "";
+        if (limpio.Length == 0 || await repo.ObtenerAsync(id) is not { } r) return;
+
+        r.Historial.Add(new Avance { Fecha = Ahora, Texto = limpio });
+        await GuardarYAvisarAsync(r);
+    }
+
+    // ---- Tablero ----
+
+    public async Task MoverAsync(Guid id, EstadoTablero destino, int indice)
+    {
+        var todos = await repo.ObtenerTodosAsync();
+        if (todos.FirstOrDefault(r => r.Id == id) is not { } card) return;
+
+        var origen = card.Estado;
+        List<Recordatorio> Columna(EstadoTablero e) =>
+            todos.Where(r => EnTablero(r) && r.Estado == e && r.Id != id).OrderBy(r => r.Orden).ToList();
+
+        // Un recordatorio con repetición no queda en Finalizado: vuelve a Pendiente con su próxima fecha.
+        if (destino == EstadoTablero.Finalizado && card.Repeticion is not null)
+        {
+            var completada = card.Fecha ?? DateOnly.FromDateTime(Ahora);
+            // El día del mes se fija antes de avanzar la fecha (el 31 no pasa a ser 28 para siempre).
+            if (card.Repeticion is { Frecuencia: FrecuenciaRepeticion.Mensual, DiaDelMes: null })
+                card.Repeticion = card.Repeticion with { DiaDelMes = completada.Day };
+            card.Historial.Add(new Avance { Fecha = Ahora, Texto = $"Completado el {completada:dd/MM}" });
+            card.Fecha = Recurrencia.ProximaOcurrencia(card, completada.AddDays(1));
+            destino = EstadoTablero.Pendiente;
+            indice = int.MaxValue;
+        }
+
+        var listaDestino = Columna(destino);
+        listaDestino.Insert(Math.Clamp(indice, 0, listaDestino.Count), card);
+
+        if (destino == EstadoTablero.Finalizado && origen != EstadoTablero.Finalizado) card.FinalizadoEn = Ahora;
+        else if (destino != EstadoTablero.Finalizado) card.FinalizadoEn = null;
+        card.Estado = destino;
+        card.ActualizadoEn = Ahora;
+
+        var aGuardar = Renumerar(listaDestino);
+        if (origen != destino) aGuardar.AddRange(Renumerar(Columna(origen)));
+
+        foreach (var r in aGuardar) await repo.GuardarAsync(r);
+        Cambio?.Invoke();
+    }
+
+    private static List<Recordatorio> Renumerar(List<Recordatorio> columna)
+    {
+        for (var i = 0; i < columna.Count; i++) columna[i].Orden = i;
+        return [.. columna];
+    }
+
+    private async Task<int> SiguienteOrdenAsync(EstadoTablero columna)
+    {
+        var enColumna = (await repo.ObtenerTodosAsync()).Where(r => EnTablero(r) && r.Estado == columna).ToList();
+        return enColumna.Count == 0 ? 0 : enColumna.Max(r => r.Orden) + 1;
+    }
+
+    // ---- Archivo ----
+
+    public async Task<int> ArchivarVencidosAsync()
+    {
+        var limite = Ahora.AddDays(-cfg.Actual.DiasHastaArchivar);
+        var vencidos = (await repo.ObtenerTodosAsync())
+            .Where(r => !r.Archivado && r.Tipo != TipoRecordatorio.Rutina
+                        && r.Estado == EstadoTablero.Finalizado && r.FinalizadoEn is { } f && f <= limite)
+            .ToList();
+
+        foreach (var r in vencidos)
+        {
+            r.Archivado = true;
+            r.ActualizadoEn = Ahora;
+            await repo.GuardarAsync(r);
+        }
+
+        if (vencidos.Count > 0) Cambio?.Invoke();
+        return vencidos.Count;
+    }
+
+    public async Task RestaurarAsync(Guid id)
+    {
+        if (await repo.ObtenerAsync(id) is not { } r) return;
+
+        // Vuelve a Pendiente (no a Finalizado): si no, se archivaría de nuevo en el próximo chequeo.
+        r.Archivado = false;
+        r.Estado = EstadoTablero.Pendiente;
+        r.FinalizadoEn = null;
+        r.Orden = await SiguienteOrdenAsync(EstadoTablero.Pendiente);
+        await GuardarYAvisarAsync(r);
+    }
+
+    public async Task BorrarDefinitivoAsync(Guid id)
+    {
+        await repo.BorrarAsync(id);
+        Cambio?.Invoke();
+    }
+
+    // ---- Rutinas ----
+
+    public async Task MarcarRutinaAsync(Guid id, DateOnly dia, bool hecha)
+    {
+        if (await repo.ObtenerAsync(id) is not { } r) return;
+
+        if (hecha) r.DiasCompletados.Add(dia);
+        else r.DiasCompletados.Remove(dia);
+        await GuardarYAvisarAsync(r);
+    }
+
+    private async Task GuardarYAvisarAsync(Recordatorio r)
+    {
+        r.ActualizadoEn = Ahora;
+        await repo.GuardarAsync(r);
+        Cambio?.Invoke();
+    }
+}

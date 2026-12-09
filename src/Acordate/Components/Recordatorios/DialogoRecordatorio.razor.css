@@ -1,0 +1,13 @@
+.detalle { display: flex; flex-direction: column; gap: 16px; padding-bottom: 8px; }
+.fila { display: flex; align-items: center; gap: 12px; }
+.punto { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.opcion.chico { padding: 6px 10px; font-size: 13px; }
+.opcion:disabled { opacity: .45; cursor: not-allowed; }
+.dias { margin-top: 8px; }
+.enlace { background: none; border: none; color: var(--ac-hoy-texto); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.error { color: var(--ac-imp-urgente); font-size: 13px; margin: -8px 0 0; }
+.nuevo-avance { display: flex; gap: 8px; }
+.nuevo-avance input { flex: 1; font: inherit; font-size: 14px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--ac-linea); background: var(--ac-card); color: var(--ac-texto); }
+ul { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-direction: column; gap: 6px; }
+li { font-size: 14px; color: var(--ac-texto); }
+.fecha-avance { color: var(--ac-texto2); font-size: 12px; margin-right: 6px; }

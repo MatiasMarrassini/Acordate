@@ -1,0 +1,109 @@
+using Acordate.Components;
+using Acordate.Components.Configuracion;
+using Acordate.Models;
+using Acordate.Services;
+using Acordate.Storage;
+using Acordate.Tests.Services;
+using Bunit;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+using MudBlazor;
+
+namespace Acordate.Tests.Components;
+
+public class NotificacionesUiTests : MudBunitContext
+{
+    private readonly RepositorioEnMemoria<Recordatorio> _repo = new();
+    private readonly NotificadorFalso _notificador = new();
+    private readonly FakeTimeProvider _tiempo = new(new DateTimeOffset(2026, 12, 9, 8, 0, 0, TimeSpan.Zero));
+    private readonly NotificacionesService _notificaciones;
+
+    public NotificacionesUiTests()
+    {
+        var cfg = new ConfiguracionService(new AlmacenConfiguracionEnMemoria());
+        cfg.InicializarAsync().GetAwaiter().GetResult();
+        _notificaciones = new NotificacionesService(_repo, cfg, new AlmacenEstadoAvisosEnMemoria(), _notificador, _tiempo);
+        Services.AddSingleton<TimeProvider>(_tiempo);
+        Services.AddSingleton(cfg);
+        Services.AddSingleton<INotificadorNavegador>(_notificador);
+        Services.AddSingleton(_notificaciones);
+        Services.AddSingleton(new RecordatoriosService(_repo, cfg, _tiempo));
+        Render<MudPopoverProvider>();
+        Render<MudDialogProvider>();
+    }
+
+    [Fact]
+    public void Seccion_PermisoPendiente_MuestraBotonActivar()
+    {
+        _notificador.Permiso = PermisoNotificaciones.Pendiente;
+
+        var cut = Render<SeccionNotificaciones>();
+
+        cut.WaitForAssertion(() => Assert.Contains("Todavía no diste permiso", cut.Find("[data-test=permiso]").TextContent));
+        Assert.NotNull(cut.Find("[data-test=pedir-permiso]"));
+    }
+
+    [Fact]
+    public void Seccion_ActivarPideElPermiso()
+    {
+        _notificador.Permiso = PermisoNotificaciones.Pendiente;
+        var cut = Render<SeccionNotificaciones>();
+
+        cut.WaitForElement("[data-test=pedir-permiso]").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains("Activadas", cut.Find("[data-test=permiso]").TextContent));
+        Assert.Equal(1, _notificador.PedidosDePermiso);
+        Assert.Empty(cut.FindAll("[data-test=pedir-permiso]"));
+    }
+
+    [Fact]
+    public void Seccion_PermisoDenegado_ExplicaComoDesbloquear()
+    {
+        _notificador.Permiso = PermisoNotificaciones.Denegado;
+
+        var cut = Render<SeccionNotificaciones>();
+
+        cut.WaitForAssertion(() => Assert.Contains("habilitalas desde el candado", cut.Find("[data-test=permiso]").TextContent));
+        Assert.Contains("Nunca suspender estos sitios", cut.Markup);
+    }
+
+    [Fact]
+    public void Seccion_Probar_MandaLaNotificacionDePrueba()
+    {
+        var cut = Render<SeccionNotificaciones>();
+
+        cut.Find("[data-test=probar]").Click();
+
+        var n = Assert.Single(_notificador.Mostradas);
+        Assert.Equal("Acordate: notificación de prueba", n.Titulo);
+    }
+
+    [Fact]
+    public void Panel_SinAvisos_NoRenderiza()
+    {
+        var cut = Render<PanelAvisos>();
+
+        Assert.Equal("", cut.Markup.Trim());
+    }
+
+    [Fact]
+    public async Task Panel_ConAtrasados_MuestraTituloYDescartarTodosLoVacia()
+    {
+        await _notificaciones.ChequearAsync();   // 08:00
+        var r = RecordatorioFactory.Crear(TipoRecordatorio.Importante, "Comida perro", new DateTime(2026, 12, 1));
+        r.Fecha = new DateOnly(2026, 12, 9);
+        r.Hora = new TimeOnly(9, 0);
+        await _repo.GuardarAsync(r);
+        _tiempo.SetUtcNow(new DateTimeOffset(2026, 12, 9, 15, 0, 0, TimeSpan.Zero));
+        await _notificaciones.ChequearAsync();
+
+        var cut = Render<PanelAvisos>();
+
+        Assert.Contains("Te perdiste esto mientras no estabas", cut.Markup);
+        Assert.Contains("Comida perro", cut.Find("[data-aviso]").TextContent);
+
+        cut.Find("[data-test=descartar-todos]").Click();
+
+        cut.WaitForAssertion(() => Assert.Equal("", cut.Markup.Trim()));
+    }
+}

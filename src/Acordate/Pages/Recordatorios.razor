@@ -1,6 +1,71 @@
 @page "/recordatorios"
+@using Acordate.Components.Recordatorios
+@inject IDialogService Dialogos
+@inject NavigationManager Nav
+@implements IDisposable
 
 <PageTitle>Recordatorios · Acordate</PageTitle>
 
-<h1 class="titulo-pagina">Recordatorios</h1>
-<div class="ac-panel">Próximamente.</div>
+<div class="encabezado">
+    <h1 class="titulo-pagina">Recordatorios</h1>
+    <div class="opciones vistas" role="radiogroup" aria-label="Vista">
+        @foreach (var (vista, texto) in Vistas)
+        {
+            <button class="opcion @(_vista == vista ? "elegida" : "")" role="radio" aria-checked="@(_vista == vista)"
+                    data-test="vista-@vista" @onclick="() => _vista = vista">@texto</button>
+        }
+    </div>
+    <button class="nuevo" data-test="nuevo" @onclick="NuevoAsync">+ Nuevo recordatorio</button>
+</div>
+
+@switch (_vista)
+{
+    case "tablero":
+        <Tablero AlAbrir="EditarAsync" />
+        break;
+    case "rutinas":
+        <ListaRutinas />
+        break;
+    default:
+        <VistaArchivo />
+        break;
+}
+
+@code {
+    private static readonly (string Vista, string Texto)[] Vistas = [("tablero", "Tablero"), ("rutinas", "Rutinas"), ("archivo", "Archivo")];
+
+    [SupplyParameterFromQuery] public Guid? Abrir { get; set; }
+    [SupplyParameterFromQuery] public string? Vista { get; set; }
+
+    private string _vista = "tablero";
+
+    private Task NuevoAsync() => AbrirRecordatorio.NuevoAsync(Dialogos, TipoRecordatorio.Importante);
+
+    private Task EditarAsync(Guid id) => AbrirRecordatorio.EditarAsync(Dialogos, id);
+
+    private Guid? _abrirPendiente;
+
+    // Viene de una notificación (?abrir={id}): se abre después de renderizar, cuando el proveedor de diálogos ya está listo.
+    protected override void OnParametersSet()
+    {
+        if (Vistas.Any(v => v.Vista == Vista)) _vista = Vista!;
+        if (Abrir is { } id) _abrirPendiente = id;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_abrirPendiente is not { } id) return;
+
+        _abrirPendiente = null;
+        // MudBlazor cierra los diálogos cuando cambia la dirección: se limpia ?abrir recién al cerrarlo,
+        // y solo si el usuario sigue acá con esa misma dirección (si se fue a otra página o llegó otra
+        // notificación, no se lo trae de vuelta ni se le cierra el diálogo nuevo).
+        await EditarAsync(id);
+        if (_descartada || !Nav.Uri.Contains($"abrir={id}", StringComparison.OrdinalIgnoreCase)) return;
+        Nav.NavigateTo(_vista == "tablero" ? "recordatorios" : $"recordatorios?vista={_vista}", replace: true);
+    }
+
+    private bool _descartada;
+
+    public void Dispose() => _descartada = true;
+}

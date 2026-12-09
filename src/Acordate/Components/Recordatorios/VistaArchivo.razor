@@ -1,0 +1,62 @@
+@using Acordate.Services
+@implements IDisposable
+@inject RecordatoriosService Svc
+@inject ConfiguracionService Cfg
+@inject IDialogService Dialogos
+
+<div class="ac-panel archivo">
+    <input class="buscador" type="search" placeholder="Buscar en el archivo…" data-test="buscar-archivo"
+           @bind="_busqueda" @bind:event="oninput" @bind:after="CargarAsync" />
+
+    @if (_archivados.Count == 0)
+    {
+        <p class="vacio">
+            @(string.IsNullOrWhiteSpace(_busqueda)
+                ? $"No hay nada archivado. Lo finalizado llega acá solo a los {Cfg.Actual.DiasHastaArchivar} días."
+                : "No hay resultados.")
+        </p>
+    }
+    else
+    {
+        @foreach (var r in _archivados)
+        {
+            <div class="ac-card fila" data-archivado="@r.Id">
+                <div class="texto">
+                    <span class="archivo-titulo">@r.Titulo</span>
+                    @if (r.FinalizadoEn is { } f)
+                    {
+                        <span class="finalizado">Finalizado el @f.ToString("dd/MM/yyyy")</span>
+                    }
+                </div>
+                <button class="opcion chico" data-test="restaurar-@r.Id" @onclick="() => Svc.RestaurarAsync(r.Id)">Restaurar</button>
+                <button class="opcion chico peligro" data-test="borrar-@r.Id" @onclick="() => BorrarAsync(r)">Borrar</button>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private IReadOnlyList<Recordatorio> _archivados = [];
+    private string _busqueda = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        Svc.Cambio += AlCambiar;
+        await CargarAsync();
+    }
+
+    private async Task CargarAsync() => _archivados = await Svc.ObtenerArchivadosAsync(_busqueda);
+
+    private void AlCambiar() => InvokeAsync(async () => { await CargarAsync(); StateHasChanged(); });
+
+    private async Task BorrarAsync(Recordatorio r)
+    {
+        var confirmado = await Dialogos.ShowMessageBoxAsync(
+            "Borrar para siempre",
+            $"Se va a borrar «{r.Titulo}» para siempre. No se puede deshacer.",
+            yesText: "Borrar", cancelText: "Cancelar");
+        if (confirmado == true) await Svc.BorrarDefinitivoAsync(r.Id);
+    }
+
+    public void Dispose() => Svc.Cambio -= AlCambiar;
+}

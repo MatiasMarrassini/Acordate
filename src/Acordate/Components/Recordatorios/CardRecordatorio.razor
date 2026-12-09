@@ -1,0 +1,41 @@
+@using Acordate.Services
+
+<article class="ac-card card" @onclick="AlClick">
+    <div class="barra-importancia" style="background:@PresentacionRecordatorio.VariableColor(Recordatorio.Importancia)"
+         title="Importancia @PresentacionRecordatorio.TextoImportancia(Recordatorio.Importancia)"></div>
+    <div class="card-titulo">@Recordatorio.Titulo</div>
+    @if (TieneMetadatos)
+    {
+        <div class="meta">
+            @if (Recordatorio.Fecha is not null)
+            {
+                <span class="chip-fecha @(Vencida ? "vencida" : "")">
+                    @PresentacionRecordatorio.TextoFecha(Recordatorio.Fecha, Recordatorio.Hora, Hoy)
+                </span>
+            }
+            @if (Recordatorio.Notificar)
+            {
+                <MudIcon Icon="@Icons.Material.Outlined.NotificationsNone" Size="Size.Small" Title="Avisa" />
+            }
+            @if (Recordatorio.Historial.Count > 0)
+            {
+                <MudIcon Icon="@Icons.Material.Outlined.Notes" Size="Size.Small" Title="Tiene avances" />
+            }
+            @if (Recordatorio.Repeticion is not null)
+            {
+                <MudIcon Icon="@Icons.Material.Outlined.Repeat" Size="Size.Small" Title="Se repite" />
+            }
+        </div>
+    }
+</article>
+
+@code {
+    [Parameter, EditorRequired] public Recordatorio Recordatorio { get; set; } = default!;
+    [Parameter] public DateOnly Hoy { get; set; }
+    [Parameter] public EventCallback AlClick { get; set; }
+
+    private bool Vencida => PresentacionRecordatorio.EstadoDe(Recordatorio.Fecha, Hoy) == EstadoFecha.HoyOVencida;
+
+    private bool TieneMetadatos =>
+        Recordatorio.Fecha is not null || Recordatorio.Notificar || Recordatorio.Historial.Count > 0 || Recordatorio.Repeticion is not null;
+}

@@ -1,0 +1,12 @@
+.rutinas { max-width: 720px; display: flex; flex-direction: column; gap: 8px; }
+.cabecera { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+h2 { margin: 0; font-size: 16px; font-weight: 600; color: var(--ac-texto); }
+.vacio { color: var(--ac-texto2); margin: 8px 0; }
+.rutina { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+.rutina:hover { border-color: var(--ac-hoy-texto); }
+.rutina input { width: 18px; height: 18px; cursor: pointer; accent-color: var(--ac-hoy-texto); }
+.hora { font-variant-numeric: tabular-nums; color: var(--ac-texto2); font-size: 13px; width: 40px; }
+.rutina-titulo { flex: 1; color: var(--ac-texto); font-size: 14px; }
+.rutina-titulo.hecha { text-decoration: line-through; color: var(--ac-texto2); }
+.resumen { color: var(--ac-texto2); font-size: 12px; }
+.barra-importancia { width: 6px; height: 24px; border-radius: 3px; }

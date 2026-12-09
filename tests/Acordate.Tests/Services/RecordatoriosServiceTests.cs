@@ -1,0 +1,281 @@
+using Acordate.Models;
+using Acordate.Services;
+using Acordate.Storage;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Acordate.Tests.Services;
+
+public class RecordatoriosServiceTests
+{
+    private static readonly DateTime Ahora = new(2026, 12, 9, 10, 0, 0);
+
+    private readonly RepositorioEnMemoria<Recordatorio> _repo = new();
+    private readonly ConfiguracionService _cfg = new(new AlmacenConfiguracionEnMemoria());
+    private readonly FakeTimeProvider _tiempo = new(new DateTimeOffset(Ahora, TimeSpan.Zero));
+    private readonly RecordatoriosService _svc;
+
+    public RecordatoriosServiceTests()
+    {
+        _cfg.InicializarAsync().GetAwaiter().GetResult();
+        _svc = new RecordatoriosService(_repo, _cfg, _tiempo);
+    }
+
+    private async Task<Recordatorio> Card(string titulo, EstadoTablero estado, int orden,
+        TipoRecordatorio tipo = TipoRecordatorio.General)
+    {
+        var r = RecordatorioFactory.Crear(tipo, titulo, Ahora);
+        r.Estado = estado;
+        r.Orden = orden;
+        await _repo.GuardarAsync(r);
+        return r;
+    }
+
+    private async Task<List<string>> Columna(EstadoTablero estado) =>
+        (await _svc.ObtenerTableroAsync()).Where(r => r.Estado == estado).Select(r => $"{r.Titulo}{r.Orden}").ToList();
+
+    [Fact]
+    public async Task CrearRapido_CreaGeneralAlFinalDeLaColumna()
+    {
+        await Card("a", EstadoTablero.Pendiente, 0);
+        await Card("b", EstadoTablero.Pendiente, 1);
+
+        var nueva = await _svc.CrearRapidoAsync(EstadoTablero.Pendiente, "  Llamar al banco ");
+
+        Assert.Equal("Llamar al banco", nueva.Titulo);
+        Assert.Equal(TipoRecordatorio.General, nueva.Tipo);
+        Assert.Equal(2, nueva.Orden);
+        Assert.NotNull(await _repo.ObtenerAsync(nueva.Id));
+    }
+
+    [Fact]
+    public async Task CrearRapido_TituloVacio_Lanza() =>
+        await Assert.ThrowsAsync<ArgumentException>(() => _svc.CrearRapidoAsync(EstadoTablero.Pendiente, "   "));
+
+    [Fact]
+    public async Task Tablero_NoIncluyeRutinasNiArchivados()
+    {
+        await Card("general", EstadoTablero.Pendiente, 0);
+        await Card("rutina", EstadoTablero.Pendiente, 1, TipoRecordatorio.Rutina);
+        var archivada = await Card("archivada", EstadoTablero.Finalizado, 0);
+        archivada.Archivado = true;
+
+        var tablero = await _svc.ObtenerTableroAsync();
+
+        Assert.Equal(["general"], tablero.Select(r => r.Titulo));
+    }
+
+    [Fact]
+    public async Task Mover_EntreColumnas_RenumeraOrigenYDestinoSinHuecos()
+    {
+        await Card("a", EstadoTablero.Pendiente, 0);
+        var b = await Card("b", EstadoTablero.Pendiente, 1);
+        await Card("c", EstadoTablero.Pendiente, 2);
+        await Card("d", EstadoTablero.EnCurso, 0);
+
+        await _svc.MoverAsync(b.Id, EstadoTablero.EnCurso, 0);
+
+        Assert.Equal(["a0", "c1"], await Columna(EstadoTablero.Pendiente));
+        Assert.Equal(["b0", "d1"], await Columna(EstadoTablero.EnCurso));
+    }
+
+    [Fact]
+    public async Task Mover_ALaMismaPosicion_NoCambiaNada()
+    {
+        await Card("a", EstadoTablero.Pendiente, 0);
+        var b = await Card("b", EstadoTablero.Pendiente, 1);
+        await Card("c", EstadoTablero.Pendiente, 2);
+
+        await _svc.MoverAsync(b.Id, EstadoTablero.Pendiente, 1);
+
+        Assert.Equal(["a0", "b1", "c2"], await Columna(EstadoTablero.Pendiente));
+    }
+
+    [Fact]
+    public async Task Mover_AColumnaVaciaConIndiceGrande_QuedaPrimera()
+    {
+        var a = await Card("a", EstadoTablero.Pendiente, 0);
+
+        await _svc.MoverAsync(a.Id, EstadoTablero.EnCurso, 99);
+
+        Assert.Equal(["a0"], await Columna(EstadoTablero.EnCurso));
+        Assert.Empty(await Columna(EstadoTablero.Pendiente));
+    }
+
+    [Fact]
+    public async Task Mover_AFinalizado_GuardaFinalizadoEn_YAlSalirSeLimpia()
+    {
+        var a = await Card("a", EstadoTablero.EnCurso, 0);
+
+        await _svc.MoverAsync(a.Id, EstadoTablero.Finalizado, 0);
+        Assert.Equal(Ahora, (await _repo.ObtenerAsync(a.Id))!.FinalizadoEn);
+
+        await _svc.MoverAsync(a.Id, EstadoTablero.Pendiente, 0);
+        Assert.Null((await _repo.ObtenerAsync(a.Id))!.FinalizadoEn);
+    }
+
+    [Fact]
+    public async Task Finalizar_ConRepeticion_VuelveAPendienteConProximaFecha()
+    {
+        var r = await Card("Regar", EstadoTablero.EnCurso, 0, TipoRecordatorio.Importante);
+        r.Fecha = new DateOnly(2026, 12, 9);
+        r.Repeticion = new Repeticion(FrecuenciaRepeticion.Semanal, [DayOfWeek.Wednesday]);
+
+        await _svc.MoverAsync(r.Id, EstadoTablero.Finalizado, 0);
+
+        var guardado = (await _repo.ObtenerAsync(r.Id))!;
+        Assert.Equal(EstadoTablero.Pendiente, guardado.Estado);
+        Assert.Equal(new DateOnly(2026, 12, 16), guardado.Fecha);
+        Assert.Equal("Completado el 09/12", guardado.Historial[^1].Texto);
+        Assert.Null(guardado.FinalizadoEn);
+    }
+
+    [Fact]
+    public async Task FinalizarMensualDia31_VariasVeces_NoPierdeElDia()
+    {
+        var r = RecordatorioFactory.Crear(TipoRecordatorio.Importante, "Pagar tarjeta", Ahora);
+        r.Fecha = new DateOnly(2027, 1, 31);
+        r.Repeticion = new Repeticion(FrecuenciaRepeticion.Mensual);
+        await _repo.GuardarAsync(r);
+
+        await _svc.MoverAsync(r.Id, EstadoTablero.Finalizado, 0);
+        Assert.Equal(new DateOnly(2027, 2, 28), (await _repo.ObtenerAsync(r.Id))!.Fecha);
+
+        await _svc.MoverAsync(r.Id, EstadoTablero.Finalizado, 0);
+        Assert.Equal(new DateOnly(2027, 3, 31), (await _repo.ObtenerAsync(r.Id))!.Fecha);
+    }
+
+    [Fact]
+    public async Task Finalizar_ConRepeticionSinFecha_SigueRepitiendose()
+    {
+        var r = await Card("Regar", EstadoTablero.EnCurso, 0);
+        r.Repeticion = new Repeticion(FrecuenciaRepeticion.Diaria);
+        await _repo.GuardarAsync(r);
+
+        await _svc.MoverAsync(r.Id, EstadoTablero.Finalizado, 0);
+
+        var guardado = (await _repo.ObtenerAsync(r.Id))!;
+        Assert.Equal(EstadoTablero.Pendiente, guardado.Estado);
+        Assert.Equal(new DateOnly(2026, 12, 10), guardado.Fecha);
+    }
+
+    [Fact]
+    public async Task Guardar_FinalizadaQuePasaARutina_NoSeArchivaNiQuedaFinalizada()
+    {
+        var r = await Card("Basura", EstadoTablero.Finalizado, 0);
+        r.FinalizadoEn = new DateTime(2026, 11, 1);
+        await _repo.GuardarAsync(r);
+
+        var editado = RecordatorioFactory.Crear(TipoRecordatorio.Rutina, "Basura", Ahora);
+        editado.Id = r.Id;
+        editado.Estado = EstadoTablero.Finalizado;
+        editado.FinalizadoEn = r.FinalizadoEn;
+        await _svc.GuardarAsync(editado);
+
+        Assert.Equal(0, await _svc.ArchivarVencidosAsync());
+        var guardado = (await _repo.ObtenerAsync(r.Id))!;
+        Assert.Equal(EstadoTablero.Pendiente, guardado.Estado);
+        Assert.Null(guardado.FinalizadoEn);
+    }
+
+    [Fact]
+    public async Task Guardar_RutinaQuePasaAGeneral_VaAlFinalDePendiente()
+    {
+        await Card("a", EstadoTablero.Pendiente, 0);
+        await Card("b", EstadoTablero.Pendiente, 1);
+        var rutina = await Card("Basura", EstadoTablero.Pendiente, 0, TipoRecordatorio.Rutina);
+
+        var editado = RecordatorioFactory.Crear(TipoRecordatorio.General, "Basura", Ahora);
+        editado.Id = rutina.Id;
+        await _svc.GuardarAsync(editado);
+
+        Assert.Equal(["a0", "b1", "Basura2"], await Columna(EstadoTablero.Pendiente));
+    }
+
+    [Fact]
+    public async Task AgregarAvance_RecortaEIgnoraVacios()
+    {
+        var a = await Card("a", EstadoTablero.EnCurso, 0);
+
+        await _svc.AgregarAvanceAsync(a.Id, "  Se realizó la compra  ");
+        await _svc.AgregarAvanceAsync(a.Id, "   ");
+
+        var guardado = (await _repo.ObtenerAsync(a.Id))!;
+        var avance = Assert.Single(guardado.Historial);
+        Assert.Equal("Se realizó la compra", avance.Texto);
+        Assert.Equal(Ahora, avance.Fecha);
+    }
+
+    [Fact]
+    public async Task ArchivarVencidos_SoloLosFinalizadosHaceNDias()
+    {
+        var vieja = await Card("vieja", EstadoTablero.Finalizado, 0);
+        vieja.FinalizadoEn = new DateTime(2026, 12, 2, 10, 0, 0);
+        var reciente = await Card("reciente", EstadoTablero.Finalizado, 1);
+        reciente.FinalizadoEn = new DateTime(2026, 12, 2, 10, 1, 0);
+        var enCurso = await Card("en curso", EstadoTablero.EnCurso, 0);
+        enCurso.CreadoEn = new DateTime(2026, 1, 1);
+
+        var archivadas = await _svc.ArchivarVencidosAsync();
+
+        Assert.Equal(1, archivadas);
+        Assert.True((await _repo.ObtenerAsync(vieja.Id))!.Archivado);
+        Assert.False((await _repo.ObtenerAsync(reciente.Id))!.Archivado);
+        Assert.False((await _repo.ObtenerAsync(enCurso.Id))!.Archivado);
+    }
+
+    [Fact]
+    public async Task Restaurar_VuelveAPendienteYNoSeReArchiva()
+    {
+        var a = await Card("a", EstadoTablero.Finalizado, 0);
+        a.FinalizadoEn = new DateTime(2026, 11, 1);
+        a.Archivado = true;
+
+        await _svc.RestaurarAsync(a.Id);
+
+        var guardado = (await _repo.ObtenerAsync(a.Id))!;
+        Assert.False(guardado.Archivado);
+        Assert.Equal(EstadoTablero.Pendiente, guardado.Estado);
+        Assert.Equal(0, await _svc.ArchivarVencidosAsync());
+    }
+
+    [Fact]
+    public async Task Archivados_BuscaEnTituloDescripcionEHistorial()
+    {
+        var a = await Card("Compras", EstadoTablero.Finalizado, 0);
+        a.Archivado = true;
+        a.Historial.Add(new Avance { Fecha = Ahora, Texto = "comida del perro" });
+        var b = await Card("Banco", EstadoTablero.Finalizado, 1);
+        b.Archivado = true;
+
+        Assert.Equal(["Compras"], (await _svc.ObtenerArchivadosAsync("perro")).Select(r => r.Titulo));
+        Assert.Equal(["Compras"], (await _svc.ObtenerArchivadosAsync("PERRO")).Select(r => r.Titulo));
+        Assert.Equal(2, (await _svc.ObtenerArchivadosAsync(null)).Count);
+    }
+
+    [Fact]
+    public async Task MarcarRutina_AgregaYQuitaElDia()
+    {
+        var r = await Card("Basura", EstadoTablero.Pendiente, 0, TipoRecordatorio.Rutina);
+        var hoy = new DateOnly(2026, 12, 9);
+
+        await _svc.MarcarRutinaAsync(r.Id, hoy, true);
+        Assert.Contains(hoy, (await _repo.ObtenerAsync(r.Id))!.DiasCompletados);
+
+        await _svc.MarcarRutinaAsync(r.Id, hoy, false);
+        Assert.DoesNotContain(hoy, (await _repo.ObtenerAsync(r.Id))!.DiasCompletados);
+    }
+
+    [Fact]
+    public async Task Escrituras_DisparanCambio()
+    {
+        var cambios = 0;
+        _svc.Cambio += () => cambios++;
+
+        var a = await _svc.CrearRapidoAsync(EstadoTablero.Pendiente, "a");
+        await _svc.MoverAsync(a.Id, EstadoTablero.EnCurso, 0);
+        await _svc.AgregarAvanceAsync(a.Id, "avance");
+
+        Assert.Equal(3, cambios);
+        Assert.Equal(Ahora, (await _repo.ObtenerAsync(a.Id))!.ActualizadoEn);
+    }
+}

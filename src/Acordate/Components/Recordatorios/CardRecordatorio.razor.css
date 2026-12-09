@@ -1,0 +1,7 @@
+.card { cursor: grab; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 1px 1px rgba(9, 30, 66, .15); }
+.card:hover { border-color: var(--ac-hoy-texto); }
+.barra-importancia { width: 44px; height: 6px; border-radius: 3px; }
+.card-titulo { font-size: 14px; color: var(--ac-texto); word-break: break-word; }
+.meta { display: flex; align-items: center; gap: 8px; color: var(--ac-texto2); font-size: 12px; }
+.chip-fecha { padding: 1px 6px; border-radius: 4px; background: var(--ac-panel); }
+.chip-fecha.vencida { background: #c9372c; color: #fff; }

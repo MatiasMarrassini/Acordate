@@ -15,7 +15,16 @@ function abrir() {
                 if (!db.objectStoreNames.contains("notas")) db.createObjectStore("notas", { keyPath: "id" });
                 if (!db.objectStoreNames.contains("config")) db.createObjectStore("config");
             };
-            req.onsuccess = () => resolve(req.result);
+            req.onblocked = () => {
+                dbPromise = null;
+                reject(new Error("La base está abierta en otra pestaña con una versión vieja. Cerrala y recargá."));
+            };
+            req.onsuccess = () => {
+                const db = req.result;
+                // Si otra pestaña necesita actualizar la base, se cierra esta conexión para no bloquearla.
+                db.onversionchange = () => { db.close(); dbPromise = null; };
+                resolve(db);
+            };
             req.onerror = () => { dbPromise = null; reject(req.error); };
         });
     }
@@ -89,5 +98,19 @@ export async function putConfig(obj) {
     const db = await abrir();
     const tx = db.transaction("config", "readwrite");
     tx.objectStore("config").put(obj, CLAVE_CONFIG);
+    await fin(tx);
+}
+
+// Otros estados de la app (por ejemplo, los avisos ya enviados), guardados en el store "config" con su propia clave.
+export async function getEstado(clave) {
+    const db = await abrir();
+    const r = await promesa(db.transaction("config").objectStore("config").get(clave));
+    return r ?? null;
+}
+
+export async function putEstado(clave, obj) {
+    const db = await abrir();
+    const tx = db.transaction("config", "readwrite");
+    tx.objectStore("config").put(obj, clave);
     await fin(tx);
 }
