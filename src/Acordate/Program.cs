@@ -16,6 +16,8 @@ builder.Services.AddSingleton<IRepositorio<Recordatorio>>(sp =>
     new RepositorioIndexedDb<Recordatorio>(sp.GetRequiredService<ModuloDb>(), "recordatorios"));
 builder.Services.AddSingleton<IRepositorio<Nota>>(sp =>
     new RepositorioIndexedDb<Nota>(sp.GetRequiredService<ModuloDb>(), "notas"));
+builder.Services.AddSingleton<IRepositorio<EventoExterno>>(sp =>
+    new RepositorioIndexedDb<EventoExterno>(sp.GetRequiredService<ModuloDb>(), "eventos"));
 builder.Services.AddSingleton<IAlmacenConfiguracion, AlmacenConfiguracionIndexedDb>();
 
 // Servicios

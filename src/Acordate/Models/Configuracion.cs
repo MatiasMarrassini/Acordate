@@ -21,4 +21,8 @@ public sealed record Configuracion
     public bool BarraLateralFijada { get; init; }
     public AvisoAnticipado AvisoPorDefecto { get; init; } = AvisoAnticipado.EnElMomento;
     public bool AvisarEventosGoogle { get; init; }
+    /// <summary>Calendarios de Google cuyos eventos se muestran (diseño §11.2).</summary>
+    public IReadOnlyList<string> CalendariosGoogle { get; init; } = [];
+    /// <summary>Había sesión con Google: al abrir se intenta reconectar en silencio.</summary>
+    public bool GoogleConectado { get; init; }
 }
