@@ -1,0 +1,33 @@
+@using Acordate.Services
+@inject RecordatoriosService Svc
+
+<div class="ac-panel panel">
+    <h2>Rutina de hoy</h2>
+    @if (_lista.Count == 0)
+    {
+        <p class="vacio">No tenés rutinas para hoy.</p>
+    }
+    else
+    {
+        @foreach (var r in _lista)
+        {
+            var hecha = r.DiasCompletados.Contains(Hoy);
+            <div class="ac-card fila" data-rutina-hoy="@r.Id" @onclick="() => AlAbrir.InvokeAsync(r.Id)">
+                <input type="checkbox" aria-label="Hecha hoy" data-test="tildar-@r.Id" checked="@hecha"
+                       @onclick:stopPropagation @onchange="e => Svc.MarcarRutinaAsync(r.Id, Hoy, e.Value is true)" />
+                <span class="hora">@(r.Hora?.ToString("HH:mm") ?? "—")</span>
+                <span class="rutina-titulo @(hecha ? "hecha" : "")">@r.Titulo</span>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    [Parameter] public IReadOnlyList<Recordatorio> Recordatorios { get; set; } = [];
+    [Parameter] public DateOnly Hoy { get; set; }
+    [Parameter] public EventCallback<Guid> AlAbrir { get; set; }
+
+    private IReadOnlyList<Recordatorio> _lista = [];
+
+    protected override void OnParametersSet() => _lista = AgendaInicio.RutinasDeHoy(Recordatorios, Hoy);
+}

@@ -94,4 +94,54 @@ public class InicioTests : MudBunitContext
 
         Assert.Equal(r.Id, abierto);
     }
+
+    // ---- Paneles ----
+
+    private IReadOnlyList<Recordatorio> Activos() => _svc.ObtenerActivosAsync().GetAwaiter().GetResult();
+
+    [Fact]
+    public void Importante_MasDeSeis_MuestraSeisYVerTodos()
+    {
+        for (var i = 0; i < 8; i++) Guardar($"Cosa {i}", Hoy.AddDays(i));
+
+        var cut = Render<PanelImportante>(p => p.Add(c => c.Recordatorios, Activos()).Add(c => c.Hoy, Hoy));
+
+        Assert.Equal(6, cut.FindAll("[data-importante]").Count);
+        Assert.Equal("recordatorios", cut.Find("[data-test=ver-todos]").GetAttribute("href"));
+    }
+
+    [Fact]
+    public void Importante_Vacio_MuestraMensaje()
+    {
+        var cut = Render<PanelImportante>(p => p.Add(c => c.Recordatorios, Activos()).Add(c => c.Hoy, Hoy));
+
+        Assert.Contains("Nada urgente por ahora", cut.Markup);
+        Assert.Empty(cut.FindAll("[data-test=ver-todos]"));
+    }
+
+    [Fact]
+    public async Task RutinaHoy_Tildar_GuardaHechoSoloPorHoy()
+    {
+        var r = Guardar("Sacar la basura", null, TipoRecordatorio.Rutina, hora: new(8, 0));
+        var cut = Render<PanelRutinaHoy>(p => p.Add(c => c.Recordatorios, Activos()).Add(c => c.Hoy, Hoy));
+
+        cut.Find($"[data-test=tildar-{r.Id}]").Change(true);
+
+        cut.WaitForAssertion(() => Assert.Equal([Hoy], _repo.ObtenerAsync(r.Id).GetAwaiter().GetResult()!.DiasCompletados));
+        cut.Render(p => p.Add(c => c.Recordatorios, Activos()));
+        Assert.Contains("hecha", cut.Find($"[data-rutina-hoy='{r.Id}'] .rutina-titulo").ClassName);
+        await Task.CompletedTask;
+    }
+
+    [Fact]
+    public void RutinaHoy_SemanalQueNoTocaHoy_NoAparece()
+    {
+        Guardar("Los jueves", null, TipoRecordatorio.Rutina, hora: new(9, 0),
+                rep: new Repeticion(FrecuenciaRepeticion.Semanal, [DayOfWeek.Thursday]));
+
+        var cut = Render<PanelRutinaHoy>(p => p.Add(c => c.Recordatorios, Activos()).Add(c => c.Hoy, Hoy));
+
+        Assert.Empty(cut.FindAll("[data-rutina-hoy]"));
+        Assert.Contains("No tenés rutinas para hoy.", cut.Markup);
+    }
 }
