@@ -1,0 +1,5 @@
+.encabezado { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.encabezado .titulo-pagina { margin: 0; }
+.vistas .opcion { padding: 6px 14px; }
+.nuevo { margin-left: auto; padding: 8px 14px; border-radius: 8px; border: none; background: var(--ac-hoy-texto); color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.nuevo:hover { filter: brightness(1.1); }

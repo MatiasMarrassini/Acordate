@@ -1,0 +1,120 @@
+@using Acordate.Services
+@implements IDisposable
+@inject RecordatoriosService Svc
+@inject TimeProvider Tiempo
+
+<div class="tablero">
+    @foreach (var columna in Columnas)
+    {
+        var cards = _cards.Where(c => c.Estado == columna).ToList();
+        <section class="ac-panel columna @(_columnaBajoPuntero == columna ? "sobre" : "")" data-columna="@columna"
+                 @ondragenter="() => _columnaBajoPuntero = columna"
+                 @ondragover="() => { }" @ondragover:preventDefault
+                 @ondrop="() => SoltarAsync(columna, null)">
+            <header>
+                <h2>@Titulo(columna)</h2>
+                <span class="contador">@cards.Count</span>
+            </header>
+
+            <div class="cards">
+                @foreach (var card in cards)
+                {
+                    <div class="arrastrable @(_arrastrado == card.Id ? "arrastrando" : "")" draggable="true" data-id="@card.Id"
+                         @ondragstart="() => _arrastrado = card.Id"
+                         @ondragend="Limpiar"
+                         @ondragover="() => { }" @ondragover:preventDefault
+                         @ondrop="() => SoltarAsync(columna, card.Id)" @ondrop:stopPropagation>
+                        <CardRecordatorio Recordatorio="card" Hoy="Hoy" AlClick="() => AlAbrir.InvokeAsync(card.Id)" />
+                    </div>
+                }
+            </div>
+
+            @if (_altaAbierta == columna)
+            {
+                <input class="alta" data-test="alta-@columna" placeholder="Título de la tarjeta" autofocus
+                       @bind="_textoAlta" @bind:event="oninput" @onkeydown="e => TeclaAltaAsync(e, columna)" />
+            }
+            else
+            {
+                <button class="agregar" data-test="agregar-@columna" @onclick="() => AbrirAlta(columna)">+ Agregar</button>
+            }
+        </section>
+    }
+</div>
+
+@code {
+    [Parameter] public EventCallback<Guid> AlAbrir { get; set; }
+
+    private static readonly EstadoTablero[] Columnas = [EstadoTablero.Pendiente, EstadoTablero.EnCurso, EstadoTablero.Finalizado];
+
+    private IReadOnlyList<Recordatorio> _cards = [];
+    private Guid? _arrastrado;
+    private EstadoTablero? _columnaBajoPuntero;
+    private EstadoTablero? _altaAbierta;
+    private string _textoAlta = "";
+
+    private DateOnly Hoy => DateOnly.FromDateTime(Tiempo.GetLocalNow().DateTime);
+
+    private static string Titulo(EstadoTablero e) => e switch
+    {
+        EstadoTablero.Pendiente => "Pendiente",
+        EstadoTablero.EnCurso => "En curso",
+        _ => "Finalizado",
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        Svc.Cambio += AlCambiar;
+        await CargarAsync();
+    }
+
+    private async Task CargarAsync() => _cards = await Svc.ObtenerTableroAsync();
+
+    private void AlCambiar() => InvokeAsync(async () => { await CargarAsync(); StateHasChanged(); });
+
+    private async Task SoltarAsync(EstadoTablero columna, Guid? antesDe)
+    {
+        if (_arrastrado is not { } id) return;
+
+        // El índice se calcula sobre la columna destino sin la card que se mueve.
+        var destino = _cards.Where(c => c.Estado == columna && c.Id != id).ToList();
+        var indice = antesDe is { } otro && destino.FindIndex(c => c.Id == otro) is var i and >= 0 ? i : destino.Count;
+
+        Limpiar();
+        await Svc.MoverAsync(id, columna, indice);
+    }
+
+    private void Limpiar()
+    {
+        _arrastrado = null;
+        _columnaBajoPuntero = null;
+    }
+
+    private void AbrirAlta(EstadoTablero columna)
+    {
+        _altaAbierta = columna;
+        _textoAlta = "";
+    }
+
+    private async Task TeclaAltaAsync(KeyboardEventArgs e, EstadoTablero columna)
+    {
+        if (e.Key == "Escape")
+        {
+            _altaAbierta = null;
+            return;
+        }
+        if (e.Key != "Enter") return;
+
+        if (string.IsNullOrWhiteSpace(_textoAlta))
+        {
+            _altaAbierta = null;
+            return;
+        }
+
+        var titulo = _textoAlta;
+        _textoAlta = "";
+        await Svc.CrearRapidoAsync(columna, titulo);
+    }
+
+    public void Dispose() => Svc.Cambio -= AlCambiar;
+}

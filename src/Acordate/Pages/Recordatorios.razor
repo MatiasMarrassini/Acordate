@@ -1,6 +1,41 @@
 @page "/recordatorios"
+@using Acordate.Components.Recordatorios
 
 <PageTitle>Recordatorios · Acordate</PageTitle>
 
-<h1 class="titulo-pagina">Recordatorios</h1>
-<div class="ac-panel">Próximamente.</div>
+<div class="encabezado">
+    <h1 class="titulo-pagina">Recordatorios</h1>
+    <div class="opciones vistas" role="radiogroup" aria-label="Vista">
+        @foreach (var (vista, texto) in Vistas)
+        {
+            <button class="opcion @(_vista == vista ? "elegida" : "")" role="radio" aria-checked="@(_vista == vista)"
+                    data-test="vista-@vista" @onclick="() => _vista = vista">@texto</button>
+        }
+    </div>
+    <button class="nuevo" data-test="nuevo" @onclick="NuevoAsync">+ Nuevo recordatorio</button>
+</div>
+
+@switch (_vista)
+{
+    case "tablero":
+        <Tablero AlAbrir="EditarAsync" />
+        break;
+    case "rutinas":
+        <div class="ac-panel">Próximamente.</div>
+        break;
+    default:
+        <div class="ac-panel">Próximamente.</div>
+        break;
+}
+
+@code {
+    private static readonly (string Vista, string Texto)[] Vistas = [("tablero", "Tablero"), ("rutinas", "Rutinas"), ("archivo", "Archivo")];
+
+    [SupplyParameterFromQuery] public Guid? Abrir { get; set; }
+
+    private string _vista = "tablero";
+
+    private Task NuevoAsync() => Task.CompletedTask;
+
+    private Task EditarAsync(Guid id) => Task.CompletedTask;
+}
