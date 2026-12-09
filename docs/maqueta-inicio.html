@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Acordate — Maqueta del Inicio (referencia visual aprobada)</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css">
+<style>
+body{margin:0;font-family:"Segoe UI",system-ui,sans-serif;background:#ddd}
+.app{--bg:#4c5fd5;--col:#f1f2f4;--card:#fff;--tx:#172b4d;--tx2:#626f86;--line:#dcdfe4;--side:#fff;--today:#e9f2ff;--todaytx:#0c66e4;font-size:14px;color:var(--tx);display:flex;position:relative;min-height:100vh}
+.app.dark{--bg:#1d2125;--col:#161a1d;--card:#22272b;--tx:#b6c2cf;--tx2:#8c9bab;--line:#2c333a;--side:#161a1d;--today:#1c2b41;--todaytx:#85b8ff}
+.sb{background:var(--side);width:56px;transition:width .18s;overflow:hidden;position:fixed;top:0;bottom:0;left:0;z-index:2;display:flex;flex-direction:column;padding:12px 0;border-right:1px solid var(--line)}
+.sb:hover,.app.pin .sb{width:220px}
+.it{display:flex;align-items:center;gap:14px;padding:10px 18px;white-space:nowrap;color:var(--tx2);cursor:pointer}
+.it i{font-size:20px;min-width:20px}
+.it.on{color:var(--todaytx);background:var(--today)}
+.main{flex:1;margin-left:56px;background:var(--bg);padding:24px;min-width:0;transition:margin .18s}
+.app.pin .main{margin-left:220px}
+.pnl{background:var(--col);border-radius:12px;padding:14px}
+.crd{background:var(--card);border-radius:8px;padding:10px 12px;border:1px solid var(--line)}
+.bar{height:6px;width:44px;border-radius:3px;margin-bottom:8px}
+.cell{background:var(--card);border-radius:6px;padding:6px;min-height:70px;border:1px solid var(--line)}
+.ev{font-size:12px;padding:2px 5px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vb{font-size:13px;padding:5px 12px;border-radius:6px;border:none;background:rgba(255,255,255,.18);color:#fff;cursor:pointer}
+.vb.on{background:#fff;color:#172b4d}
+.grid7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+</style>
+</head>
+<body>
+<!-- Maqueta aprobada por Matías el 2026-12-09. Referencia visual de docs/diseno.md (§6, §7, §12).
+     Hover sobre la barra izquierda la expande; "Fijar abierta" la bloquea; la tuerca alterna el tema SOLO en esta demo
+     (en la app real abre Configuración). -->
+<div class="app" id="app">
+  <nav class="sb">
+    <div class="it" style="color:var(--tx);font-weight:600"><i class="ti ti-bell-ringing"></i>Acordate</div>
+    <div style="height:10px"></div>
+    <div class="it on"><i class="ti ti-home"></i>Inicio</div>
+    <div class="it"><i class="ti ti-calendar"></i>Calendario</div>
+    <div class="it"><i class="ti ti-layout-kanban"></i>Recordatorios</div>
+    <div class="it"><i class="ti ti-notes"></i>Notas</div>
+    <div style="flex:1"></div>
+    <div class="it" id="pin"><i class="ti ti-pin"></i><span id="pint">Fijar abierta</span></div>
+    <div class="it" id="cfg"><i class="ti ti-settings"></i>Configuración</div>
+  </nav>
+  <div class="main">
+    <div style="display:flex;align-items:end;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:8px">
+      <div><div style="color:#fff;font-size:26px;font-weight:600">Buenas tardes, Matías</div><div style="color:rgba(255,255,255,.75)">Miércoles 9 de diciembre</div></div>
+      <div><button id="v2" class="vb on">2 semanas</button> <button id="vm" class="vb">Mes</button></div>
+    </div>
+    <div class="pnl" style="margin-bottom:16px">
+      <div id="hd" class="grid7" style="color:var(--tx2);font-size:12px;margin-bottom:6px"></div>
+      <div id="gr" class="grid7"></div>
+    </div>
+    <div style="display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px">
+      <div class="pnl">
+        <div style="font-weight:600;margin-bottom:10px;display:flex;justify-content:space-between">Lo importante <span style="color:var(--tx2)">···</span></div>
+        <div class="crd" style="margin-bottom:8px"><div class="bar" style="background:#e2483d"></div>Comprar comida para el perro<div style="margin-top:8px;display:flex;gap:10px;align-items:center;color:var(--tx2)"><span style="background:#c9372c;color:#fff;border-radius:4px;padding:1px 6px"><i class="ti ti-clock"></i> Hoy</span><i class="ti ti-bell"></i><i class="ti ti-notes"></i></div></div>
+        <div class="crd" style="margin-bottom:8px"><div class="bar" style="background:#f5a623"></div>Pagar la tarjeta<div style="margin-top:8px;display:flex;gap:10px;align-items:center;color:var(--tx2)"><span><i class="ti ti-clock"></i> 12 dic</span><i class="ti ti-bell"></i></div></div>
+        <div class="crd"><div class="bar" style="background:#4bce97"></div>Turno médico<div style="margin-top:8px;display:flex;gap:10px;align-items:center;color:var(--tx2)"><span><i class="ti ti-clock"></i> 16 dic · 10:30</span><i class="ti ti-brand-google"></i></div></div>
+      </div>
+      <div class="pnl">
+        <div style="font-weight:600;margin-bottom:10px">Rutina de hoy</div>
+        <label class="crd" style="display:flex;gap:8px;margin-bottom:8px;color:var(--tx2);text-decoration:line-through"><input type="checkbox" checked> 08:00 Sacar la basura</label>
+        <label class="crd" style="display:flex;gap:8px;margin-bottom:8px"><input type="checkbox"> 13:00 Pasear al perro</label>
+        <label class="crd" style="display:flex;gap:8px"><input type="checkbox"> 22:00 Tomar la pastilla</label>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+const app=document.getElementById('app'),hd=document.getElementById('hd'),gr=document.getElementById('gr');
+const ev={9:[['Comida perro','#e2483d']],12:[['Pagar tarjeta','#f5a623']],16:[['Turno médico','#4bce97']],18:[['Cumple Juan','#9f8fef']],24:[['Nochebuena','#579dff']],31:[['Fin de año','#579dff']]};
+['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].forEach(d=>hd.insertAdjacentHTML('beforeend','<div style="padding-left:4px">'+d+'</div>'));
+function render(m){gr.innerHTML='';let days=[];if(m){days.push(null);for(let d=1;d<=31;d++)days.push(d);}else{for(let d=7;d<=20;d++)days.push(d);}
+days.forEach(d=>{if(d===null){gr.insertAdjacentHTML('beforeend','<div></div>');return;}const t=d===9;let h='<div class="cell" style="'+(t?'background:var(--today);border-color:var(--todaytx)':'')+'"><div style="font-weight:600;'+(t?'color:var(--todaytx)':'')+'">'+d+'</div>';(ev[d]||[]).forEach(e=>{h+='<div class="ev" style="background:'+e[1]+'33;border-left:3px solid '+e[1]+'">'+e[0]+'</div>'});gr.insertAdjacentHTML('beforeend',h+'</div>')});}
+render(false);
+const v2=document.getElementById('v2'),vm=document.getElementById('vm');
+v2.onclick=()=>{v2.classList.add('on');vm.classList.remove('on');render(false)};
+vm.onclick=()=>{vm.classList.add('on');v2.classList.remove('on');render(true)};
+document.getElementById('pin').onclick=()=>{app.classList.toggle('pin');document.getElementById('pint').textContent=app.classList.contains('pin')?'Desfijar':'Fijar abierta'};
+document.getElementById('cfg').onclick=()=>app.classList.toggle('dark');
+</script>
+</body>
+</html>
