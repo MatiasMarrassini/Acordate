@@ -13,9 +13,7 @@ public sealed class NotasService(IRepositorio<Nota> repo, TimeProvider tiempo)
     private DateTime Ahora => tiempo.GetLocalNow().DateTime;
 
     public async Task<IReadOnlyList<Nota>> ObtenerTodasAsync() =>
-        (await repo.ObtenerTodosAsync())
-            .OrderByDescending(n => n.Fijada).ThenByDescending(n => n.ActualizadoEn)
-            .ToList();
+        FormatoNota.Ordenar(await repo.ObtenerTodosAsync());
 
     public Task<Nota?> ObtenerAsync(Guid id) => repo.ObtenerAsync(id);
 
