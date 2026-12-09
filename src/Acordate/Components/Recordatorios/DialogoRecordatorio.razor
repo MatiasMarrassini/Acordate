@@ -148,6 +148,7 @@
     [Parameter] public TipoRecordatorio TipoInicial { get; set; } = TipoRecordatorio.Importante;
     [Parameter] public DateOnly? FechaInicial { get; set; }
     [Parameter] public TimeOnly? HoraInicial { get; set; }
+    [Parameter] public string? TituloInicial { get; set; }
 
     private static readonly (string Clave, string Texto)[] OpcionesRepeticion =
         [("Ninguna", "Sin repetir"), ("Diaria", "Diaria"), ("Semanal", "Semanal"), ("Mensual", "Mensual")];
@@ -182,7 +183,7 @@
             return;
         }
 
-        _r = Nuevo(TipoInicial, "");
+        _r = Nuevo(TipoInicial, TituloInicial ?? "");
         if (FechaInicial is not null) _r.Fecha = FechaInicial;
         if (HoraInicial is not null) _r.Hora = HoraInicial;
     }

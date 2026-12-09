@@ -8,6 +8,7 @@
 @inject RecordatoriosService Svc
 @inject IDialogService Dialogos
 @inject TimeProvider Tiempo
+@inject Acordate.Services.Google.GoogleCalendarService Google
 
 <PageTitle>Calendario · Acordate</PageTitle>
 
@@ -34,13 +35,13 @@
     {
         <GrillaMes Rango="AgendaCalendario.Rango(VistaCalendario.Mes, _ancla, PrimerDia)" Hoy="Hoy" PrimerDia="PrimerDia"
                    Recordatorios="_activos" IncluirRutinas="_mostrarRutinas"
-                   AlAbrir="AbrirAsync" AlCrear="@(dia => CrearAsync(dia, null))" AlMover="MoverEnMesAsync" AlVerMas="VerSemana" />
+                   AlAbrir="AbrirAsync" Externos="_externos" AlAbrirExterno="AbrirExternoAsync" AlCrear="@(dia => CrearAsync(dia, null))" AlMover="MoverEnMesAsync" AlVerMas="VerSemana" />
     }
     else
     {
         <VistaSemana Desde="AgendaCalendario.Rango(VistaCalendario.Semana, _ancla, PrimerDia).Desde" Hoy="Hoy"
                      Recordatorios="_activos" IncluirRutinas="_mostrarRutinas"
-                     AlAbrir="AbrirAsync" AlCrear="@(x => CrearAsync(x.Dia, x.Hora))" AlMover="MoverEnSemanaAsync" />
+                     AlAbrir="AbrirAsync" Externos="_externos" AlAbrirExterno="AbrirExternoAsync" AlCrear="@(x => CrearAsync(x.Dia, x.Hora))" AlMover="MoverEnSemanaAsync" />
     }
 </section>
 
@@ -62,8 +63,21 @@
         LeerDireccion();
         Cfg.Cambio += Refrescar;
         Svc.Cambio += Recargar;
+        Google.Cambio += RecargarExternos;
         _activos = await Svc.ObtenerActivosAsync();
+        _externos = await Google.EventosAsync();
     }
+
+    private IReadOnlyList<EventoExterno> _externos = [];
+
+    private void RecargarExternos() => InvokeAsync(async () =>
+    {
+        _externos = await Google.EventosAsync();
+        StateHasChanged();
+    });
+
+    private Task AbrirExternoAsync(EventoExterno e) =>
+        AbrirEventoGoogle.MostrarAsync(Dialogos, e, Google.Calendarios.FirstOrDefault(c => c.Id == e.CalendarioId)?.Nombre, Hoy);
 
     protected override void OnParametersSet() => LeerDireccion();
 
@@ -105,5 +119,6 @@
     {
         Cfg.Cambio -= Refrescar;
         Svc.Cambio -= Recargar;
+        Google.Cambio -= RecargarExternos;
     }
 }

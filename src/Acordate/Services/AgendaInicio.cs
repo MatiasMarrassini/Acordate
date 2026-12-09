@@ -81,4 +81,27 @@ public static class AgendaInicio
             .ToList();
 
     private static int DiasDesdeElPrimero(DayOfWeek dia, DayOfWeek primerDia) => ((int)dia - (int)primerDia + 7) % 7;
+
+    /// <summary>Eventos de Google por día: un evento de varios días aparece en cada día que abarca (diseño §11.2).</summary>
+    public static IReadOnlyDictionary<DateOnly, IReadOnlyList<EventoExterno>> ExternosPorDia(
+        IEnumerable<EventoExterno> externos, DateOnly desde, DateOnly hasta)
+    {
+        var porDia = new Dictionary<DateOnly, List<EventoExterno>>();
+        foreach (var e in externos)
+        {
+            var primero = e.PrimerDia < desde ? desde : e.PrimerDia;
+            var ultimo = e.UltimoDia > hasta ? hasta : e.UltimoDia;
+            for (var d = primero; d <= ultimo; d = d.AddDays(1))
+            {
+                if (!porDia.TryGetValue(d, out var lista)) porDia[d] = lista = [];
+                lista.Add(e);
+            }
+        }
+
+        return porDia.ToDictionary(
+            kv => kv.Key,
+            kv => (IReadOnlyList<EventoExterno>)kv.Value
+                .OrderByDescending(e => e.TodoElDia).ThenBy(e => e.Inicio).ThenBy(e => e.Titulo, StringComparer.CurrentCultureIgnoreCase)
+                .ToList());
+    }
 }

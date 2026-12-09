@@ -21,6 +21,9 @@
                 var eventos = _eventos.TryGetValue(dia, out var lista)
                     ? lista.Where(r => AgendaCalendario.Franja(r.Hora) == franja).ToList()
                     : [];
+                var externos = _externos.TryGetValue(dia, out var listaExt)
+                    ? listaExt.Where(e => FranjaExterno(e, dia) == franja).ToList()
+                    : [];
                 <div class="franja @(franja is null ? "todo-el-dia" : "") @(dia == Hoy ? "hoy" : "") @(AlCrear.HasDelegate ? "clickeable" : "") @(_sobre == (dia, franja) ? "destino" : "")"
                      data-dia="@dia.ToString("yyyy-MM-dd")" data-franja="@(franja?.ToString() ?? "todo")"
                      @onclick="() => CrearAsync(dia, estaFranja)"
@@ -36,6 +39,14 @@
                              style="border-left:3px solid @color;background:color-mix(in srgb, @color 20%, transparent)"
                              @ondragstart="() => _arrastrado = r" @ondragend="Limpiar"
                              @onclick="() => AlAbrir.InvokeAsync(r.Id)" @onclick:stopPropagation>@(r.Hora is { } h ? $"{h:HH:mm} " : "")@r.Titulo</div>
+                    }
+                    @foreach (var e in externos)
+                    {
+                        var ev = e;
+                        var color = e.Color ?? "var(--ac-texto2)";
+                        <div class="evento externo" data-externo="@e.Id" title="@e.Titulo" draggable="false"
+                             style="border-left:3px solid @color;background:color-mix(in srgb, @color 20%, transparent)"
+                             @onclick="() => AlAbrirExterno.InvokeAsync(ev)" @onclick:stopPropagation>@(FranjaExterno(e, dia) is null ? "" : $"{e.Inicio:HH:mm} ")@e.Titulo</div>
                     }
                 </div>
             }
@@ -57,13 +68,23 @@
     [Parameter] public EventCallback<Guid> AlAbrir { get; set; }
     [Parameter] public EventCallback<(DateOnly Dia, TimeOnly? Hora)> AlCrear { get; set; }
     [Parameter] public EventCallback<(Guid Id, DateOnly Dia, int? Franja)> AlMover { get; set; }
+    [Parameter] public IReadOnlyList<EventoExterno> Externos { get; set; } = [];
+    [Parameter] public EventCallback<EventoExterno> AlAbrirExterno { get; set; }
 
     private IReadOnlyDictionary<DateOnly, IReadOnlyList<Recordatorio>> _eventos = new Dictionary<DateOnly, IReadOnlyList<Recordatorio>>();
+    private IReadOnlyDictionary<DateOnly, IReadOnlyList<EventoExterno>> _externos = new Dictionary<DateOnly, IReadOnlyList<EventoExterno>>();
     private Recordatorio? _arrastrado;
     private (DateOnly, int?)? _sobre;
 
-    protected override void OnParametersSet() =>
+    protected override void OnParametersSet()
+    {
         _eventos = AgendaInicio.EventosPorDia(Recordatorios, Desde, Desde.AddDays(6), IncluirRutinas);
+        _externos = AgendaInicio.ExternosPorDia(Externos, Desde, Desde.AddDays(6));
+    }
+
+    /// <summary>Un evento con hora va en su franja el primer día; los días siguientes (si cruza la medianoche), arriba.</summary>
+    private static int? FranjaExterno(EventoExterno e, DateOnly dia) =>
+        e.TodoElDia || dia != e.PrimerDia ? null : AgendaCalendario.Franja(TimeOnly.FromDateTime(e.Inicio));
 
     private static string Etiqueta(int? franja) => franja switch
     {

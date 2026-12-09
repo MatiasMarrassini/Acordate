@@ -204,4 +204,27 @@ public class AgendaInicioTests
 
         Assert.Empty(AgendaInicio.RutinasDeHoy([archivada], new(2026, 12, 9)));
     }
+
+    // ---- Eventos de Google ----
+
+    private static EventoExterno Externo(string titulo, DateTime inicio, DateTime fin, bool todoElDia = false) =>
+        new() { Id = Guid.NewGuid(), GoogleId = titulo, CalendarioId = "c", Titulo = titulo, Inicio = inicio, Fin = fin, TodoElDia = todoElDia };
+
+    [Fact]
+    public void Externos_TodoElDiaDeVariosDias_AparecenCadaDia()
+    {
+        var porDia = AgendaInicio.ExternosPorDia([Externo("Navidad", new(2026, 12, 24), new(2026, 12, 26), true)], new(2026, 12, 1), new(2026, 12, 31));
+        Assert.Equal([new DateOnly(2026, 12, 24), new DateOnly(2026, 12, 25)], porDia.Keys.Order());
+    }
+
+    [Fact]
+    public void Externos_CruzaMedianoche_AparecenAmbosDias()
+    {
+        var porDia = AgendaInicio.ExternosPorDia([Externo("Fiesta", new(2026, 12, 31, 22, 0, 0), new(2027, 1, 1, 3, 0, 0))], new(2026, 12, 28), new(2027, 1, 3));
+        Assert.Equal([new DateOnly(2026, 12, 31), new DateOnly(2027, 1, 1)], porDia.Keys.Order());
+    }
+
+    [Fact]
+    public void Externos_FueraDelRango_NoAparecen() =>
+        Assert.Empty(AgendaInicio.ExternosPorDia([Externo("Viejo", new(2026, 10, 1, 9, 0, 0), new(2026, 10, 1, 10, 0, 0))], new(2026, 12, 1), new(2026, 12, 31)));
 }

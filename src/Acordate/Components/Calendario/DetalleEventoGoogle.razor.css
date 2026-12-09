@@ -1,0 +1,5 @@
+.detalle { display: flex; flex-direction: column; gap: 10px; color: inherit; }
+.calendario { display: flex; align-items: center; gap: 8px; font-size: 13px; opacity: .8; }
+.punto { width: 12px; height: 12px; border-radius: 50%; }
+.cuando { font-size: 15px; }
+.lugar { display: flex; align-items: center; gap: 6px; font-size: 14px; }

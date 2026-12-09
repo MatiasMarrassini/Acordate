@@ -9,6 +9,7 @@
 @inject IDialogService Dialogos
 @inject TimeProvider Tiempo
 @inject NavigationManager Nav
+@inject Acordate.Services.Google.GoogleCalendarService Google
 
 <PageTitle>Inicio · Acordate</PageTitle>
 
@@ -27,6 +28,7 @@
 
 <section class="ac-panel calendario">
     <GrillaMes Rango="AgendaInicio.Rango(_vista, Hoy, Cfg.Actual.PrimerDiaSemana)" Hoy="Hoy" PrimerDia="Cfg.Actual.PrimerDiaSemana" Recordatorios="_activos" AlAbrir="AbrirAsync"
+               Externos="_externos" AlAbrirExterno="AbrirExternoAsync"
                AlVerMas="@(dia => Nav.NavigateTo($"calendario?vista=semana&dia={dia:yyyy-MM-dd}"))" />
 </section>
 
@@ -53,8 +55,21 @@
         Svc.Cambio += Recargar;
         // La pestaña queda abierta todo el día: el saludo y la fecha se actualizan solos.
         _reloj = Tiempo.CreateTimer(_ => Refrescar(), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
+        Google.Cambio += RecargarExternos;
         _activos = await Svc.ObtenerActivosAsync();
+        _externos = await Google.EventosAsync();
     }
+
+    private IReadOnlyList<EventoExterno> _externos = [];
+
+    private void RecargarExternos() => InvokeAsync(async () =>
+    {
+        _externos = await Google.EventosAsync();
+        StateHasChanged();
+    });
+
+    private Task AbrirExternoAsync(EventoExterno e) =>
+        AbrirEventoGoogle.MostrarAsync(Dialogos, e, Google.Calendarios.FirstOrDefault(c => c.Id == e.CalendarioId)?.Nombre, Hoy);
 
     private Task AbrirAsync(Guid id) => AbrirRecordatorio.EditarAsync(Dialogos, id);
 
@@ -70,6 +85,7 @@
     {
         Cfg.Cambio -= Refrescar;
         Svc.Cambio -= Recargar;
+        Google.Cambio -= RecargarExternos;
         _reloj?.Dispose();
     }
 }
