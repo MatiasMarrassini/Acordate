@@ -41,6 +41,15 @@ public static class PresentacionRecordatorio
         _ => "var(--ac-imp-urgente)",
     };
 
+    /// <summary>Círculo de color que va adelante del título de una notificación.</summary>
+    public static string Marca(Importancia i) => i switch
+    {
+        Importancia.Baja => "🟢",
+        Importancia.Media => "🟡",
+        Importancia.Alta => "🟠",
+        _ => "🔴",
+    };
+
     public static string TextoImportancia(Importancia i) => i switch
     {
         Importancia.Baja => "Baja",

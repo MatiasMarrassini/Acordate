@@ -1,0 +1,181 @@
+using Acordate.Models;
+using Acordate.Services;
+using Acordate.Storage;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Acordate.Tests.Services;
+
+/// <summary>Notificador de navegador falso: registra lo que se mostró.</summary>
+public sealed class NotificadorFalso : INotificadorNavegador
+{
+    public PermisoNotificaciones Permiso { get; set; } = PermisoNotificaciones.Concedido;
+    public PermisoNotificaciones PermisoTrasPedir { get; set; } = PermisoNotificaciones.Concedido;
+    public int PedidosDePermiso { get; private set; }
+    public List<(string Titulo, string Cuerpo, string Tag, Guid? AbrirId)> Mostradas { get; } = [];
+
+    public Task<PermisoNotificaciones> PermisoAsync() => Task.FromResult(Permiso);
+
+    public Task<PermisoNotificaciones> PedirPermisoAsync()
+    {
+        PedidosDePermiso++;
+        Permiso = PermisoTrasPedir;
+        return Task.FromResult(Permiso);
+    }
+
+    public Task MostrarAsync(string titulo, string cuerpo, string tag, Guid? abrirId)
+    {
+        Mostradas.Add((titulo, cuerpo, tag, abrirId));
+        return Task.CompletedTask;
+    }
+}
+
+public class NotificacionesServiceTests
+{
+    private static readonly DateOnly Hoy = new(2026, 12, 9);
+
+    private readonly RepositorioEnMemoria<Recordatorio> _repo = new();
+    private readonly ConfiguracionService _cfg = new(new AlmacenConfiguracionEnMemoria());
+    private readonly AlmacenEstadoAvisosEnMemoria _almacen = new();
+    private readonly NotificadorFalso _notificador = new();
+    private readonly FakeTimeProvider _tiempo = new(new DateTimeOffset(2026, 12, 9, 8, 0, 0, TimeSpan.Zero));
+
+    public NotificacionesServiceTests() => _cfg.InicializarAsync().GetAwaiter().GetResult();
+
+    private NotificacionesService Nuevo() => new(_repo, _cfg, _almacen, _notificador, _tiempo);
+
+    private void IrA(int hora, int minuto, int segundo = 0) =>
+        _tiempo.SetUtcNow(new DateTimeOffset(2026, 12, 9, hora, minuto, segundo, TimeSpan.Zero));
+
+    private async Task<Recordatorio> Importante(string titulo, int hora, int minuto)
+    {
+        var r = RecordatorioFactory.Crear(TipoRecordatorio.Importante, titulo, new DateTime(2026, 12, 1));
+        r.Fecha = Hoy;
+        r.Hora = new TimeOnly(hora, minuto);
+        await _repo.GuardarAsync(r);
+        return r;
+    }
+
+    [Fact]
+    public async Task PrimerChequeo_NoAvisaNadaHistorico()
+    {
+        await Importante("Viejo", 7, 0);
+        var svc = Nuevo();
+
+        await svc.ChequearAsync();
+
+        Assert.Empty(_notificador.Mostradas);
+        Assert.Empty(svc.EnPantalla);
+        Assert.NotNull((await _almacen.CargarAsync()).UltimoChequeo);
+    }
+
+    [Fact]
+    public async Task AvisoAlDia_MandaUnaNotificacionConTituloYTag()
+    {
+        IrA(10, 29);
+        var svc = Nuevo();
+        await svc.ChequearAsync();
+        var r = await Importante("Comida perro", 10, 30);
+
+        IrA(10, 30, 30);
+        await svc.ChequearAsync();
+
+        var n = Assert.Single(_notificador.Mostradas);
+        Assert.Equal("🟠 Acordate: Comida perro", n.Titulo);
+        Assert.Equal("Hoy · 10:30", n.Cuerpo);
+        Assert.Equal($"{r.Id}:2026-12-09", n.Tag);
+        Assert.Equal(r.Id, n.AbrirId);
+    }
+
+    [Fact]
+    public async Task AppCerradaHoras_MandaUnSoloResumenConLosAtrasados()
+    {
+        var svc = Nuevo();
+        await svc.ChequearAsync();   // 08:00
+        await Importante("Comida perro", 9, 0);
+        await Importante("Llamar al banco", 10, 0);
+        await Importante("Turno médico", 11, 0);
+
+        IrA(15, 0);
+        await svc.ChequearAsync();
+
+        var n = Assert.Single(_notificador.Mostradas);
+        Assert.Equal("resumen", n.Tag);
+        Assert.Equal("Acordate: te perdiste 3 avisos", n.Titulo);
+        Assert.Equal("Comida perro, Llamar al banco, Turno médico", n.Cuerpo);
+        Assert.Null(n.AbrirId);
+        Assert.Equal(3, svc.EnPantalla.Count);
+    }
+
+    [Fact]
+    public async Task TrasRecargar_NoRepiteLosYaAvisados()
+    {
+        await Nuevo().ChequearAsync();   // 08:00
+        await Importante("Comida perro", 9, 0);
+        IrA(15, 0);
+        await Nuevo().ChequearAsync();
+        Assert.Single(_notificador.Mostradas);
+
+        IrA(15, 1);
+        await Nuevo().ChequearAsync();
+
+        Assert.Single(_notificador.Mostradas);
+    }
+
+    [Fact]
+    public async Task PermisoDenegado_NoLlamaAlNavegadorPeroMuestraEnPantalla()
+    {
+        _notificador.Permiso = PermisoNotificaciones.Denegado;
+        IrA(10, 29);
+        var svc = Nuevo();
+        await svc.ChequearAsync();
+        await Importante("Comida perro", 10, 30);
+
+        IrA(10, 31);
+        await svc.ChequearAsync();
+
+        Assert.Empty(_notificador.Mostradas);
+        Assert.Equal("Comida perro", Assert.Single(svc.EnPantalla).Titulo);
+    }
+
+    [Fact]
+    public async Task Resumen_ConMasDeTres_DiceYKMas()
+    {
+        var svc = Nuevo();
+        await svc.ChequearAsync();   // 08:00
+        foreach (var (t, h) in new[] { ("a", 9), ("b", 10), ("c", 11), ("d", 12), ("e", 13) })
+            await Importante(t, h, 0);
+
+        IrA(15, 0);
+        await svc.ChequearAsync();
+
+        var n = Assert.Single(_notificador.Mostradas);
+        Assert.Equal("Acordate: te perdiste 5 avisos", n.Titulo);
+        Assert.Equal("a, b, c y 2 más", n.Cuerpo);
+    }
+
+    [Fact]
+    public async Task Descartar_SacaDeEnPantalla()
+    {
+        var svc = Nuevo();
+        await svc.ChequearAsync();
+        await Importante("a", 9, 0);
+        await Importante("b", 10, 0);
+        IrA(15, 0);
+        await svc.ChequearAsync();
+
+        svc.Descartar(svc.EnPantalla[0].Clave);
+        Assert.Equal("b", Assert.Single(svc.EnPantalla).Titulo);
+
+        svc.DescartarTodos();
+        Assert.Empty(svc.EnPantalla);
+    }
+
+    [Fact]
+    public void Marca_PorImportancia()
+    {
+        Assert.Equal("🟢", PresentacionRecordatorio.Marca(Importancia.Baja));
+        Assert.Equal("🟡", PresentacionRecordatorio.Marca(Importancia.Media));
+        Assert.Equal("🟠", PresentacionRecordatorio.Marca(Importancia.Alta));
+        Assert.Equal("🔴", PresentacionRecordatorio.Marca(Importancia.Urgente));
+    }
+}

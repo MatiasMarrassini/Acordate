@@ -100,3 +100,17 @@ export async function putConfig(obj) {
     tx.objectStore("config").put(obj, CLAVE_CONFIG);
     await fin(tx);
 }
+
+// Otros estados de la app (por ejemplo, los avisos ya enviados), guardados en el store "config" con su propia clave.
+export async function getEstado(clave) {
+    const db = await abrir();
+    const r = await promesa(db.transaction("config").objectStore("config").get(clave));
+    return r ?? null;
+}
+
+export async function putEstado(clave, obj) {
+    const db = await abrir();
+    const tx = db.transaction("config", "readwrite");
+    tx.objectStore("config").put(obj, clave);
+    await fin(tx);
+}

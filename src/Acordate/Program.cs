@@ -28,8 +28,13 @@ builder.Services.AddSingleton<ITemaDom, TemaDomJs>();
 builder.Services.AddSingleton<TemaService>();
 builder.Services.AddSingleton<BackupService>();
 builder.Services.AddSingleton<RecordatoriosService>();
+builder.Services.AddSingleton<IAlmacenEstadoAvisos, AlmacenEstadoAvisosIndexedDb>();
+builder.Services.AddSingleton<INotificadorNavegador, NotificadorJs>();
+builder.Services.AddSingleton<NotificacionesService>();
+builder.Services.AddSingleton<TareasPeriodicas>();
 
 var host = builder.Build();
 await host.Services.GetRequiredService<ConfiguracionService>().InicializarAsync();
 await host.Services.GetRequiredService<TemaService>().InicializarAsync();
+host.Services.GetRequiredService<TareasPeriodicas>().Iniciar();
 await host.RunAsync();
