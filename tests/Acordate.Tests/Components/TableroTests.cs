@@ -91,6 +91,21 @@ public class TableroTests : MudBunitContext
     }
 
     [Fact]
+    public void SoltarSobreSiMisma_NoCambiaElOrden()
+    {
+        var a = Card("a", EstadoTablero.Pendiente, 0);
+        Card("b", EstadoTablero.Pendiente, 1);
+        Card("c", EstadoTablero.Pendiente, 2);
+        var cut = Render<Tablero>();
+
+        cut.Find($"[data-id='{a.Id}']").DragStart();
+        cut.Find($"[data-id='{a.Id}']").Drop();
+
+        Assert.Equal(["a", "b", "c"], Titulos(cut, EstadoTablero.Pendiente));
+        Assert.Equal(0, a.Orden);
+    }
+
+    [Fact]
     public void SoltarEnColumnaVacia_LaMueveAlFinal()
     {
         var a = Card("a", EstadoTablero.Pendiente, 0);

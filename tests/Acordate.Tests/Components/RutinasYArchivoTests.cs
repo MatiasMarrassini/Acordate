@@ -125,6 +125,21 @@ public class RutinasYArchivoTests : MudBunitContext
     }
 
     [Fact]
+    public void Pagina_AbrirDesdeNotificacion_YNavegarAOtraPagina_NoVuelveARecordatorios()
+    {
+        var r = Archivado("Comida perro");
+        var nav = Services.GetRequiredService<NavigationManager>();
+        nav.NavigateTo($"recordatorios?abrir={r.Id}");
+        Render<RecordatoriosPage>();
+        _dialogos.WaitForElement("input[data-test=titulo]");
+
+        nav.NavigateTo("configuracion");
+
+        _dialogos.WaitForAssertion(() => Assert.Empty(_dialogos.FindAll(".mud-dialog")));
+        Assert.EndsWith("/configuracion", nav.Uri);
+    }
+
+    [Fact]
     public void Pagina_ConVistaArchivo_ArrancaEnElArchivo()
     {
         Services.GetRequiredService<NavigationManager>().NavigateTo("recordatorios?vista=archivo");

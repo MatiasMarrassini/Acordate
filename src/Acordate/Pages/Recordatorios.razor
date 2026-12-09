@@ -2,6 +2,7 @@
 @using Acordate.Components.Recordatorios
 @inject IDialogService Dialogos
 @inject NavigationManager Nav
+@implements IDisposable
 
 <PageTitle>Recordatorios · Acordate</PageTitle>
 
@@ -56,8 +57,15 @@
         if (_abrirPendiente is not { } id) return;
 
         _abrirPendiente = null;
-        // MudBlazor cierra los diálogos cuando cambia la dirección: se limpia ?abrir recién al cerrarlo.
+        // MudBlazor cierra los diálogos cuando cambia la dirección: se limpia ?abrir recién al cerrarlo,
+        // y solo si el usuario sigue acá con esa misma dirección (si se fue a otra página o llegó otra
+        // notificación, no se lo trae de vuelta ni se le cierra el diálogo nuevo).
         await EditarAsync(id);
-        Nav.NavigateTo("recordatorios", replace: true);
+        if (_descartada || !Nav.Uri.Contains($"abrir={id}", StringComparison.OrdinalIgnoreCase)) return;
+        Nav.NavigateTo(_vista == "tablero" ? "recordatorios" : $"recordatorios?vista={_vista}", replace: true);
     }
+
+    private bool _descartada;
+
+    public void Dispose() => _descartada = true;
 }

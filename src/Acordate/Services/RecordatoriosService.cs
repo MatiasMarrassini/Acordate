@@ -63,7 +63,25 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
         await GuardarYAvisarAsync(nuevo);
     }
 
-    public Task GuardarAsync(Recordatorio editado) => GuardarYAvisarAsync(editado);
+    public async Task GuardarAsync(Recordatorio editado)
+    {
+        var anterior = await repo.ObtenerAsync(editado.Id);
+        if (editado.Tipo == TipoRecordatorio.Rutina)
+        {
+            // Las rutinas no viven en el tablero: no quedan finalizadas ni se archivan solas.
+            editado.Estado = EstadoTablero.Pendiente;
+            editado.FinalizadoEn = null;
+        }
+        else if (anterior?.Tipo == TipoRecordatorio.Rutina)
+        {
+            // Una rutina que pasa al tablero entra al final de su columna.
+            editado.Orden = await SiguienteOrdenAsync(editado.Estado);
+        }
+        await GuardarYAvisarAsync(editado);
+    }
+
+    /// <summary>Avisa a las vistas que cambió el día (lo usa el reloj a medianoche).</summary>
+    public void AvisarCambioDeDia() => Cambio?.Invoke();
 
     public async Task AgregarAvanceAsync(Guid id, string texto)
     {
@@ -86,8 +104,12 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
             todos.Where(r => EnTablero(r) && r.Estado == e && r.Id != id).OrderBy(r => r.Orden).ToList();
 
         // Un recordatorio con repetición no queda en Finalizado: vuelve a Pendiente con su próxima fecha.
-        if (destino == EstadoTablero.Finalizado && card.Repeticion is not null && card.Fecha is { } completada)
+        if (destino == EstadoTablero.Finalizado && card.Repeticion is not null)
         {
+            var completada = card.Fecha ?? DateOnly.FromDateTime(Ahora);
+            // El día del mes se fija antes de avanzar la fecha (el 31 no pasa a ser 28 para siempre).
+            if (card.Repeticion is { Frecuencia: FrecuenciaRepeticion.Mensual, DiaDelMes: null })
+                card.Repeticion = card.Repeticion with { DiaDelMes = completada.Day };
             card.Historial.Add(new Avance { Fecha = Ahora, Texto = $"Completado el {completada:dd/MM}" });
             card.Fecha = Recurrencia.ProximaOcurrencia(card, completada.AddDays(1));
             destino = EstadoTablero.Pendiente;
@@ -127,7 +149,8 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
     {
         var limite = Ahora.AddDays(-cfg.Actual.DiasHastaArchivar);
         var vencidos = (await repo.ObtenerTodosAsync())
-            .Where(r => !r.Archivado && r.Estado == EstadoTablero.Finalizado && r.FinalizadoEn is { } f && f <= limite)
+            .Where(r => !r.Archivado && r.Tipo != TipoRecordatorio.Rutina
+                        && r.Estado == EstadoTablero.Finalizado && r.FinalizadoEn is { } f && f <= limite)
             .ToList();
 
         foreach (var r in vencidos)

@@ -13,12 +13,14 @@ public class TareasPeriodicasTests
     private readonly FakeTimeProvider _tiempo = new(new DateTimeOffset(2026, 12, 9, 10, 0, 0, TimeSpan.Zero));
     private readonly NotificacionesService _notificaciones;
     private readonly TareasPeriodicas _tareas;
+    private readonly RecordatoriosService _recordatorios;
 
     public TareasPeriodicasTests()
     {
         _cfg.InicializarAsync().GetAwaiter().GetResult();
         _notificaciones = new NotificacionesService(_repo, _cfg, _almacen, new NotificadorFalso(), _tiempo);
-        _tareas = new TareasPeriodicas(new RecordatoriosService(_repo, _cfg, _tiempo), _notificaciones, _tiempo);
+        _recordatorios = new RecordatoriosService(_repo, _cfg, _tiempo);
+        _tareas = new TareasPeriodicas(_recordatorios, _notificaciones, _tiempo);
     }
 
     [Fact]
@@ -33,6 +35,23 @@ public class TareasPeriodicasTests
 
         Assert.True((await _repo.ObtenerAsync(viejo.Id))!.Archivado);
         Assert.Equal(new DateTime(2026, 12, 9, 10, 0, 0), (await _almacen.CargarAsync()).UltimoChequeo);
+    }
+
+    [Fact]
+    public async Task Tick_AlCambiarElDia_AvisaParaRefrescarLasVistas()
+    {
+        _tiempo.SetUtcNow(new DateTimeOffset(2026, 12, 9, 23, 59, 0, TimeSpan.Zero));
+        await _tareas.TickAsync();
+        var cambios = 0;
+        _recordatorios.Cambio += () => cambios++;
+
+        _tiempo.SetUtcNow(new DateTimeOffset(2026, 12, 9, 23, 59, 50, TimeSpan.Zero));
+        await _tareas.TickAsync();
+        Assert.Equal(0, cambios);
+
+        _tiempo.SetUtcNow(new DateTimeOffset(2026, 12, 10, 0, 0, 30, TimeSpan.Zero));
+        await _tareas.TickAsync();
+        Assert.Equal(1, cambios);
     }
 
     [Fact]

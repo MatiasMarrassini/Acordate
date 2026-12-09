@@ -75,6 +75,12 @@
     private async Task SoltarAsync(EstadoTablero columna, Guid? antesDe)
     {
         if (_arrastrado is not { } id) return;
+        if (antesDe == id)
+        {
+            // Soltarla sobre sí misma es "no mover".
+            Limpiar();
+            return;
+        }
 
         // El índice se calcula sobre la columna destino sin la card que se mueve.
         var destino = _cards.Where(c => c.Estado == columna && c.Id != id).ToList();

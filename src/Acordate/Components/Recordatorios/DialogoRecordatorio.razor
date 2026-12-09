@@ -48,7 +48,7 @@
                 <div class="fila">
                     <MudDatePicker Label="Fecha" Variant="Variant.Outlined" Editable="true" Placeholder="dd/mm/aaaa" data-test="fecha" DateFormat="dd/MM/yyyy"
                                    Date="@_r.Fecha?.ToDateTime(TimeOnly.MinValue)"
-                                   DateChanged="@(d => _r.Fecha = d is null ? null : DateOnly.FromDateTime(d.Value))" />
+                                   DateChanged="CambiarFecha" />
                     @if (_r.Fecha is not null)
                     {
                         <button type="button" class="enlace" data-test="quitar-fecha" @onclick="() => _r.Fecha = null">Quitar fecha</button>
@@ -219,6 +219,13 @@
         nuevo.Fecha = _r.Fecha ?? nuevo.Fecha;
         _r = nuevo;
         _errorHora = _errorDias = false;
+    }
+
+    private void CambiarFecha(DateTime? d)
+    {
+        _r!.Fecha = d is null ? null : DateOnly.FromDateTime(d.Value);
+        // Si se elige otra fecha, un mensual pasa a repetirse en el día de la fecha nueva.
+        if (_r.Repeticion is { Frecuencia: FrecuenciaRepeticion.Mensual }) _r.Repeticion = _r.Repeticion with { DiaDelMes = null };
     }
 
     private void CambiarRepeticion(string clave)

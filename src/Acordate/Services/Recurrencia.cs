@@ -21,7 +21,7 @@ public static class Recurrencia
                 ? dias.Contains(dia.DayOfWeek)
                 : dia.DayOfWeek == inicio.DayOfWeek,
             // Si el mes no tiene ese día (31 en abril), ocurre el último día del mes.
-            FrecuenciaRepeticion.Mensual => dia.Day == Math.Min(inicio.Day, DateTime.DaysInMonth(dia.Year, dia.Month)),
+            FrecuenciaRepeticion.Mensual => dia.Day == Math.Min(r.Repeticion.DiaDelMes ?? inicio.Day, DateTime.DaysInMonth(dia.Year, dia.Month)),
             _ => false,
         };
     }

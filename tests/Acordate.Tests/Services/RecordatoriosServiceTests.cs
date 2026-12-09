@@ -130,6 +130,68 @@ public class RecordatoriosServiceTests
     }
 
     [Fact]
+    public async Task FinalizarMensualDia31_VariasVeces_NoPierdeElDia()
+    {
+        var r = RecordatorioFactory.Crear(TipoRecordatorio.Importante, "Pagar tarjeta", Ahora);
+        r.Fecha = new DateOnly(2027, 1, 31);
+        r.Repeticion = new Repeticion(FrecuenciaRepeticion.Mensual);
+        await _repo.GuardarAsync(r);
+
+        await _svc.MoverAsync(r.Id, EstadoTablero.Finalizado, 0);
+        Assert.Equal(new DateOnly(2027, 2, 28), (await _repo.ObtenerAsync(r.Id))!.Fecha);
+
+        await _svc.MoverAsync(r.Id, EstadoTablero.Finalizado, 0);
+        Assert.Equal(new DateOnly(2027, 3, 31), (await _repo.ObtenerAsync(r.Id))!.Fecha);
+    }
+
+    [Fact]
+    public async Task Finalizar_ConRepeticionSinFecha_SigueRepitiendose()
+    {
+        var r = await Card("Regar", EstadoTablero.EnCurso, 0);
+        r.Repeticion = new Repeticion(FrecuenciaRepeticion.Diaria);
+        await _repo.GuardarAsync(r);
+
+        await _svc.MoverAsync(r.Id, EstadoTablero.Finalizado, 0);
+
+        var guardado = (await _repo.ObtenerAsync(r.Id))!;
+        Assert.Equal(EstadoTablero.Pendiente, guardado.Estado);
+        Assert.Equal(new DateOnly(2026, 12, 10), guardado.Fecha);
+    }
+
+    [Fact]
+    public async Task Guardar_FinalizadaQuePasaARutina_NoSeArchivaNiQuedaFinalizada()
+    {
+        var r = await Card("Basura", EstadoTablero.Finalizado, 0);
+        r.FinalizadoEn = new DateTime(2026, 11, 1);
+        await _repo.GuardarAsync(r);
+
+        var editado = RecordatorioFactory.Crear(TipoRecordatorio.Rutina, "Basura", Ahora);
+        editado.Id = r.Id;
+        editado.Estado = EstadoTablero.Finalizado;
+        editado.FinalizadoEn = r.FinalizadoEn;
+        await _svc.GuardarAsync(editado);
+
+        Assert.Equal(0, await _svc.ArchivarVencidosAsync());
+        var guardado = (await _repo.ObtenerAsync(r.Id))!;
+        Assert.Equal(EstadoTablero.Pendiente, guardado.Estado);
+        Assert.Null(guardado.FinalizadoEn);
+    }
+
+    [Fact]
+    public async Task Guardar_RutinaQuePasaAGeneral_VaAlFinalDePendiente()
+    {
+        await Card("a", EstadoTablero.Pendiente, 0);
+        await Card("b", EstadoTablero.Pendiente, 1);
+        var rutina = await Card("Basura", EstadoTablero.Pendiente, 0, TipoRecordatorio.Rutina);
+
+        var editado = RecordatorioFactory.Crear(TipoRecordatorio.General, "Basura", Ahora);
+        editado.Id = rutina.Id;
+        await _svc.GuardarAsync(editado);
+
+        Assert.Equal(["a0", "b1", "Basura2"], await Columna(EstadoTablero.Pendiente));
+    }
+
+    [Fact]
     public async Task AgregarAvance_RecortaEIgnoraVacios()
     {
         var a = await Card("a", EstadoTablero.EnCurso, 0);

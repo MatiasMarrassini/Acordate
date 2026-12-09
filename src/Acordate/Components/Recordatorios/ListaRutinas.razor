@@ -54,7 +54,7 @@
         {
             null => "Sin repetir",
             { Frecuencia: FrecuenciaRepeticion.Diaria } => "Todos los días",
-            { Frecuencia: FrecuenciaRepeticion.Mensual } => $"Todos los meses, día {inicio.Day}",
+            { Frecuencia: FrecuenciaRepeticion.Mensual } rep => $"Todos los meses, día {rep.DiaDelMes ?? inicio.Day}",
             { Dias: { Count: > 0 } dias } => string.Join(", ", dias.OrderBy(d => ((int)d + 6) % 7).Select(d => DiasCortos[(int)d])),
             _ => $"Todos los {DiasCortos[(int)inicio.DayOfWeek]}",
         };

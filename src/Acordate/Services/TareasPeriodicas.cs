@@ -8,8 +8,15 @@ public sealed class TareasPeriodicas(RecordatoriosService recordatorios, Notific
     private ITimer? _timer;
     private bool _corriendo;
 
+    private DateOnly? _ultimoDia;
+
     public async Task TickAsync()
     {
+        // La pestaña queda abierta días enteros: al pasar la medianoche, las vistas recalculan "hoy".
+        var hoy = DateOnly.FromDateTime(tiempo.GetLocalNow().DateTime);
+        if (_ultimoDia is { } anterior && anterior != hoy) recordatorios.AvisarCambioDeDia();
+        _ultimoDia = hoy;
+
         await recordatorios.ArchivarVencidosAsync();
         await notificaciones.ChequearAsync();
     }
