@@ -4,6 +4,7 @@ using Acordate;
 using Acordate.Models;
 using Acordate.Services;
 using Acordate.Storage;
+using MudBlazor.Services;
 
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
 builder.RootComponents.Add<App>("#app");
@@ -18,8 +19,14 @@ builder.Services.AddSingleton<IRepositorio<Nota>>(sp =>
 builder.Services.AddSingleton<IAlmacenConfiguracion, AlmacenConfiguracionIndexedDb>();
 
 // Servicios
+builder.Services.AddMudServices();
 builder.Services.AddSingleton<ConfiguracionService>();
+builder.Services.AddSingleton<ModuloTema>();
+builder.Services.AddSingleton<IPreferenciaSistema, PreferenciaSistemaJs>();
+builder.Services.AddSingleton<ITemaDom, TemaDomJs>();
+builder.Services.AddSingleton<TemaService>();
 
 var host = builder.Build();
 await host.Services.GetRequiredService<ConfiguracionService>().InicializarAsync();
+await host.Services.GetRequiredService<TemaService>().InicializarAsync();
 await host.RunAsync();

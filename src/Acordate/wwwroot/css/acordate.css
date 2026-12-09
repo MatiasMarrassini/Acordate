@@ -1,0 +1,54 @@
+/* Acordate — variables de diseño (colores de docs/maqueta-inicio.html) */
+:root {
+    --ac-fondo: #4c5fd5;
+    --ac-panel: #f1f2f4;
+    --ac-card: #ffffff;
+    --ac-texto: #172b4d;
+    --ac-texto2: #626f86;
+    --ac-linea: #dcdfe4;
+    --ac-hoy: #e9f2ff;
+    --ac-hoy-texto: #0c66e4;
+    --ac-barra: #ffffff;
+
+    --ac-imp-baja: #4bce97;
+    --ac-imp-media: #f5cd47;
+    --ac-imp-alta: #f5a623;
+    --ac-imp-urgente: #e2483d;
+
+    --ac-barra-min: 56px;
+    --ac-barra-max: 220px;
+    --ac-radio-panel: 12px;
+    --ac-radio-card: 8px;
+}
+
+.tema-oscuro {
+    --ac-fondo: #1d2125;
+    --ac-panel: #161a1d;
+    --ac-card: #22272b;
+    --ac-texto: #b6c2cf;
+    --ac-texto2: #8c9bab;
+    --ac-linea: #2c333a;
+    --ac-hoy: #1c2b41;
+    --ac-hoy-texto: #85b8ff;
+    --ac-barra: #161a1d;
+}
+
+html, body {
+    margin: 0;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: var(--ac-fondo);
+    color: var(--ac-texto);
+}
+
+.ac-panel {
+    background: var(--ac-panel);
+    border-radius: var(--ac-radio-panel);
+    padding: 14px;
+}
+
+.ac-card {
+    background: var(--ac-card);
+    border-radius: var(--ac-radio-card);
+    border: 1px solid var(--ac-linea);
+    padding: 10px 12px;
+}
