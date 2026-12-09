@@ -58,12 +58,16 @@
 
     protected override async Task OnInitializedAsync()
     {
+        // Antes de esperar los datos: si no, el primer dibujo muestra "Enero 1" (IndexedDB es asíncrona).
+        LeerDireccion();
         Cfg.Cambio += Refrescar;
         Svc.Cambio += Recargar;
         _activos = await Svc.ObtenerActivosAsync();
     }
 
-    protected override void OnParametersSet()
+    protected override void OnParametersSet() => LeerDireccion();
+
+    private void LeerDireccion()
     {
         // ?vista=semana&dia=2026-12-09 llega desde el "+N más" del Inicio; lo inválido cae en Mes y hoy.
         _vista = string.Equals(Vista, "semana", StringComparison.OrdinalIgnoreCase) ? VistaCalendario.Semana : VistaCalendario.Mes;
