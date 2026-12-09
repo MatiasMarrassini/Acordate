@@ -1,0 +1,37 @@
+namespace Acordate.Models;
+
+public sealed class Recordatorio : IEntidad
+{
+    public Guid Id { get; set; }
+    public string Titulo { get; set; } = "";
+    public string? Descripcion { get; set; }
+
+    public TipoRecordatorio Tipo { get; set; }
+    public Importancia Importancia { get; set; }
+
+    /// <summary>Sin fecha = recordatorio general sin vencimiento.</summary>
+    public DateOnly? Fecha { get; set; }
+    /// <summary>Sin hora = "todo el día".</summary>
+    public TimeOnly? Hora { get; set; }
+    public Repeticion? Repeticion { get; set; }
+
+    public bool Notificar { get; set; }
+    public AvisoAnticipado AvisoAnticipado { get; set; }
+
+    public EstadoTablero Estado { get; set; }
+    public int Orden { get; set; }
+    /// <summary>Para rutinas: días en los que se marcó como hecha.</summary>
+    public HashSet<DateOnly> DiasCompletados { get; set; } = [];
+
+    public bool EnviarAGoogle { get; set; }
+    public List<Avance> Historial { get; set; } = [];
+
+    public DateTime CreadoEn { get; set; }
+    public DateTime ActualizadoEn { get; set; }
+    public DateTime? FinalizadoEn { get; set; }
+    public bool Archivado { get; set; }
+
+    public string? GoogleEventId { get; set; }
+    public string? GoogleEtag { get; set; }
+    public DateTime? UltimaSync { get; set; }
+}
