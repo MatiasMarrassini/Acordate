@@ -1,6 +1,34 @@
 @page "/"
+@using Acordate.Services
+@implements IDisposable
+@inject ConfiguracionService Cfg
+@inject TimeProvider Tiempo
 
 <PageTitle>Inicio · Acordate</PageTitle>
 
-<h1 class="titulo-pagina">Inicio</h1>
-<div class="ac-panel">Próximamente.</div>
+<header class="encabezado">
+    <h1>@Saludo.Para(TimeOnly.FromDateTime(Ahora), Cfg.Actual.NombreUsuario)</h1>
+    <div class="fecha">@Saludo.FechaLarga(DateOnly.FromDateTime(Ahora))</div>
+</header>
+
+<div class="ac-panel">El calendario y tus recordatorios van a aparecer acá.</div>
+
+@code {
+    private DateTime Ahora => Tiempo.GetLocalNow().DateTime;
+    private ITimer? _reloj;
+
+    protected override void OnInitialized()
+    {
+        Cfg.Cambio += Refrescar;
+        // La pestaña queda abierta todo el día: el saludo y la fecha se actualizan solos.
+        _reloj = Tiempo.CreateTimer(_ => Refrescar(), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
+    }
+
+    private void Refrescar() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Cfg.Cambio -= Refrescar;
+        _reloj?.Dispose();
+    }
+}
