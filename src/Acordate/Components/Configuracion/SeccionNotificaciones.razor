@@ -1,7 +1,9 @@
 @using Acordate.Services
+@using Acordate.Services.Google
 @inherits SeccionBase
 @inject NotificacionesService Notificaciones
 @inject INotificadorNavegador Notificador
+@inject GoogleCalendarService Google
 
 <h2 class="seccion-titulo">Notificaciones</h2>
 
@@ -50,6 +52,13 @@
         <MudSelectItem Value="AvisoAnticipado.Hora1">1 hora antes</MudSelectItem>
         <MudSelectItem Value="AvisoAnticipado.Dia1">1 día antes</MudSelectItem>
     </MudSelect>
+
+    @if (Google.Estado != EstadoGoogle.SinConfigurar)
+    {
+        <MudSwitch T="bool" Color="Color.Primary" data-test="avisar-google" Label="Avisar también eventos de Google (10 min antes)"
+                   Value="@Actual.AvisarEventosGoogle"
+                   ValueChanged="@(v => Cfg.ActualizarAsync(c => c with { AvisarEventosGoogle = v }))" />
+    }
 
     <div class="ac-card guia">
         <MudIcon Icon="@Icons.Material.Outlined.Info" Size="Size.Small" />

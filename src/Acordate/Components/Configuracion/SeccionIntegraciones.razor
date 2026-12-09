@@ -1,0 +1,91 @@
+@using Acordate.Services
+@using Acordate.Services.Google
+@inherits SeccionBase
+@implements IDisposable
+@inject GoogleCalendarService Google
+@inject TimeProvider Tiempo
+
+<h2 class="seccion-titulo">Integraciones</h2>
+
+<div class="campos">
+    <p class="etiqueta">Google Calendar</p>
+    @switch (Google.Estado)
+    {
+        case EstadoGoogle.SinConfigurar:
+            <p class="ayuda">Falta el Client ID de Google. Seguí los pasos de «Preparación» en el plan de la fase 6a y pegalo en wwwroot/appsettings.json.</p>
+            break;
+
+        case EstadoGoogle.Desconectado:
+        case EstadoGoogle.Conectando:
+            <p class="ayuda">Conectá tu cuenta para ver tus eventos de Google en el Inicio y el Calendario. Acordate solo los lee.</p>
+            <div>
+                <button type="button" class="opcion" data-test="conectar-google" disabled="@(Google.Estado == EstadoGoogle.Conectando)"
+                        @onclick="() => Google.ConectarAsync()">
+                    <MudIcon Icon="@Icons.Custom.Brands.Google" />
+                    <span>@(Google.Estado == EstadoGoogle.Conectando ? "Conectando…" : "Conectar con Google")</span>
+                </button>
+            </div>
+            break;
+
+        case EstadoGoogle.Reconectar:
+            <p class="mal">La sesión con Google venció.</p>
+            <div>
+                <button type="button" class="opcion" data-test="reconectar-google" @onclick="() => Google.ReconectarAsync()">
+                    <MudIcon Icon="@Icons.Custom.Brands.Google" />
+                    <span>Reconectar</span>
+                </button>
+            </div>
+            break;
+
+        default:
+            @if (Google.Estado == EstadoGoogle.Error)
+            {
+                <p class="mal" data-test="error-google">@Google.MensajeError</p>
+            }
+            <p class="ayuda">Elegí qué calendarios querés ver. Sus eventos son de solo lectura.</p>
+            <div class="calendarios">
+                @foreach (var cal in Google.Calendarios)
+                {
+                    var id = cal.Id;
+                    <label class="calendario" data-test="calendario-@id">
+                        <input type="checkbox" checked="@Actual.CalendariosGoogle.Contains(id)"
+                               @onchange="e => Google.ElegirCalendarioAsync(id, e.Value is true)" />
+                        <span class="punto" style="background:@(cal.Color ?? "var(--ac-texto2)")"></span>
+                        <span>@cal.Nombre</span>
+                    </label>
+                }
+            </div>
+            <p class="ayuda" data-test="ultima-sync">Última sincronización: @TextoUltimaSync</p>
+            <div class="botones">
+                <button type="button" class="opcion" data-test="sincronizar-google" @onclick="() => Google.SincronizarAsync()">
+                    <MudIcon Icon="@Icons.Material.Outlined.Sync" />
+                    <span>Sincronizar ahora</span>
+                </button>
+                <button type="button" class="opcion" data-test="desconectar-google" @onclick="() => Google.DesconectarAsync()">
+                    <MudIcon Icon="@Icons.Material.Outlined.LinkOff" />
+                    <span>Desconectar</span>
+                </button>
+            </div>
+            break;
+    }
+</div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        Google.Cambio += Refrescar;
+    }
+
+    private string TextoUltimaSync => Google.UltimaSync is { } u
+        ? PresentacionRecordatorio.TextoFecha(DateOnly.FromDateTime(u), TimeOnly.FromDateTime(u), DateOnly.FromDateTime(Tiempo.GetLocalNow().DateTime))
+        : "todavía no";
+
+    private void Refrescar() => InvokeAsync(StateHasChanged);
+
+    void IDisposable.Dispose()
+    {
+        Google.Cambio -= Refrescar;
+        Dispose();
+    }
+}

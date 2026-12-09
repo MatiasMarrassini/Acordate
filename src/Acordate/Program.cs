@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using Acordate;
 using Acordate.Models;
 using Acordate.Services;
+using Acordate.Services.Google;
 using Acordate.Storage;
 using MudBlazor.Services;
 
@@ -34,10 +35,21 @@ builder.Services.AddSingleton<NotasService>();
 builder.Services.AddSingleton<IAlmacenEstadoAvisos, AlmacenEstadoAvisosIndexedDb>();
 builder.Services.AddSingleton<INotificadorNavegador, NotificadorJs>();
 builder.Services.AddSingleton<NotificacionesService>();
+builder.Services.AddSingleton(new HttpClient());
+builder.Services.AddSingleton<IClienteGoogle, ClienteGoogle>();
+builder.Services.AddSingleton<GoogleCalendarService>();
 builder.Services.AddSingleton<TareasPeriodicas>();
 
 var host = builder.Build();
 await host.Services.GetRequiredService<ConfiguracionService>().InicializarAsync();
 await host.Services.GetRequiredService<TemaService>().InicializarAsync();
+_ = IniciarGoogleAsync(host.Services.GetRequiredService<GoogleCalendarService>());
 host.Services.GetRequiredService<TareasPeriodicas>().Iniciar();
 await host.RunAsync();
+
+// Google no puede frenar el arranque: si falla, la app sigue 100% local.
+static async Task IniciarGoogleAsync(GoogleCalendarService google)
+{
+    try { await google.IniciarAsync(); }
+    catch (Exception e) { Console.Error.WriteLine($"Acordate: no se pudo iniciar Google: {e.Message}"); }
+}
