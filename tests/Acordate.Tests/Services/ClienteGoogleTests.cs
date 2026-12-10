@@ -84,16 +84,79 @@ public class ClienteGoogleTests
         Assert.Null(e.Status);
     }
 
+    // ---- Fase 6b: escribir ----
+
+    private static readonly EventoGoogleDeseado Deseado = new(Guid.NewGuid(), "Banco", null, new(2026, 12, 10), new(15, 30), null);
+    private const string RespuestaEvento = """{"id":"ev1","etag":"\"e2\"","status":"confirmed","summary":"Banco","updated":"2026-12-09T14:00:00.000Z","start":{"dateTime":"2026-12-10T15:30:00-03:00"},"end":{"dateTime":"2026-12-10T16:00:00-03:00"}}""";
+
+    [Fact]
+    public async Task PedirToken_PideLosDosPermisos()
+    {
+        await _cliente.PedirTokenAsync(interactivo: true);
+        var permisos = (string)_js.ArgumentosToken![1]!;
+        Assert.Contains("https://www.googleapis.com/auth/calendar.readonly", permisos);
+        Assert.Contains("https://www.googleapis.com/auth/calendar.app.created", permisos);
+    }
+
+    [Fact]
+    public async Task ReemplazarEvento_HacePutEnElCalendarioYDevuelveElEtag()
+    {
+        await _cliente.PedirTokenAsync(interactivo: true);
+        _http.Respuestas.Enqueue((HttpStatusCode.OK, RespuestaEvento));
+
+        var e = await _cliente.ReemplazarEventoAsync("cal@group.calendar.google.com", "ev1", Deseado);
+
+        Assert.Equal(HttpMethod.Put, _http.Metodos[0]);
+        Assert.Contains("/calendars/cal%40group.calendar.google.com/events/ev1", _http.Pedidos[0].AbsoluteUri);
+        Assert.Equal(("ev1", "\"e2\""), (e.Id, e.Etag));
+    }
+
+    [Fact]
+    public async Task BorrarEvento_404_NoEsError()
+    {
+        _http.Respuestas.Enqueue((HttpStatusCode.NotFound, "{}"));
+        await _cliente.BorrarEventoAsync("cal", "ev1");
+        Assert.Equal(HttpMethod.Delete, _http.Metodos[0]);
+    }
+
+    [Fact]
+    public async Task Cambios_SinToken_LecturaCompletaConBorrados_YConToken_UsaElToken()
+    {
+        _http.Respuestas.Enqueue((HttpStatusCode.OK, "{\"items\":[" + RespuestaEvento + "],\"nextPageToken\":\"p2\"}"));
+        _http.Respuestas.Enqueue((HttpStatusCode.OK, "{\"items\":[],\"nextSyncToken\":\"s1\"}"));
+        var (eventos, token) = await _cliente.CambiosAsync("cal", null);
+        Assert.Single(eventos);
+        Assert.Equal("s1", token);
+        Assert.Contains("showDeleted=true", _http.Pedidos[0].AbsoluteUri);
+        Assert.DoesNotContain("syncToken", _http.Pedidos[0].AbsoluteUri);
+        Assert.Contains("pageToken=p2", _http.Pedidos[1].AbsoluteUri);
+
+        _http.Respuestas.Enqueue((HttpStatusCode.OK, "{\"items\":[],\"nextSyncToken\":\"s2\"}"));
+        var (_, token2) = await _cliente.CambiosAsync("cal", "s1");
+        Assert.Contains("syncToken=s1", _http.Pedidos[2].AbsoluteUri);
+        Assert.Equal("s2", token2);
+    }
+
+    [Fact]
+    public async Task Cambios_410_LanzaErrorGoogle410()
+    {
+        _http.Respuestas.Enqueue((HttpStatusCode.Gone, "{}"));
+        var e = await Assert.ThrowsAsync<ErrorGoogle>(() => _cliente.CambiosAsync("cal", "viejo"));
+        Assert.Equal(410, e.Status);
+    }
+
     private sealed class ManejadorFalso : HttpMessageHandler
     {
         public Queue<(HttpStatusCode Status, string Cuerpo)> Respuestas { get; } = new();
         public List<Uri> Pedidos { get; } = [];
+        public List<HttpMethod> Metodos { get; } = [];
         public List<string?> Autorizaciones { get; } = [];
         public Exception? Excepcion { get; set; }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Pedidos.Add(request.RequestUri!);
+            Metodos.Add(request.Method);
             Autorizaciones.Add(request.Headers.Authorization?.ToString());
             if (Excepcion is { } e) throw e;
             var (status, cuerpo) = Respuestas.Dequeue();
@@ -105,13 +168,20 @@ public class ClienteGoogleTests
     private sealed class JsFalso : IJSRuntime, IJSObjectReference
     {
         public string RespuestaToken { get; set; } = """{"token":"tok","expiraEnSeg":3600}""";
+        public object?[]? ArgumentosToken { get; private set; }
 
         public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args) => identifier switch
         {
             "import" => new((TValue)(object)this),
-            "pedirToken" => new(JsonSerializer.Deserialize<TValue>(RespuestaToken, JsonSerializerOptions.Web)!),
+            "pedirToken" => Token<TValue>(args),
             _ => new(default(TValue)!),
         };
+
+        private ValueTask<TValue> Token<TValue>(object?[]? args)
+        {
+            ArgumentosToken = args;
+            return new(JsonSerializer.Deserialize<TValue>(RespuestaToken, JsonSerializerOptions.Web)!);
+        }
 
         public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) => InvokeAsync<TValue>(identifier, args);
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Acordate.Models;
 
 namespace Acordate.Services.Google;
@@ -13,7 +14,8 @@ public static class MapeoGoogle
                 Texto(c, "id") ?? "",
                 Texto(c, "summaryOverride") ?? Texto(c, "summary") ?? "",
                 Texto(c, "backgroundColor"),
-                c.TryGetProperty("primary", out var p) && p.ValueKind == JsonValueKind.True))
+                c.TryGetProperty("primary", out var p) && p.ValueKind == JsonValueKind.True,
+                Texto(c, "accessRole") == "owner"))
             .OrderByDescending(c => c.Principal).ThenBy(c => c.Nombre, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
@@ -52,6 +54,75 @@ public static class MapeoGoogle
     }
 
     public static string? SiguientePagina(JsonElement respuesta) => Texto(respuesta, "nextPageToken");
+
+    // ---- Fase 6b ----
+
+    /// <summary>El cuerpo de un evento del calendario «Acordate»: sin avisos de Google y con el id del recordatorio.</summary>
+    public static JsonObject Cuerpo(EventoGoogleDeseado e, string zonaIana)
+    {
+        JsonObject inicio, fin;
+        if (e.Hora is { } hora)
+        {
+            var zona = TimeZoneInfo.FindSystemTimeZoneById(zonaIana);
+            var desde = e.Fecha.ToDateTime(hora);
+            var hasta = desde + MapeoRecordatorio.DuracionConHora;
+            inicio = new JsonObject { ["dateTime"] = Rfc3339(desde, zona), ["timeZone"] = zonaIana };
+            fin = new JsonObject { ["dateTime"] = Rfc3339(hasta, zona), ["timeZone"] = zonaIana };
+        }
+        else
+        {
+            inicio = new JsonObject { ["date"] = e.Fecha.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) };
+            fin = new JsonObject { ["date"] = e.Fecha.AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) };
+        }
+
+        var cuerpo = new JsonObject
+        {
+            ["summary"] = e.Titulo,
+            ["description"] = e.Descripcion,
+            ["start"] = inicio,
+            ["end"] = fin,
+            ["reminders"] = new JsonObject { ["useDefault"] = false, ["overrides"] = new JsonArray() },
+            ["extendedProperties"] = new JsonObject { ["private"] = new JsonObject { ["acordateId"] = e.AcordateId.ToString() } },
+        };
+        if (e.Rrule is { } rrule) cuerpo["recurrence"] = new JsonArray(rrule);
+        return cuerpo;
+    }
+
+    /// <summary>Un evento del calendario «Acordate» como vino de Google. Los borrados pueden venir casi vacíos.</summary>
+    public static EventoRemoto Remoto(JsonElement e, TimeZoneInfo zona)
+    {
+        DateOnly? fecha = null;
+        TimeOnly? hora = null;
+        if (e.TryGetProperty("start", out var start) && Momento(start, zona) is { } inicio)
+        {
+            fecha = DateOnly.FromDateTime(inicio);
+            hora = Texto(start, "date") is null ? TimeOnly.FromDateTime(inicio) : null;
+        }
+
+        var privado = e.TryGetProperty("extendedProperties", out var ext) && ext.TryGetProperty("private", out var p) ? p : default;
+        return new EventoRemoto(
+            Texto(e, "id") ?? "",
+            Texto(e, "etag") ?? "",
+            Texto(e, "status") == "cancelled",
+            Texto(e, "summary") ?? "",
+            fecha,
+            hora,
+            e.TryGetProperty("recurrence", out var rec) && rec.ValueKind == JsonValueKind.Array && rec.GetArrayLength() > 0,
+            Texto(e, "recurringEventId") is not null,
+            Texto(e, "updated") is { } u && DateTimeOffset.TryParse(u, CultureInfo.InvariantCulture, DateTimeStyles.None, out var upd)
+                ? TimeZoneInfo.ConvertTime(upd, zona).DateTime
+                : default,
+            Guid.TryParse(Texto(privado, "acordateId"), out var id) ? id : null);
+    }
+
+    public static IEnumerable<JsonElement> ItemsDe(JsonElement respuesta) => Items(respuesta);
+
+    /// <summary>Google pide zonas IANA; en el navegador ya lo son, en Windows (tests) se convierten.</summary>
+    public static string ZonaIana(TimeZoneInfo zona) =>
+        zona.HasIanaId ? zona.Id : TimeZoneInfo.TryConvertWindowsIdToIanaId(zona.Id, out var iana) ? iana : "UTC";
+
+    public static string Rfc3339(DateTime local, TimeZoneInfo zona) =>
+        new DateTimeOffset(local, zona.GetUtcOffset(local)).ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture);
 
     /// <summary>"date" es todo el día (00:00 de esa fecha); "dateTime" lleva offset y se pasa a la zona local.</summary>
     private static DateTime? Momento(JsonElement punto, TimeZoneInfo zona)

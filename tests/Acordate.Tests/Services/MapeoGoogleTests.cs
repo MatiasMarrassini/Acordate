@@ -81,4 +81,53 @@ public class MapeoGoogleTests
         Assert.Equal("t2", MapeoGoogle.SiguientePagina(J("""{ "items": [], "nextPageToken": "t2" }""")));
         Assert.Null(MapeoGoogle.SiguientePagina(J("""{ "items": [] }""")));
     }
+
+    // ---- Fase 6b: escribir ----
+
+    private static readonly Guid IdRecordatorio = Guid.Parse("11111111-2222-3333-4444-555555555555");
+
+    [Fact]
+    public void Cuerpo_ConHora_DateTimeDe30MinutosYSinAvisos()
+    {
+        var c = MapeoGoogle.Cuerpo(new EventoGoogleDeseado(IdRecordatorio, "Banco", null, new(2026, 12, 10), new(15, 30), null), "America/Argentina/Buenos_Aires");
+        Assert.Equal("Banco", (string?)c["summary"]);
+        Assert.Equal("2026-12-10T15:30:00-03:00", (string?)c["start"]!["dateTime"]);
+        Assert.Equal("2026-12-10T16:00:00-03:00", (string?)c["end"]!["dateTime"]);
+        Assert.Equal("America/Argentina/Buenos_Aires", (string?)c["start"]!["timeZone"]);
+        Assert.False((bool)c["reminders"]!["useDefault"]!);
+        Assert.Empty(c["reminders"]!["overrides"]!.AsArray());
+        Assert.Null(c["recurrence"]);
+    }
+
+    [Fact]
+    public void Cuerpo_TodoElDia_FinExclusivo()
+    {
+        var c = MapeoGoogle.Cuerpo(new EventoGoogleDeseado(IdRecordatorio, "Banco", null, new(2026, 12, 10), null, null), "America/Argentina/Buenos_Aires");
+        Assert.Equal(("2026-12-10", "2026-12-11"), ((string?)c["start"]!["date"], (string?)c["end"]!["date"]));
+        Assert.Null(c["start"]!["dateTime"]);
+    }
+
+    [Fact]
+    public void Cuerpo_Rutina_ConRecurrenceYAcordateId()
+    {
+        var c = MapeoGoogle.Cuerpo(new EventoGoogleDeseado(IdRecordatorio, "Basura", "Bolsa verde", new(2026, 12, 14), null, "RRULE:FREQ=DAILY"), "America/Argentina/Buenos_Aires");
+        Assert.Equal("RRULE:FREQ=DAILY", (string?)c["recurrence"]![0]);
+        Assert.Equal(IdRecordatorio.ToString(), (string?)c["extendedProperties"]!["private"]!["acordateId"]);
+        Assert.Equal("Bolsa verde", (string?)c["description"]);
+    }
+
+    [Fact]
+    public void Remoto_LeeEtagCanceladoSerieYAcordateId()
+    {
+        var e = MapeoGoogle.Remoto(J($$"""
+            { "id": "ev1", "etag": "\"e9\"", "status": "cancelled", "summary": "Basura", "recurrence": ["RRULE:FREQ=DAILY"],
+              "updated": "2026-12-09T14:00:00.000Z", "start": { "dateTime": "2026-12-10T15:30:00-03:00" }, "end": { "dateTime": "2026-12-10T16:00:00-03:00" },
+              "extendedProperties": { "private": { "acordateId": "{{IdRecordatorio}}" } } }
+            """), BuenosAires);
+        Assert.Equal(("ev1", "\"e9\"", true, true, false), (e.Id, e.Etag, e.Cancelado, e.EsSerie, e.EsOcurrencia));
+        Assert.Equal(new DateTime(2026, 12, 9, 11, 0, 0), e.Actualizado);
+        Assert.Equal((DateOnly?)new DateOnly(2026, 12, 10), e.Fecha);
+        Assert.Equal((TimeOnly?)new TimeOnly(15, 30), e.Hora);
+        Assert.Equal(IdRecordatorio, e.AcordateId);
+    }
 }
