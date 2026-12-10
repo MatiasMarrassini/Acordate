@@ -22,4 +22,16 @@ public interface IClienteGoogle
     Task<IReadOnlyList<CalendarioGoogle>> CalendariosAsync();
     /// <summary>Los eventos (con las repeticiones expandidas) entre las dos fechas, juntando todas las páginas.</summary>
     Task<IReadOnlyList<EventoExterno>> EventosAsync(CalendarioGoogle cal, DateTime desde, DateTime hasta);
+
+    // ---- Fase 6b: escribir, solo en el calendario «Acordate» ----
+
+    /// <summary>Crea un calendario secundario y devuelve su id.</summary>
+    Task<string> CrearCalendarioAsync(string nombre);
+    Task<EventoRemoto> CrearEventoAsync(string calendarioId, EventoGoogleDeseado e);
+    /// <summary>Reemplaza el evento entero (PUT): así quitar una repetición también se refleja.</summary>
+    Task<EventoRemoto> ReemplazarEventoAsync(string calendarioId, string eventoId, EventoGoogleDeseado e);
+    /// <summary>Un evento que ya no existe (404/410) cuenta como borrado.</summary>
+    Task BorrarEventoAsync(string calendarioId, string eventoId);
+    /// <summary>Sin token: todo, con los borrados. Con token: solo lo que cambió. Un token vencido lanza <see cref="ErrorGoogle"/> 410.</summary>
+    Task<(IReadOnlyList<EventoRemoto> Eventos, string SyncToken)> CambiosAsync(string calendarioId, string? syncToken);
 }

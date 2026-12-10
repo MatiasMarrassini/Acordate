@@ -25,4 +25,12 @@ public sealed record Configuracion
     public IReadOnlyList<string> CalendariosGoogle { get; init; } = [];
     /// <summary>Había sesión con Google: al abrir se intenta reconectar en silencio.</summary>
     public bool GoogleConectado { get; init; }
+
+    // ---- Fase 6b: el calendario «Acordate» ----
+    /// <summary>Id del calendario propio en Google; null hasta la primera sincronización.</summary>
+    public string? CalendarioAcordateId { get; init; }
+    /// <summary>Para traer solo lo que cambió en el calendario «Acordate».</summary>
+    public string? SyncTokenAcordate { get; init; }
+    /// <summary>Eventos de recordatorios borrados definitivamente que todavía hay que borrar en Google.</summary>
+    public IReadOnlyList<string> EventosGoogleABorrar { get; init; } = [];
 }

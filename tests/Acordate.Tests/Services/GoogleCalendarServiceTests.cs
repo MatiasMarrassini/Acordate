@@ -190,6 +190,87 @@ public class GoogleCalendarServiceTests
         Assert.Equal(0, cache.EscriturasSueltas);
         Assert.Equal(["Dentista"], (await cache.ObtenerTodosAsync()).Select(e => e.Titulo));
     }
+
+    // ---- Fase 6b ----
+
+    [Fact]
+    public async Task Calendarios_NoMuestraElDeAcordate()
+    {
+        await _cfg.ActualizarAsync(c => c with { CalendarioAcordateId = "cal-a" });
+        _cliente.ListaCalendarios.Add(new CalendarioGoogle("cal-a", "Mi Acordate", null, false, EsPropietario: true));
+        _cliente.ListaCalendarios.Add(new CalendarioGoogle("cal-b", "Acordate", null, false, EsPropietario: true));
+
+        await _svc.ConectarAsync();
+
+        Assert.DoesNotContain(_svc.Calendarios, c => c.Id is "cal-a" or "cal-b");
+    }
+
+    [Fact]
+    public async Task GuardarUnCambio_SincronizaALos3Segundos()
+    {
+        await _svc.ConectarAsync();
+        var antes = _cliente.LlamadasEventos;
+
+        _svc.SolicitarSincronizacion();
+        _tiempo.Advance(TimeSpan.FromSeconds(2));
+        _svc.SolicitarSincronizacion();
+        _tiempo.Advance(TimeSpan.FromSeconds(2));
+        Assert.Equal(antes, _cliente.LlamadasEventos);
+
+        _tiempo.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal(antes + 1, _cliente.LlamadasEventos);
+        _tiempo.Advance(TimeSpan.FromSeconds(10));
+        Assert.Equal(antes + 1, _cliente.LlamadasEventos);
+    }
+
+    [Fact]
+    public async Task Sincronizar_ErrorAlMandar_QuedaEnErrorYConPendientes()
+    {
+        var repo = new RepositorioEnMemoria<Recordatorio>();
+        var recordatorios = new RecordatoriosService(repo, _cfg, _tiempo);
+        var propio = new CalendarioAcordateSync(_cliente, repo, recordatorios, _cfg, _tiempo);
+        var svc = new GoogleCalendarService(_cliente, _cache, _cfg, _tiempo, propio);
+        await svc.ConectarAsync();
+
+        _tiempo.Advance(TimeSpan.FromMinutes(1));
+        var r = RecordatorioFactory.Crear(TipoRecordatorio.Importante, "Banco", _tiempo.GetLocalNow().DateTime);
+        await recordatorios.CrearAsync(r);
+        _cliente.ErrorEscritura = new ErrorGoogle(null, "sin red");
+        await svc.SincronizarAsync();
+
+        Assert.Equal(EstadoGoogle.Error, svc.Estado);
+        Assert.Equal(1, svc.Pendientes);
+    }
+
+    [Fact]
+    public async Task Pendientes_YaEstanAlAvisarElCambio()
+    {
+        var repo = new RepositorioEnMemoria<Recordatorio>();
+        var recordatorios = new RecordatoriosService(repo, _cfg, _tiempo);
+        var svc = new GoogleCalendarService(_cliente, _cache, _cfg, _tiempo, new CalendarioAcordateSync(_cliente, repo, recordatorios, _cfg, _tiempo));
+        await svc.ConectarAsync();
+        _tiempo.Advance(TimeSpan.FromMinutes(1));
+        await recordatorios.CrearAsync(RecordatorioFactory.Crear(TipoRecordatorio.Importante, "Banco", _tiempo.GetLocalNow().DateTime));
+        var vistos = new List<int>();
+        svc.Cambio += () => vistos.Add(svc.Pendientes);
+
+        _cliente.ErrorEscritura = new ErrorGoogle(null, "sin red");
+        await svc.SincronizarAsync();
+        Assert.Equal(1, vistos[^1]);
+
+        await svc.SincronizarAsync();
+        Assert.Equal(0, vistos[^1]);
+    }
+
+    [Fact]
+    public async Task Error403_DiceQueFaltaPermiso()
+    {
+        await _svc.ConectarAsync();
+        _cliente.ErrorSiguiente = new ErrorGoogle(403, "Forbidden");
+        await _svc.SincronizarAsync();
+        Assert.Equal(EstadoGoogle.Error, _svc.Estado);
+        Assert.Equal("Google no dio permiso para escribir en tu calendario. Desconectá y volvé a conectar aceptando todos los permisos.", _svc.MensajeError);
+    }
 }
 
 /// <summary>Repositorio en memoria que cuenta las escrituras de a una (guardar/borrar) frente al reemplazo atómico.</summary>

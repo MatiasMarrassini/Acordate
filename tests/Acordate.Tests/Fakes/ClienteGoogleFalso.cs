@@ -53,6 +53,89 @@ public sealed class ClienteGoogleFalso(TimeProvider tiempo, bool configurado = t
         return Task.FromResult<IReadOnlyList<EventoExterno>>(lista.Select(Copia).ToList());
     }
 
+    // ---- Fase 6b: escribir ----
+
+    /// <summary>Lo que hay en cada calendario escrito por Acordate: calendario → evento → lo último mandado.</summary>
+    public Dictionary<string, Dictionary<string, EventoGoogleDeseado>> Escritos { get; } = [];
+    public List<string> Borrados { get; } = [];
+    /// <summary>Lo que devuelve cada llamada a CambiosAsync; vacía = sin cambios.</summary>
+    public Queue<(List<EventoRemoto> Eventos, string SyncToken)> CambiosPendientes { get; } = new();
+    public List<string?> TokensPedidos { get; } = [];
+    public int CalendariosCreados { get; private set; }
+    public int Escrituras { get; private set; }
+    /// <summary>Se lanza una vez, en la próxima escritura (crear, reemplazar o borrar un evento).</summary>
+    public ErrorGoogle? ErrorEscritura { get; set; }
+    /// <summary>Cuántas escrituras salen bien antes de lanzar <see cref="ErrorEscritura"/>.</summary>
+    public int EscriturasAntesDelError { get; set; }
+    /// <summary>Corre en medio de cada escritura, como si el usuario hiciera algo mientras se espera a Google.</summary>
+    public Action? AlEscribir { get; set; }
+    /// <summary>Se lanza una vez, en la próxima llamada a CambiosAsync.</summary>
+    public ErrorGoogle? ErrorCambios { get; set; }
+    /// <summary>Si es true, reemplazar un evento que no está en Escritos responde 404.</summary>
+    public bool Reemplazar404SiNoExiste { get; set; } = true;
+    private int _etag;
+
+    public Task<string> CrearCalendarioAsync(string nombre)
+    {
+        CalendariosCreados++;
+        var id = $"acordate-{CalendariosCreados}@group.calendar.google.com";
+        Escritos[id] = [];
+        return Task.FromResult(id);
+    }
+
+    public Task<EventoRemoto> CrearEventoAsync(string calendarioId, EventoGoogleDeseado e)
+    {
+        Escribir();
+        var id = $"ev{Escrituras}";
+        Calendario(calendarioId)[id] = e;
+        return Task.FromResult(Remoto(id, e));
+    }
+
+    public Task<EventoRemoto> ReemplazarEventoAsync(string calendarioId, string eventoId, EventoGoogleDeseado e)
+    {
+        Escribir();
+        var cal = Calendario(calendarioId);
+        if (Reemplazar404SiNoExiste && !cal.ContainsKey(eventoId)) throw new ErrorGoogle(404, "Not Found");
+        cal[eventoId] = e;
+        return Task.FromResult(Remoto(eventoId, e));
+    }
+
+    public Task BorrarEventoAsync(string calendarioId, string eventoId)
+    {
+        Escribir();
+        Calendario(calendarioId).Remove(eventoId);
+        Borrados.Add(eventoId);
+        return Task.CompletedTask;
+    }
+
+    public Task<(IReadOnlyList<EventoRemoto> Eventos, string SyncToken)> CambiosAsync(string calendarioId, string? syncToken)
+    {
+        TokensPedidos.Add(syncToken);
+        if (ErrorCambios is { } error) { ErrorCambios = null; throw error; }
+        var (eventos, token) = CambiosPendientes.Count > 0 ? CambiosPendientes.Dequeue() : ([], $"s{TokensPedidos.Count}");
+        return Task.FromResult<(IReadOnlyList<EventoRemoto>, string)>((eventos, token));
+    }
+
+    /// <summary>El último etag que devolvió una escritura.</summary>
+    public string UltimoEtag => $"e{_etag}";
+
+    private Dictionary<string, EventoGoogleDeseado> Calendario(string id) =>
+        Escritos.TryGetValue(id, out var c) ? c : Escritos[id] = [];
+
+    private void Escribir()
+    {
+        if (ErrorEscritura is { } error)
+        {
+            if (EscriturasAntesDelError > 0) EscriturasAntesDelError--;
+            else { ErrorEscritura = null; throw error; }
+        }
+        Escrituras++;
+        AlEscribir?.Invoke();
+    }
+
+    private EventoRemoto Remoto(string id, EventoGoogleDeseado e) =>
+        new(id, $"e{++_etag}", false, e.Titulo, e.Fecha, e.Hora, e.Rrule is not null, false, tiempo.GetLocalNow().DateTime, e.AcordateId);
+
     private void LanzarSiToca()
     {
         if (ErrorSiguiente is { } e)

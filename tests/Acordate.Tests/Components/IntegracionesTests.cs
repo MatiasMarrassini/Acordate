@@ -18,14 +18,17 @@ public class IntegracionesTests : MudBunitContext
     private readonly ConfiguracionService _cfg = new(new AlmacenConfiguracionEnMemoria());
     private readonly ClienteGoogleFalso _cliente;
     private readonly GoogleCalendarService _google;
+    private readonly RecordatoriosService _recordatorios;
 
     public IntegracionesTests()
     {
         _cfg.InicializarAsync().GetAwaiter().GetResult();
         _cliente = new ClienteGoogleFalso(_tiempo);
         _cliente.ListaCalendarios.Add(new CalendarioGoogle("feriados", "Feriados en Argentina", "#16a765", false));
-        _google = new GoogleCalendarService(_cliente, new RepositorioEnMemoria<EventoExterno>(), _cfg, _tiempo);
         var repo = new RepositorioEnMemoria<Recordatorio>();
+        _recordatorios = new RecordatoriosService(repo, _cfg, _tiempo);
+        _google = new GoogleCalendarService(_cliente, new RepositorioEnMemoria<EventoExterno>(), _cfg, _tiempo,
+            new CalendarioAcordateSync(_cliente, repo, _recordatorios, _cfg, _tiempo));
         var notificador = new NotificadorFalso();
         Services.AddSingleton<TimeProvider>(_tiempo);
         Services.AddSingleton(_cfg);
@@ -106,5 +109,20 @@ public class IntegracionesTests : MudBunitContext
         var sin = otro.Render<SeccionNotificaciones>();
         Assert.Empty(sin.FindAll("input[data-test=avisar-google], [data-test=avisar-google] input"));
         await ((IAsyncLifetime)otro).DisposeAsync();
+    }
+
+    [Fact]
+    public async Task Integraciones_ConPendientes_LoDice()
+    {
+        await _google.ConectarAsync();
+        _tiempo.Advance(TimeSpan.FromMinutes(1));
+        await _recordatorios.CrearAsync(RecordatorioFactory.Crear(TipoRecordatorio.Importante, "Banco", _tiempo.GetLocalNow().DateTime));
+        _cliente.ErrorEscritura = new ErrorGoogle(null, "sin red");
+        await _google.SincronizarAsync();
+
+        var cut = Render<SeccionIntegraciones>();
+
+        Assert.Equal("1 cambio sin mandar todavía.", cut.Find("[data-test=pendientes-google]").TextContent.Trim());
+        Assert.Contains("Tus recordatorios marcados «Enviar a Google» van al calendario «Acordate».", cut.Markup);
     }
 }

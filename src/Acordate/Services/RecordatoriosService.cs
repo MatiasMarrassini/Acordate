@@ -198,6 +198,9 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
 
     public async Task BorrarDefinitivoAsync(Guid id)
     {
+        // El recordatorio desaparece: su evento de Google queda anotado para borrarlo en la próxima sincronización.
+        if (await repo.ObtenerAsync(id) is { GoogleEventId: { } evento })
+            await cfg.ActualizarAsync(c => c with { EventosGoogleABorrar = [.. c.EventosGoogleABorrar, evento] });
         await repo.BorrarAsync(id);
         Cambio?.Invoke();
     }
@@ -211,6 +214,13 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
         if (hecha) r.DiasCompletados.Add(dia);
         else r.DiasCompletados.Remove(dia);
         await GuardarYAvisarAsync(r);
+    }
+
+    /// <summary>Lo usa la sincronización con Google: guarda tal cual, sin marcarlo como cambiado localmente.</summary>
+    public async Task GuardarDesdeGoogleAsync(Recordatorio r)
+    {
+        await repo.GuardarAsync(r);
+        Cambio?.Invoke();
     }
 
     private async Task GuardarYAvisarAsync(Recordatorio r)

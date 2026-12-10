@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net.Http.Headers;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Acordate.Models;
 using Microsoft.Extensions.Configuration;
 using Microsoft.JSInterop;
@@ -10,7 +11,8 @@ namespace Acordate.Services.Google;
 /// <summary>Cliente real: token con Google Identity Services (JS) y la API REST de Calendar v3 con HttpClient.</summary>
 public sealed class ClienteGoogle(IJSRuntime js, HttpClient http, IConfiguration config, TimeProvider tiempo) : IClienteGoogle
 {
-    public const string Permisos = "https://www.googleapis.com/auth/calendar.readonly";
+    /// <summary>Leer todos los calendarios y gestionar solo el que crea la app (diseño §11.2).</summary>
+    public const string Permisos = "https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.app.created";
     private const string Api = "https://www.googleapis.com/calendar/v3";
 
     private Task<IJSObjectReference>? _modulo;
@@ -73,13 +75,56 @@ public sealed class ClienteGoogle(IJSRuntime js, HttpClient http, IConfiguration
         return eventos;
     }
 
-    private static string Rfc3339(DateTime local, TimeZoneInfo zona) =>
-        new DateTimeOffset(local, zona.GetUtcOffset(local)).ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture);
+    private static string Rfc3339(DateTime local, TimeZoneInfo zona) => MapeoGoogle.Rfc3339(local, zona);
 
-    private async Task<JsonElement> GetAsync(string url)
+    // ---- Fase 6b: escribir ----
+
+    private string Zona => MapeoGoogle.ZonaIana(tiempo.LocalTimeZone);
+
+    private static string Eventos(string calendarioId) => $"{Api}/calendars/{Uri.EscapeDataString(calendarioId)}/events";
+
+    public async Task<string> CrearCalendarioAsync(string nombre)
     {
-        using var pedido = new HttpRequestMessage(HttpMethod.Get, url);
+        var r = await EnviarAsync(HttpMethod.Post, $"{Api}/calendars", new JsonObject { ["summary"] = nombre, ["timeZone"] = Zona });
+        return r.GetProperty("id").GetString()!;
+    }
+
+    public async Task<EventoRemoto> CrearEventoAsync(string calendarioId, EventoGoogleDeseado e) =>
+        MapeoGoogle.Remoto(await EnviarAsync(HttpMethod.Post, Eventos(calendarioId), MapeoGoogle.Cuerpo(e, Zona)), tiempo.LocalTimeZone);
+
+    public async Task<EventoRemoto> ReemplazarEventoAsync(string calendarioId, string eventoId, EventoGoogleDeseado e) =>
+        MapeoGoogle.Remoto(await EnviarAsync(HttpMethod.Put, $"{Eventos(calendarioId)}/{Uri.EscapeDataString(eventoId)}", MapeoGoogle.Cuerpo(e, Zona)), tiempo.LocalTimeZone);
+
+    public async Task BorrarEventoAsync(string calendarioId, string eventoId)
+    {
+        try { await EnviarAsync(HttpMethod.Delete, $"{Eventos(calendarioId)}/{Uri.EscapeDataString(eventoId)}", null); }
+        catch (ErrorGoogle e) when (e.Status is 404 or 410) { }
+    }
+
+    public async Task<(IReadOnlyList<EventoRemoto> Eventos, string SyncToken)> CambiosAsync(string calendarioId, string? syncToken)
+    {
+        var eventos = new List<EventoRemoto>();
+        string? pagina = null;
+        while (true)
+        {
+            var url = $"{Eventos(calendarioId)}?maxResults=250"
+                      + (syncToken is null ? "&showDeleted=true" : $"&syncToken={Uri.EscapeDataString(syncToken)}")
+                      + (pagina is null ? "" : $"&pageToken={Uri.EscapeDataString(pagina)}");
+            var respuesta = await GetAsync(url);
+            eventos.AddRange(MapeoGoogle.ItemsDe(respuesta).Select(e => MapeoGoogle.Remoto(e, tiempo.LocalTimeZone)));
+            pagina = MapeoGoogle.SiguientePagina(respuesta);
+            if (pagina is null)
+                return (eventos, respuesta.TryGetProperty("nextSyncToken", out var t) ? t.GetString() ?? "" : "");
+        }
+    }
+
+    private Task<JsonElement> GetAsync(string url) => EnviarAsync(HttpMethod.Get, url, null);
+
+    private async Task<JsonElement> EnviarAsync(HttpMethod metodo, string url, JsonObject? cuerpo)
+    {
+        using var pedido = new HttpRequestMessage(metodo, url);
         pedido.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _token);
+        if (cuerpo is not null) pedido.Content = new StringContent(cuerpo.ToJsonString(), System.Text.Encoding.UTF8, "application/json");
         HttpResponseMessage respuesta;
         try
         {
@@ -96,7 +141,10 @@ public sealed class ClienteGoogle(IJSRuntime js, HttpClient http, IConfiguration
             if (!respuesta.IsSuccessStatusCode) throw new ErrorGoogle((int)respuesta.StatusCode, respuesta.ReasonPhrase ?? "");
             try
             {
-                using var doc = JsonDocument.Parse(await respuesta.Content.ReadAsStringAsync());
+                var texto = await respuesta.Content.ReadAsStringAsync();
+                // DELETE contesta 204 sin cuerpo.
+                if (string.IsNullOrWhiteSpace(texto)) return default;
+                using var doc = JsonDocument.Parse(texto);
                 return doc.RootElement.Clone();
             }
             catch (Exception e) when (e is JsonException or HttpRequestException or TaskCanceledException)

@@ -7,9 +7,13 @@ namespace Acordate.Services.Google;
 /// Conexión con Google Calendar y caché local de los eventos de los calendarios elegidos (diseño §11.2, fase 6a: solo lectura).
 /// La sincronización automática nunca abre ventanas: si el token no se puede renovar en silencio, queda en "Reconectar".
 /// </summary>
-public sealed class GoogleCalendarService(IClienteGoogle cliente, IRepositorio<EventoExterno> cache, ConfiguracionService cfg, TimeProvider tiempo)
+public sealed class GoogleCalendarService(IClienteGoogle cliente, IRepositorio<EventoExterno> cache, ConfiguracionService cfg, TimeProvider tiempo,
+    CalendarioAcordateSync? propio = null)
 {
     public static readonly TimeSpan Intervalo = TimeSpan.FromMinutes(5);
+    /// <summary>Después de guardar un cambio, se espera un poco: varios cambios seguidos salen en una sola sincronización.</summary>
+    public static readonly TimeSpan EsperaTrasCambio = TimeSpan.FromSeconds(3);
+    private ITimer? _espera;
     private static readonly TimeSpan MargenToken = TimeSpan.FromMinutes(2);
 
     private bool _sincronizando;
@@ -21,6 +25,8 @@ public sealed class GoogleCalendarService(IClienteGoogle cliente, IRepositorio<E
     public string? MensajeError { get; private set; }
     public DateTime? UltimaSync { get; private set; }
     public IReadOnlyList<CalendarioGoogle> Calendarios { get; private set; } = [];
+    /// <summary>Cambios de recordatorios que todavía no llegaron a Google (fase 6b).</summary>
+    public int Pendientes { get; private set; }
 
     public event Action? Cambio;
 
@@ -97,7 +103,7 @@ public sealed class GoogleCalendarService(IClienteGoogle cliente, IRepositorio<E
         catch (Exception e) { Console.Error.WriteLine($"Acordate: no se pudo revocar el token de Google: {e.Message}"); }
 
         await cache.ReemplazarTodosAsync([]);
-        await cfg.ActualizarAsync(c => c with { GoogleConectado = false });
+        await cfg.ActualizarAsync(c => c with { GoogleConectado = false, CalendarioAcordateId = null, SyncTokenAcordate = null });
         UltimaSync = null;
         _ultimoIntento = null;
         MensajeError = null;
@@ -133,6 +139,21 @@ public sealed class GoogleCalendarService(IClienteGoogle cliente, IRepositorio<E
 
     public Task SincronizarAsync() => SincronizarAsync(elegirPrincipalSiNoHay: false);
 
+    /// <summary>Se llama al guardar un recordatorio: sincroniza a los 3 s. Los pedidos seguidos se juntan en uno.</summary>
+    public void SolicitarSincronizacion()
+    {
+        // Lo que guarda la propia sincronización también avisa: eso no tiene que disparar otra.
+        if (Estado is not (EstadoGoogle.Conectado or EstadoGoogle.Error) || _sincronizando) return;
+        _espera?.Dispose();
+        _espera = tiempo.CreateTimer(_ => _ = SincronizarSeguroAsync(), null, EsperaTrasCambio, Timeout.InfiniteTimeSpan);
+    }
+
+    private async Task SincronizarSeguroAsync()
+    {
+        try { await SincronizarAsync(); }
+        catch (Exception e) { Console.Error.WriteLine($"Acordate: falló la sincronización con Google: {e}"); }
+    }
+
     private async Task SincronizarAsync(bool elegirPrincipalSiNoHay)
     {
         if (Estado is not (EstadoGoogle.Conectado or EstadoGoogle.Error) || _sincronizando) return;
@@ -165,6 +186,12 @@ public sealed class GoogleCalendarService(IClienteGoogle cliente, IRepositorio<E
             // Si mientras tanto se desconectó (o se volvió a conectar), lo traído ya no vale.
             if (generacion != _generacion) return;
             await GuardarAsync(traido);
+
+            if (propio is not null)
+            {
+                await propio.SincronizarAsync(traido.Calendarios);
+                if (generacion != _generacion) return;
+            }
             UltimaSync = Ahora;
             MensajeError = null;
             Cambiar(EstadoGoogle.Conectado);
@@ -180,12 +207,23 @@ public sealed class GoogleCalendarService(IClienteGoogle cliente, IRepositorio<E
         catch (ErrorGoogle e)
         {
             // El caché queda como estaba: se siguen viendo los últimos eventos traídos.
-            MensajeError = e.Status is { } s ? $"Google respondió {s}" : "Sin conexión con Google";
+            MensajeError = e.Status switch
+            {
+                null => "Sin conexión con Google",
+                // Típicamente, en la pantalla de Google se destildó el permiso para escribir en el calendario.
+                403 => "Google no dio permiso para escribir en tu calendario. Desconectá y volvé a conectar aceptando todos los permisos.",
+                { } s => $"Google respondió {s}",
+            };
             Cambiar(EstadoGoogle.Error);
         }
         finally
         {
             _sincronizando = false;
+            if (propio is not null)
+            {
+                Pendientes = await propio.PendientesAsync();
+                Cambio?.Invoke();
+            }
         }
     }
 
@@ -210,7 +248,8 @@ public sealed class GoogleCalendarService(IClienteGoogle cliente, IRepositorio<E
     /// <summary>Escribe el caché en una sola transacción: quien lo lea a la vez ve lo de antes o lo de después, nunca a medias.</summary>
     private async Task GuardarAsync(Traido traido)
     {
-        Calendarios = traido.Calendarios;
+        // El calendario «Acordate» no se trae como externo: sus eventos ya son recordatorios en la grilla.
+        Calendarios = traido.Calendarios.Where(c => !CalendarioAcordateSync.EsElPropio(c, cfg.Actual.CalendarioAcordateId)).ToList();
         if (traido.PrincipalAElegir is { } principal)
             await cfg.ActualizarAsync(c => c with { CalendariosGoogle = [principal] });
 
