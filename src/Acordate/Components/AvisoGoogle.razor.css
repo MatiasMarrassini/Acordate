@@ -1,0 +1,3 @@
+.aviso-google { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; padding: 8px 12px;
+                border-radius: 8px; background: var(--ac-card); color: var(--ac-texto); font-size: 14px; }
+.enlace { background: none; border: 0; padding: 0; color: var(--mud-palette-primary); cursor: pointer; font: inherit; text-decoration: underline; }

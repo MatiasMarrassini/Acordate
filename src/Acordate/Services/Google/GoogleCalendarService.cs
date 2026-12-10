@@ -13,6 +13,8 @@ public sealed class GoogleCalendarService(IClienteGoogle cliente, IRepositorio<E
     private static readonly TimeSpan MargenToken = TimeSpan.FromMinutes(2);
 
     private bool _sincronizando;
+    // Conectar o desconectar invalida cualquier sincronización que esté en vuelo.
+    private int _generacion;
     private DateTime? _ultimoIntento;
 
     public EstadoGoogle Estado { get; private set; } = cliente.Configurado ? EstadoGoogle.Desconectado : EstadoGoogle.SinConfigurar;
@@ -42,7 +44,20 @@ public sealed class GoogleCalendarService(IClienteGoogle cliente, IRepositorio<E
         if (!cliente.Configurado) { Cambiar(EstadoGoogle.SinConfigurar); return; }
         if (!cfg.Actual.GoogleConectado) { Cambiar(EstadoGoogle.Desconectado); return; }
 
-        if (await cliente.PedirTokenAsync(interactivo: false))
+        bool conToken;
+        try
+        {
+            conToken = await cliente.PedirTokenAsync(interactivo: false);
+        }
+        catch (ErrorGoogle)
+        {
+            // Sin red al abrir (típico al volver de suspensión): queda en Error y la sincronización periódica reintenta sola.
+            MensajeError = "Sin conexión con Google";
+            Cambiar(EstadoGoogle.Error);
+            return;
+        }
+
+        if (conToken)
         {
             Cambiar(EstadoGoogle.Conectado);
             await SincronizarAsync();
@@ -57,8 +72,12 @@ public sealed class GoogleCalendarService(IClienteGoogle cliente, IRepositorio<E
     {
         if (!cliente.Configurado) return;
         var anterior = Estado;
+        _generacion++;
         Cambiar(EstadoGoogle.Conectando);
-        if (!await cliente.PedirTokenAsync(interactivo: true))
+        bool conToken;
+        try { conToken = await cliente.PedirTokenAsync(interactivo: true); }
+        catch (ErrorGoogle) { conToken = false; }
+        if (!conToken)
         {
             Cambiar(anterior == EstadoGoogle.Reconectar ? EstadoGoogle.Reconectar : EstadoGoogle.Desconectado);
             return;
@@ -73,6 +92,7 @@ public sealed class GoogleCalendarService(IClienteGoogle cliente, IRepositorio<E
 
     public async Task DesconectarAsync()
     {
+        _generacion++;
         try { await cliente.RevocarAsync(); }
         catch (Exception e) { Console.Error.WriteLine($"Acordate: no se pudo revocar el token de Google: {e.Message}"); }
 
@@ -99,7 +119,7 @@ public sealed class GoogleCalendarService(IClienteGoogle cliente, IRepositorio<E
         }
         else
         {
-            await BorrarDelCacheAsync(e => e.CalendarioId == id);
+            await cache.ReemplazarTodosAsync((await cache.ObtenerTodosAsync()).Where(e => e.CalendarioId != id).ToList());
             Cambio?.Invoke();
         }
     }
@@ -118,27 +138,40 @@ public sealed class GoogleCalendarService(IClienteGoogle cliente, IRepositorio<E
         if (Estado is not (EstadoGoogle.Conectado or EstadoGoogle.Error) || _sincronizando) return;
         _sincronizando = true;
         _ultimoIntento = Ahora;
+        var generacion = _generacion;
         try
         {
             if (cliente.TokenVenceEn is not { } vence || vence - Ahora < MargenToken)
             {
-                if (!await cliente.PedirTokenAsync(interactivo: false)) { Cambiar(EstadoGoogle.Reconectar); return; }
+                var conToken = await cliente.PedirTokenAsync(interactivo: false);
+                if (generacion != _generacion) return;
+                if (!conToken) { Cambiar(EstadoGoogle.Reconectar); return; }
             }
 
+            Traido traido;
             try
             {
-                await TraerAsync(elegirPrincipalSiNoHay);
+                traido = await TraerAsync(elegirPrincipalSiNoHay);
             }
-            catch (ErrorGoogle e) when (e.Status == 401)
+            catch (ErrorGoogle e) when (e.Status == 401 && generacion == _generacion)
             {
                 // El token pudo haber vencido antes de lo anunciado: una renovación silenciosa y un solo reintento.
-                if (!await cliente.PedirTokenAsync(interactivo: false)) { Cambiar(EstadoGoogle.Reconectar); return; }
-                await TraerAsync(elegirPrincipalSiNoHay);
+                var conToken = await cliente.PedirTokenAsync(interactivo: false);
+                if (generacion != _generacion) return;
+                if (!conToken) { Cambiar(EstadoGoogle.Reconectar); return; }
+                traido = await TraerAsync(elegirPrincipalSiNoHay);
             }
 
+            // Si mientras tanto se desconectó (o se volvió a conectar), lo traído ya no vale.
+            if (generacion != _generacion) return;
+            await GuardarAsync(traido);
             UltimaSync = Ahora;
             MensajeError = null;
             Cambiar(EstadoGoogle.Conectado);
+        }
+        catch (ErrorGoogle) when (generacion != _generacion)
+        {
+            // Una sincronización vieja que falló después de desconectar no cambia nada.
         }
         catch (ErrorGoogle e) when (e.Status == 401)
         {
@@ -156,30 +189,35 @@ public sealed class GoogleCalendarService(IClienteGoogle cliente, IRepositorio<E
         }
     }
 
-    private async Task TraerAsync(bool elegirPrincipalSiNoHay)
+    private sealed record Traido(IReadOnlyList<CalendarioGoogle> Calendarios, string? PrincipalAElegir, Dictionary<string, IReadOnlyList<EventoExterno>> Nuevos);
+
+    /// <summary>Trae de Google sin tocar nada local: así un error, o una desconexión a mitad, no deja huecos.</summary>
+    private async Task<Traido> TraerAsync(bool elegirPrincipalSiNoHay)
     {
-        Calendarios = await cliente.CalendariosAsync();
-
-        if (elegirPrincipalSiNoHay && cfg.Actual.CalendariosGoogle.Count == 0 && Calendarios.FirstOrDefault(c => c.Principal) is { } principal)
-            await cfg.ActualizarAsync(c => c with { CalendariosGoogle = [principal.Id] });
-
-        var elegidos = cfg.Actual.CalendariosGoogle;
+        var calendarios = await cliente.CalendariosAsync();
+        var principal = elegirPrincipalSiNoHay && cfg.Actual.CalendariosGoogle.Count == 0
+            ? calendarios.FirstOrDefault(c => c.Principal)?.Id
+            : null;
+        var elegidos = principal is null ? cfg.Actual.CalendariosGoogle : [principal];
         var (desde, hasta) = Ventana(DateOnly.FromDateTime(Ahora));
 
-        // Primero se trae todo; recién con todo en mano se toca el caché, así un error a mitad no deja huecos.
         var nuevos = new Dictionary<string, IReadOnlyList<EventoExterno>>();
-        foreach (var cal in Calendarios.Where(c => elegidos.Contains(c.Id)))
+        foreach (var cal in calendarios.Where(c => elegidos.Contains(c.Id)))
             nuevos[cal.Id] = await cliente.EventosAsync(cal, desde, hasta);
-
-        await BorrarDelCacheAsync(e => nuevos.ContainsKey(e.CalendarioId) || !elegidos.Contains(e.CalendarioId));
-        foreach (var e in nuevos.Values.SelectMany(l => l))
-            await cache.GuardarAsync(e);
+        return new Traido(calendarios, principal, nuevos);
     }
 
-    private async Task BorrarDelCacheAsync(Func<EventoExterno, bool> condicion)
+    /// <summary>Escribe el caché en una sola transacción: quien lo lea a la vez ve lo de antes o lo de después, nunca a medias.</summary>
+    private async Task GuardarAsync(Traido traido)
     {
-        foreach (var e in (await cache.ObtenerTodosAsync()).Where(condicion).ToList())
-            await cache.BorrarAsync(e.Id);
+        Calendarios = traido.Calendarios;
+        if (traido.PrincipalAElegir is { } principal)
+            await cfg.ActualizarAsync(c => c with { CalendariosGoogle = [principal] });
+
+        var elegidos = cfg.Actual.CalendariosGoogle;
+        var quedan = (await cache.ObtenerTodosAsync())
+            .Where(e => elegidos.Contains(e.CalendarioId) && !traido.Nuevos.ContainsKey(e.CalendarioId));
+        await cache.ReemplazarTodosAsync([.. quedan, .. traido.Nuevos.Values.SelectMany(l => l)]);
     }
 
     private void Cambiar(EstadoGoogle estado)

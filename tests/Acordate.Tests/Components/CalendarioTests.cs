@@ -22,6 +22,8 @@ public class CalendarioTests : MudBunitContext
     private readonly RecordatoriosService _svc;
     private readonly IRenderedComponent<MudDialogProvider> _dialogos;
     private readonly RepositorioEnMemoria<EventoExterno> _cacheGoogle = new();
+    private readonly ClienteGoogleFalso _clienteGoogle;
+    private readonly GoogleCalendarService _google;
 
     public CalendarioTests()
     {
@@ -30,7 +32,9 @@ public class CalendarioTests : MudBunitContext
         Services.AddSingleton<TimeProvider>(_tiempo);
         Services.AddSingleton(_cfg);
         Services.AddSingleton(_svc);
-        Services.AddSingleton(new GoogleCalendarService(new ClienteGoogleFalso(_tiempo), _cacheGoogle, _cfg, _tiempo));
+        _clienteGoogle = new ClienteGoogleFalso(_tiempo);
+        _google = new GoogleCalendarService(_clienteGoogle, _cacheGoogle, _cfg, _tiempo);
+        Services.AddSingleton(_google);
         Render<MudPopoverProvider>();
         _dialogos = Render<MudDialogProvider>();
     }
@@ -363,5 +367,24 @@ public class CalendarioTests : MudBunitContext
             Assert.Contains("10/12/2026", valores);
             Assert.Contains("15:30", valores);
         });
+    }
+
+    [Fact]
+    public void Pagina_SesionDeGoogleVencida_AvisaYReconectaConUnClic()
+    {
+        _cfg.ActualizarAsync(c => c with { GoogleConectado = true, CalendariosGoogle = ["principal@x"] }).GetAwaiter().GetResult();
+        _clienteGoogle.RespuestaToken = false;
+        _google.IniciarAsync().GetAwaiter().GetResult();
+        var cut = Pagina();
+
+        _clienteGoogle.RespuestaToken = true;
+        cut.WaitForElement("[data-test=aviso-google-reconectar]").Click();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Equal(EstadoGoogle.Conectado, _google.Estado);
+            Assert.Empty(cut.FindAll("[data-test=aviso-google-reconectar]"));
+        });
+        Assert.Equal(1, _clienteGoogle.PedidosInteractivos);
     }
 }

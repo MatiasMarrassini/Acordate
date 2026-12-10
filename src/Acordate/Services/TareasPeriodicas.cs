@@ -21,7 +21,14 @@ public sealed class TareasPeriodicas(RecordatoriosService recordatorios, Notific
 
         await recordatorios.ArchivarVencidosAsync();
         await notificaciones.ChequearAsync();
-        await google.SincronizarSiTocaAsync();
+        // Google va aparte: una respuesta lenta no puede atrasar los avisos de los recordatorios.
+        _ = SincronizarGoogleAsync();
+    }
+
+    private async Task SincronizarGoogleAsync()
+    {
+        try { await google.SincronizarSiTocaAsync(); }
+        catch (Exception e) { Console.Error.WriteLine($"Acordate: falló la sincronización con Google: {e}"); }
     }
 
     public void Iniciar()

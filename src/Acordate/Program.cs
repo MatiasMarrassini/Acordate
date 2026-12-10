@@ -35,7 +35,8 @@ builder.Services.AddSingleton<NotasService>();
 builder.Services.AddSingleton<IAlmacenEstadoAvisos, AlmacenEstadoAvisosIndexedDb>();
 builder.Services.AddSingleton<INotificadorNavegador, NotificadorJs>();
 builder.Services.AddSingleton<NotificacionesService>();
-builder.Services.AddSingleton(new HttpClient());
+// Google es lo único que usa HttpClient: si no contesta en 20 s, se da por sin conexión.
+builder.Services.AddSingleton(new HttpClient { Timeout = TimeSpan.FromSeconds(20) });
 builder.Services.AddSingleton<IClienteGoogle, ClienteGoogle>();
 builder.Services.AddSingleton<GoogleCalendarService>();
 builder.Services.AddSingleton<TareasPeriodicas>();

@@ -9,6 +9,10 @@ public sealed class ClienteGoogleFalso(TimeProvider tiempo, bool configurado = t
     public bool Configurado { get; set; } = configurado;
     public bool RespuestaToken { get; set; } = true;
     public ErrorGoogle? ErrorSiguiente { get; set; }
+    /// <summary>Si no es null, pedir el token lanza este error (por ejemplo, sin red: Status null).</summary>
+    public ErrorGoogle? ErrorToken { get; set; }
+    /// <summary>Si no es null, traer los calendarios espera a que se complete (para simular una sincronización lenta).</summary>
+    public TaskCompletionSource? Pausa { get; set; }
     public int PedidosInteractivos { get; private set; }
     public int PedidosSilenciosos { get; private set; }
     public int LlamadasEventos { get; private set; }
@@ -22,6 +26,7 @@ public sealed class ClienteGoogleFalso(TimeProvider tiempo, bool configurado = t
     public Task<bool> PedirTokenAsync(bool interactivo)
     {
         if (interactivo) PedidosInteractivos++; else PedidosSilenciosos++;
+        if (ErrorToken is { } error) throw error;
         if (RespuestaToken) TokenVenceEn = tiempo.GetLocalNow().DateTime.AddHours(1);
         return Task.FromResult(RespuestaToken);
     }
@@ -33,10 +38,11 @@ public sealed class ClienteGoogleFalso(TimeProvider tiempo, bool configurado = t
         return Task.CompletedTask;
     }
 
-    public Task<IReadOnlyList<CalendarioGoogle>> CalendariosAsync()
+    public async Task<IReadOnlyList<CalendarioGoogle>> CalendariosAsync()
     {
+        if (Pausa is { } pausa) await pausa.Task;
         LanzarSiToca();
-        return Task.FromResult<IReadOnlyList<CalendarioGoogle>>(ListaCalendarios.ToList());
+        return ListaCalendarios.ToList();
     }
 
     public Task<IReadOnlyList<EventoExterno>> EventosAsync(CalendarioGoogle cal, DateTime desde, DateTime hasta)

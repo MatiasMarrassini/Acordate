@@ -72,4 +72,21 @@ public class TareasPeriodicasTests
 
         Assert.Equal(3, chequeos);
     }
+
+    [Fact]
+    public async Task Tick_UnaSyncLentaDeGoogle_NoFrenaElReloj()
+    {
+        var cliente = new ClienteGoogleFalso(_tiempo);
+        var google = new GoogleCalendarService(cliente, new RepositorioEnMemoria<EventoExterno>(), _cfg, _tiempo);
+        await google.ConectarAsync();
+        _tiempo.Advance(GoogleCalendarService.Intervalo);
+        cliente.Pausa = new TaskCompletionSource();
+        var tareas = new TareasPeriodicas(_recordatorios, _notificaciones, google, _tiempo);
+
+        var tick = tareas.TickAsync();
+
+        Assert.True(tick.IsCompleted);
+        cliente.Pausa.SetResult();
+        await tick;
+    }
 }

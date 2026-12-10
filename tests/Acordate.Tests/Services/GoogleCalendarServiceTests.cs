@@ -143,4 +143,64 @@ public class GoogleCalendarServiceTests
     [Fact]
     public void Ventana_DesdeElPrimeroDelMesAnteriorHastaSeisMeses() =>
         Assert.Equal((new DateTime(2025, 12, 1), new DateTime(2026, 7, 15)), GoogleCalendarService.Ventana(new DateOnly(2026, 1, 15)));
+
+    // ---- Revisión final ----
+
+    [Fact]
+    public async Task Desconectar_DuranteUnaSync_NoVuelveAConectar()
+    {
+        await _svc.ConectarAsync();
+        _cliente.Pausa = new TaskCompletionSource();
+        var sync = _svc.SincronizarAsync();
+
+        await _svc.DesconectarAsync();
+        _cliente.Pausa.SetResult();
+        await sync;
+
+        Assert.Equal(EstadoGoogle.Desconectado, _svc.Estado);
+        Assert.Empty(Cache());
+    }
+
+    [Fact]
+    public async Task Iniciar_SinRed_QuedaEnErrorYSeRecuperaSolo()
+    {
+        await _cfg.ActualizarAsync(c => c with { GoogleConectado = true, CalendariosGoogle = ["principal@x"] });
+        _cliente.ErrorToken = new ErrorGoogle(null, "sin red");
+
+        await _svc.IniciarAsync();
+        Assert.Equal(EstadoGoogle.Error, _svc.Estado);
+        Assert.Equal("Sin conexión con Google", _svc.MensajeError);
+
+        _cliente.ErrorToken = null;
+        _tiempo.Advance(GoogleCalendarService.Intervalo);
+        await _svc.SincronizarSiTocaAsync();
+
+        Assert.Equal(EstadoGoogle.Conectado, _svc.Estado);
+        Assert.Equal(["Dentista"], Cache().Select(e => e.Titulo));
+    }
+
+    [Fact]
+    public async Task Sincronizar_EscribeElCacheDeUnaSolaVez()
+    {
+        var cache = new RepositorioContador<EventoExterno>();
+        var svc = new GoogleCalendarService(_cliente, cache, _cfg, _tiempo);
+        await svc.ConectarAsync();
+        await svc.SincronizarAsync();
+
+        Assert.Equal(0, cache.EscriturasSueltas);
+        Assert.Equal(["Dentista"], (await cache.ObtenerTodosAsync()).Select(e => e.Titulo));
+    }
+}
+
+/// <summary>Repositorio en memoria que cuenta las escrituras de a una (guardar/borrar) frente al reemplazo atómico.</summary>
+public sealed class RepositorioContador<T> : IRepositorio<T> where T : IEntidad
+{
+    private readonly RepositorioEnMemoria<T> _interno = new();
+    public int EscriturasSueltas { get; private set; }
+
+    public Task<IReadOnlyList<T>> ObtenerTodosAsync() => _interno.ObtenerTodosAsync();
+    public Task<T?> ObtenerAsync(Guid id) => _interno.ObtenerAsync(id);
+    public Task GuardarAsync(T entidad) { EscriturasSueltas++; return _interno.GuardarAsync(entidad); }
+    public Task BorrarAsync(Guid id) { EscriturasSueltas++; return _interno.BorrarAsync(id); }
+    public Task ReemplazarTodosAsync(IEnumerable<T> entidades) => _interno.ReemplazarTodosAsync(entidades);
 }

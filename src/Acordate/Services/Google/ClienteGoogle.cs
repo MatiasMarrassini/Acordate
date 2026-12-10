@@ -24,7 +24,8 @@ public sealed class ClienteGoogle(IJSRuntime js, HttpClient http, IConfiguration
     private Task<IJSObjectReference> Modulo() =>
         _modulo ??= js.InvokeAsync<IJSObjectReference>("import", "./js/acordate-google.js").AsTask();
 
-    private sealed record RespuestaToken(string Token, int ExpiraEnSeg);
+    /// <summary>Lo que devuelve pedirToken: el token, o Error = "red" si no se pudo llegar a Google.</summary>
+    private sealed record RespuestaToken(string? Token, int ExpiraEnSeg, string? Error);
 
     public async Task<bool> PedirTokenAsync(bool interactivo)
     {
@@ -32,15 +33,16 @@ public sealed class ClienteGoogle(IJSRuntime js, HttpClient http, IConfiguration
         try
         {
             var r = await (await Modulo()).InvokeAsync<RespuestaToken?>("pedirToken", clientId, Permisos, interactivo);
-            if (r is null) return false;
+            if (r?.Error == "red") throw new ErrorGoogle(null, "No se pudo cargar Google Identity Services");
+            if (r?.Token is null) return false;
             _token = r.Token;
             TokenVenceEn = tiempo.GetLocalNow().DateTime.AddSeconds(r.ExpiraEnSeg);
             return true;
         }
         catch (JSException e)
         {
-            Console.Error.WriteLine($"Acordate: no se pudo pedir el token de Google: {e.Message}");
-            return false;
+            // Típicamente, el módulo o el script de Google no cargan (sin red): es un error de conexión, no un "volvé a entrar".
+            throw new ErrorGoogle(null, e.Message);
         }
     }
 
@@ -83,16 +85,24 @@ public sealed class ClienteGoogle(IJSRuntime js, HttpClient http, IConfiguration
         {
             respuesta = await http.SendAsync(pedido);
         }
-        catch (HttpRequestException e)
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
         {
+            // Sin red o sin respuesta a tiempo.
             throw new ErrorGoogle(null, e.Message);
         }
 
         using (respuesta)
         {
             if (!respuesta.IsSuccessStatusCode) throw new ErrorGoogle((int)respuesta.StatusCode, respuesta.ReasonPhrase ?? "");
-            using var doc = JsonDocument.Parse(await respuesta.Content.ReadAsStringAsync());
-            return doc.RootElement.Clone();
+            try
+            {
+                using var doc = JsonDocument.Parse(await respuesta.Content.ReadAsStringAsync());
+                return doc.RootElement.Clone();
+            }
+            catch (Exception e) when (e is JsonException or HttpRequestException or TaskCanceledException)
+            {
+                throw new ErrorGoogle(null, e.Message);
+            }
         }
     }
 }
