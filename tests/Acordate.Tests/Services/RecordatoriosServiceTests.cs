@@ -338,4 +338,17 @@ public class RecordatoriosServiceTests
         Assert.Equal(3, cambios);
         Assert.Equal(Ahora, (await _repo.ObtenerAsync(a.Id))!.ActualizadoEn);
     }
+
+    [Fact]
+    public async Task BorrarDefinitivo_ConEventoEnGoogle_LoAnotaParaBorrar()
+    {
+        var r = RecordatorioFactory.Crear(TipoRecordatorio.Importante, "Banco", Ahora);
+        r.GoogleEventId = "ev1";
+        await _repo.GuardarAsync(r);
+
+        await _svc.BorrarDefinitivoAsync(r.Id);
+
+        Assert.Equal(["ev1"], _cfg.Actual.EventosGoogleABorrar);
+        Assert.Null(await _repo.ObtenerAsync(r.Id));
+    }
 }

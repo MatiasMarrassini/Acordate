@@ -38,13 +38,17 @@ builder.Services.AddSingleton<NotificacionesService>();
 // Google es lo único que usa HttpClient: si no contesta en 20 s, se da por sin conexión.
 builder.Services.AddSingleton(new HttpClient { Timeout = TimeSpan.FromSeconds(20) });
 builder.Services.AddSingleton<IClienteGoogle, ClienteGoogle>();
+builder.Services.AddSingleton<CalendarioAcordateSync>();
 builder.Services.AddSingleton<GoogleCalendarService>();
 builder.Services.AddSingleton<TareasPeriodicas>();
 
 var host = builder.Build();
 await host.Services.GetRequiredService<ConfiguracionService>().InicializarAsync();
 await host.Services.GetRequiredService<TemaService>().InicializarAsync();
-_ = IniciarGoogleAsync(host.Services.GetRequiredService<GoogleCalendarService>());
+var google = host.Services.GetRequiredService<GoogleCalendarService>();
+// Cada cambio en un recordatorio se manda a Google a los pocos segundos.
+host.Services.GetRequiredService<RecordatoriosService>().Cambio += google.SolicitarSincronizacion;
+_ = IniciarGoogleAsync(google);
 host.Services.GetRequiredService<TareasPeriodicas>().Iniciar();
 await host.RunAsync();
 

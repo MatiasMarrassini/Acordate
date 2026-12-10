@@ -190,6 +190,57 @@ public class GoogleCalendarServiceTests
         Assert.Equal(0, cache.EscriturasSueltas);
         Assert.Equal(["Dentista"], (await cache.ObtenerTodosAsync()).Select(e => e.Titulo));
     }
+
+    // ---- Fase 6b ----
+
+    [Fact]
+    public async Task Calendarios_NoMuestraElDeAcordate()
+    {
+        await _cfg.ActualizarAsync(c => c with { CalendarioAcordateId = "cal-a" });
+        _cliente.ListaCalendarios.Add(new CalendarioGoogle("cal-a", "Mi Acordate", null, false, EsPropietario: true));
+        _cliente.ListaCalendarios.Add(new CalendarioGoogle("cal-b", "Acordate", null, false, EsPropietario: true));
+
+        await _svc.ConectarAsync();
+
+        Assert.DoesNotContain(_svc.Calendarios, c => c.Id is "cal-a" or "cal-b");
+    }
+
+    [Fact]
+    public async Task GuardarUnCambio_SincronizaALos3Segundos()
+    {
+        await _svc.ConectarAsync();
+        var antes = _cliente.LlamadasEventos;
+
+        _svc.SolicitarSincronizacion();
+        _tiempo.Advance(TimeSpan.FromSeconds(2));
+        _svc.SolicitarSincronizacion();
+        _tiempo.Advance(TimeSpan.FromSeconds(2));
+        Assert.Equal(antes, _cliente.LlamadasEventos);
+
+        _tiempo.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal(antes + 1, _cliente.LlamadasEventos);
+        _tiempo.Advance(TimeSpan.FromSeconds(10));
+        Assert.Equal(antes + 1, _cliente.LlamadasEventos);
+    }
+
+    [Fact]
+    public async Task Sincronizar_ErrorAlMandar_QuedaEnErrorYConPendientes()
+    {
+        var repo = new RepositorioEnMemoria<Recordatorio>();
+        var recordatorios = new RecordatoriosService(repo, _cfg, _tiempo);
+        var propio = new CalendarioAcordateSync(_cliente, repo, recordatorios, _cfg, _tiempo);
+        var svc = new GoogleCalendarService(_cliente, _cache, _cfg, _tiempo, propio);
+        await svc.ConectarAsync();
+
+        _tiempo.Advance(TimeSpan.FromMinutes(1));
+        var r = RecordatorioFactory.Crear(TipoRecordatorio.Importante, "Banco", _tiempo.GetLocalNow().DateTime);
+        await recordatorios.CrearAsync(r);
+        _cliente.ErrorEscritura = new ErrorGoogle(null, "sin red");
+        await svc.SincronizarAsync();
+
+        Assert.Equal(EstadoGoogle.Error, svc.Estado);
+        Assert.Equal(1, svc.Pendientes);
+    }
 }
 
 /// <summary>Repositorio en memoria que cuenta las escrituras de a una (guardar/borrar) frente al reemplazo atómico.</summary>

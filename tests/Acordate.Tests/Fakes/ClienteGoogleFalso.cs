@@ -65,6 +65,8 @@ public sealed class ClienteGoogleFalso(TimeProvider tiempo, bool configurado = t
     public int Escrituras { get; private set; }
     /// <summary>Se lanza una vez, en la próxima escritura (crear, reemplazar o borrar un evento).</summary>
     public ErrorGoogle? ErrorEscritura { get; set; }
+    /// <summary>Cuántas escrituras salen bien antes de lanzar <see cref="ErrorEscritura"/>.</summary>
+    public int EscriturasAntesDelError { get; set; }
     /// <summary>Se lanza una vez, en la próxima llamada a CambiosAsync.</summary>
     public ErrorGoogle? ErrorCambios { get; set; }
     /// <summary>Si es true, reemplazar un evento que no está en Escritos responde 404.</summary>
@@ -120,7 +122,11 @@ public sealed class ClienteGoogleFalso(TimeProvider tiempo, bool configurado = t
 
     private void Escribir()
     {
-        if (ErrorEscritura is { } error) { ErrorEscritura = null; throw error; }
+        if (ErrorEscritura is { } error)
+        {
+            if (EscriturasAntesDelError > 0) EscriturasAntesDelError--;
+            else { ErrorEscritura = null; throw error; }
+        }
         Escrituras++;
     }
 
