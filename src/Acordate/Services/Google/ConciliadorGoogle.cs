@@ -34,7 +34,10 @@ public static class ConciliadorGoogle
             return ResultadoRemoto.Ignorado;
         }
 
-        if (e.Actualizado <= r.ActualizadoEn) return ResultadoRemoto.Ignorado;
+        // Solo hay conflicto si también cambió de este lado (algo sin mandar); ahí gana el más reciente.
+        // Sin cambios locales, gana Google aunque los relojes no coincidan.
+        var cambioLocal = r.UltimaSync is not { } u || r.ActualizadoEn > u;
+        if (cambioLocal && e.Actualizado <= r.ActualizadoEn) return ResultadoRemoto.Ignorado;
 
         r.Titulo = MapeoRecordatorio.SinPrefijo(e.Titulo);
         r.Fecha = e.Fecha;

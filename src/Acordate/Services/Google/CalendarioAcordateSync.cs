@@ -38,8 +38,8 @@ public sealed class CalendarioAcordateSync(IClienteGoogle cliente, IRepositorio<
         }
         catch (ErrorGoogle e) when (e.Status == 404)
         {
-            // Lo borraron a mano en Google: se olvida todo lo que apuntaba a él y se arma de nuevo, una sola vez.
-            await OlvidarCalendarioAsync();
+            // Lo borraron a mano en Google: se busca o crea otro y se arma de nuevo, una sola vez.
+            await cfg.ActualizarAsync(c => c with { CalendarioAcordateId = null });
             calendario = await CalendarioAsync([]);
             await TraerAsync(calendario);
         }
@@ -51,17 +51,21 @@ public sealed class CalendarioAcordateSync(IClienteGoogle cliente, IRepositorio<
     private async Task<string> CalendarioAsync(IReadOnlyList<CalendarioGoogle> calendarios)
     {
         if (cfg.Actual.CalendarioAcordateId is { } id) return id;
+
+        // Calendario nuevo o recién encontrado (primera vez, reconexión, otra cuenta, o borrado a mano): los ids viejos
+        // no valen. Se olvidan y se lee todo; lo que ya esté en ese calendario se vuelve a enlazar por su acordateId.
+        await OlvidarIdsAsync();
         var existente = calendarios.FirstOrDefault(c => EsElPropio(c, null))?.Id;
         var nuevo = existente ?? await cliente.CrearCalendarioAsync(Nombre);
-        await cfg.ActualizarAsync(c => c with { CalendarioAcordateId = nuevo, SyncTokenAcordate = null });
+        await cfg.ActualizarAsync(c => c with { CalendarioAcordateId = nuevo, SyncTokenAcordate = null, EventosGoogleABorrar = [] });
         return nuevo;
     }
 
-    private async Task OlvidarCalendarioAsync()
+    private async Task OlvidarIdsAsync()
     {
-        await cfg.ActualizarAsync(c => c with { CalendarioAcordateId = null, SyncTokenAcordate = null, EventosGoogleABorrar = [] });
-        foreach (var r in (await repo.ObtenerTodosAsync()).Where(r => r.GoogleEventId is not null))
+        foreach (var viejo in (await repo.ObtenerTodosAsync()).Where(r => r.GoogleEventId is not null).ToList())
         {
+            if (await repo.ObtenerAsync(viejo.Id) is not { } r) continue;
             r.GoogleEventId = null;
             r.GoogleEtag = null;
             await recordatorios.GuardarDesdeGoogleAsync(r);
@@ -85,11 +89,23 @@ public sealed class CalendarioAcordateSync(IClienteGoogle cliente, IRepositorio<
         var todos = await repo.ObtenerTodosAsync();
         foreach (var e in eventos)
         {
-            var r = todos.FirstOrDefault(x => x.GoogleEventId == e.Id)
-                    ?? (e.AcordateId is { } id ? todos.FirstOrDefault(x => x.Id == id && x.GoogleEventId is null) : null);
-            if (r is null) continue;
-            if (ConciliadorGoogle.Aplicar(r, e, Ahora) != ResultadoRemoto.Ignorado)
-                await recordatorios.GuardarDesdeGoogleAsync(r);
+            if (todos.FirstOrDefault(x => x.GoogleEventId == e.Id) is { } enlazado)
+            {
+                // Copia fresca: el usuario pudo haberlo cambiado mientras se esperaba a Google.
+                if (await repo.ObtenerAsync(enlazado.Id) is not { } r || r.GoogleEventId != e.Id) continue;
+                if (ConciliadorGoogle.Aplicar(r, e, Ahora) != ResultadoRemoto.Ignorado)
+                    await recordatorios.GuardarDesdeGoogleAsync(r);
+            }
+            else if (e.AcordateId is { } id && !e.Cancelado && !e.EsOcurrencia
+                     && await repo.ObtenerAsync(id) is { GoogleEventId: null, EnviarAGoogle: true } sinEnlace)
+            {
+                // Un evento de Acordate que el recordatorio no conoce (se perdió la respuesta, o se reconectó): solo se enlaza.
+                // No se toca nada más: si el recordatorio tiene cambios, salen en el próximo envío. Un borrado nunca se aplica por acá.
+                sinEnlace.GoogleEventId = e.Id;
+                sinEnlace.GoogleEtag = e.Etag;
+                await recordatorios.GuardarDesdeGoogleAsync(sinEnlace);
+                todos = await repo.ObtenerTodosAsync();
+            }
         }
 
         await cfg.ActualizarAsync(c => c with { SyncTokenAcordate = token });
@@ -106,27 +122,39 @@ public sealed class CalendarioAcordateSync(IClienteGoogle cliente, IRepositorio<
 
     private async Task MandarAsync(string calendario)
     {
-        foreach (var r in (await repo.ObtenerTodosAsync()).Where(Pendiente).ToList())
+        foreach (var pendiente in (await repo.ObtenerTodosAsync()).Where(Pendiente).Select(r => r.Id).ToList())
         {
-            var deseado = MapeoRecordatorio.Deseado(r);
+            if (await repo.ObtenerAsync(pendiente) is not { } enviado || !Pendiente(enviado)) continue;
+            // La versión que se manda: lo que el usuario cambie mientras se espera a Google queda pendiente para la próxima.
+            var version = enviado.ActualizadoEn;
+            var deseado = MapeoRecordatorio.Deseado(enviado);
+
+            string? eventoId = null, etag = null;
             if (deseado is null)
             {
-                if (r.GoogleEventId is { } viejo) await cliente.BorrarEventoAsync(calendario, viejo);
-                r.GoogleEventId = null;
-                r.GoogleEtag = null;
+                if (enviado.GoogleEventId is { } viejo) await cliente.BorrarEventoAsync(calendario, viejo);
             }
             else
             {
-                var remoto = r.GoogleEventId is { } id
+                var remoto = enviado.GoogleEventId is { } id
                     ? await ReemplazarOCrearAsync(calendario, id, deseado)
                     : await cliente.CrearEventoAsync(calendario, deseado);
-                r.GoogleEventId = remoto.Id;
-                r.GoogleEtag = remoto.Etag;
+                (eventoId, etag) = (remoto.Id, remoto.Etag);
+            }
+
+            if (await repo.ObtenerAsync(pendiente) is not { } fresco)
+            {
+                // Se borró mientras tanto: el evento recién creado o actualizado también se tiene que ir.
+                if (eventoId is not null)
+                    await cfg.ActualizarAsync(c => c with { EventosGoogleABorrar = [.. c.EventosGoogleABorrar, eventoId] });
+                continue;
             }
 
             // Uno por uno: si se corta a mitad, lo ya mandado no se repite.
-            r.UltimaSync = r.ActualizadoEn = Ahora;
-            await recordatorios.GuardarDesdeGoogleAsync(r);
+            fresco.GoogleEventId = eventoId;
+            fresco.GoogleEtag = etag;
+            fresco.UltimaSync = version;
+            await recordatorios.GuardarDesdeGoogleAsync(fresco);
         }
     }
 

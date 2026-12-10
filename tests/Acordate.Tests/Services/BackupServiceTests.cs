@@ -126,4 +126,23 @@ public class BackupServiceTests
 
         Assert.Contains("\"version\": 1", json);
     }
+
+    [Fact]
+    public async Task Importar_OlvidaLaSincronizacionConGoogle()
+    {
+        var r = RecordatorioFactory.Crear(TipoRecordatorio.Importante, "Banco", DateTime.Now);
+        r.GoogleEventId = "ev1";
+        r.GoogleEtag = "e1";
+        r.UltimaSync = DateTime.Now;
+        await _recordatorios.GuardarAsync(r);
+        await _cfg.ActualizarAsync(c => c with { CalendarioAcordateId = "cal", SyncTokenAcordate = "s1", EventosGoogleABorrar = ["ev0"] });
+        var json = await _backup.ExportarAsync();
+
+        await _backup.ImportarAsync(json);
+
+        var importado = Assert.Single(await _recordatorios.ObtenerTodosAsync());
+        Assert.Equal(((string?)null, (string?)null, (DateTime?)null), (importado.GoogleEventId, importado.GoogleEtag, importado.UltimaSync));
+        Assert.Equal(((string?)null, (string?)null), (_cfg.Actual.CalendarioAcordateId, _cfg.Actual.SyncTokenAcordate));
+        Assert.Empty(_cfg.Actual.EventosGoogleABorrar);
+    }
 }

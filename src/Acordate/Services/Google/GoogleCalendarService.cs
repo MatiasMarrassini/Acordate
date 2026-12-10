@@ -207,13 +207,23 @@ public sealed class GoogleCalendarService(IClienteGoogle cliente, IRepositorio<E
         catch (ErrorGoogle e)
         {
             // El caché queda como estaba: se siguen viendo los últimos eventos traídos.
-            MensajeError = e.Status is { } s ? $"Google respondió {s}" : "Sin conexión con Google";
+            MensajeError = e.Status switch
+            {
+                null => "Sin conexión con Google",
+                // Típicamente, en la pantalla de Google se destildó el permiso para escribir en el calendario.
+                403 => "Google no dio permiso para escribir en tu calendario. Desconectá y volvé a conectar aceptando todos los permisos.",
+                { } s => $"Google respondió {s}",
+            };
             Cambiar(EstadoGoogle.Error);
         }
         finally
         {
             _sincronizando = false;
-            if (propio is not null) Pendientes = await propio.PendientesAsync();
+            if (propio is not null)
+            {
+                Pendientes = await propio.PendientesAsync();
+                Cambio?.Invoke();
+            }
         }
     }
 

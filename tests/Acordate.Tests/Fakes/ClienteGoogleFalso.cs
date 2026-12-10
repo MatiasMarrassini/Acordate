@@ -67,6 +67,8 @@ public sealed class ClienteGoogleFalso(TimeProvider tiempo, bool configurado = t
     public ErrorGoogle? ErrorEscritura { get; set; }
     /// <summary>Cuántas escrituras salen bien antes de lanzar <see cref="ErrorEscritura"/>.</summary>
     public int EscriturasAntesDelError { get; set; }
+    /// <summary>Corre en medio de cada escritura, como si el usuario hiciera algo mientras se espera a Google.</summary>
+    public Action? AlEscribir { get; set; }
     /// <summary>Se lanza una vez, en la próxima llamada a CambiosAsync.</summary>
     public ErrorGoogle? ErrorCambios { get; set; }
     /// <summary>Si es true, reemplazar un evento que no está en Escritos responde 404.</summary>
@@ -128,6 +130,7 @@ public sealed class ClienteGoogleFalso(TimeProvider tiempo, bool configurado = t
             else { ErrorEscritura = null; throw error; }
         }
         Escrituras++;
+        AlEscribir?.Invoke();
     }
 
     private EventoRemoto Remoto(string id, EventoGoogleDeseado e) =>

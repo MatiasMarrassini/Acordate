@@ -258,4 +258,96 @@ public class CalendarioAcordateSyncTests
         Assert.NotEqual(viejo, CalId);
         Assert.Equal("Banco", _cliente.Escritos[CalId][R(r.Id).GoogleEventId!].Titulo);
     }
+
+    // ---- Revisión final ----
+
+    [Fact]
+    public async Task DesactivarEnviar_ElEcoDelBorrado_NoArchiva()
+    {
+        var r = await Importante();
+        await Sync();
+        var id = R(r.Id).GoogleEventId!;
+        Despues();
+        var editado = R(r.Id);
+        editado.EnviarAGoogle = false;
+        await _recordatorios.GuardarAsync(editado);
+        await Sync();
+        // Google devuelve el borrado que hizo Acordate, con el acordateId.
+        _cliente.CambiosPendientes.Enqueue(([new EventoRemoto(id, "e9", true, "Banco", null, null, false, false, _tiempo.GetLocalNow().DateTime, r.Id)], "s9"));
+
+        await Sync();
+
+        Assert.False(R(r.Id).Archivado);
+    }
+
+    [Fact]
+    public async Task EdicionDuranteElEnvio_NoSePierde()
+    {
+        var r = await Importante();
+        _cliente.AlEscribir = () =>
+        {
+            _cliente.AlEscribir = null;
+            Despues();
+            var e = R(r.Id);
+            e.Titulo = "Banco editado";
+            _recordatorios.GuardarAsync(e).GetAwaiter().GetResult();
+        };
+
+        await Sync();
+        Assert.Equal("Banco editado", R(r.Id).Titulo);
+        Assert.True(CalendarioAcordateSync.Pendiente(R(r.Id)));
+
+        await Sync();
+        Assert.Equal("Banco editado", _cliente.Escritos[CalId][R(r.Id).GoogleEventId!].Titulo);
+    }
+
+    [Fact]
+    public async Task BorrarDuranteElEnvio_BorraElEventoCreado()
+    {
+        var r = await Importante();
+        _cliente.AlEscribir = () =>
+        {
+            _cliente.AlEscribir = null;
+            _recordatorios.BorrarDefinitivoAsync(r.Id).GetAwaiter().GetResult();
+        };
+
+        await Sync();
+        Assert.Empty(await _repo.ObtenerTodosAsync());
+
+        await Sync();
+        Assert.Empty(_cliente.Escritos[CalId]);
+    }
+
+    [Fact]
+    public async Task RespuestaPerdida_AlTraerLoEnlazaSinDuplicar()
+    {
+        var r = await Importante();
+        await Sync();
+        var g = R(r.Id);
+        var id = g.GoogleEventId!;
+        // Google lo creó, pero la respuesta no llegó: el recordatorio quedó sin id.
+        g.GoogleEventId = null;
+        g.GoogleEtag = null;
+        await _repo.GuardarAsync(g);
+        _cliente.CambiosPendientes.Enqueue(([new EventoRemoto(id, "e1", false, "Banco", g.Fecha, g.Hora, false, false, _tiempo.GetLocalNow().DateTime, r.Id)], "s9"));
+
+        await Sync();
+
+        Assert.Single(_cliente.Escritos[CalId]);
+        Assert.Equal(id, R(r.Id).GoogleEventId);
+    }
+
+    [Fact]
+    public async Task ReconectarConOtraCuenta_VuelveAMandarTodo()
+    {
+        var r = await Importante();
+        await Sync();
+        // Desconectar olvida el calendario y el token; la otra cuenta no tiene ningún «Acordate».
+        await _cfg.ActualizarAsync(c => c with { CalendarioAcordateId = null, SyncTokenAcordate = null });
+
+        await Sync();
+
+        Assert.Equal(2, _cliente.CalendariosCreados);
+        Assert.Equal("Banco", _cliente.Escritos[CalId][R(r.Id).GoogleEventId!].Titulo);
+    }
 }

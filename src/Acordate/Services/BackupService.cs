@@ -55,6 +55,10 @@ public sealed class BackupService(
             r.Historial ??= [];
             r.DiasCompletados ??= [];
             r.Titulo ??= "";
+            // Los datos de Google de un backup pueden estar viejos: se olvidan y la próxima sincronización los vuelve a enlazar.
+            r.GoogleEventId = null;
+            r.GoogleEtag = null;
+            r.UltimaSync = null;
         }
 
         ids.Clear();
@@ -70,7 +74,7 @@ public sealed class BackupService(
         {
             Recordatorios = nuevosRecordatorios,
             Notas = nuevasNotas,
-            Configuracion = backup.Configuracion ?? new Configuracion(),
+            Configuracion = (backup.Configuracion ?? new Configuracion()) with { CalendarioAcordateId = null, SyncTokenAcordate = null, EventosGoogleABorrar = [] },
         }, null);
     }
 

@@ -37,6 +37,7 @@ public class ConciliadorGoogleTests
     public void Remoto_MasViejo_GanaLoLocal()
     {
         var r = Local();
+        r.UltimaSync = r.ActualizadoEn.AddMinutes(-30);   // hay un cambio local sin mandar
         Assert.Equal(ResultadoRemoto.Ignorado, ConciliadorGoogle.Aplicar(r, Remoto(hora: 9), Ahora));
         Assert.Equal("Banco", r.Titulo);
     }
@@ -107,5 +108,14 @@ public class ConciliadorGoogleTests
         var r = Local();
         ConciliadorGoogle.Aplicar(r, Remoto(), Ahora);
         Assert.Equal((Ahora, (DateTime?)Ahora), (r.ActualizadoEn, r.UltimaSync));
+    }
+
+    [Fact]
+    public void Remoto_SinCambiosLocales_GanaGoogleAunqueSuHoraSeaAnterior()
+    {
+        // El reloj de la PC adelanta: el "updated" de Google queda antes que el ActualizadoEn local.
+        var r = Local();
+        Assert.Equal(ResultadoRemoto.Actualizado, ConciliadorGoogle.Aplicar(r, Remoto(hora: 9), Ahora));
+        Assert.Equal("Banco 2", r.Titulo);
     }
 }

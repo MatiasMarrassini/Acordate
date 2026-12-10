@@ -241,6 +241,36 @@ public class GoogleCalendarServiceTests
         Assert.Equal(EstadoGoogle.Error, svc.Estado);
         Assert.Equal(1, svc.Pendientes);
     }
+
+    [Fact]
+    public async Task Pendientes_YaEstanAlAvisarElCambio()
+    {
+        var repo = new RepositorioEnMemoria<Recordatorio>();
+        var recordatorios = new RecordatoriosService(repo, _cfg, _tiempo);
+        var svc = new GoogleCalendarService(_cliente, _cache, _cfg, _tiempo, new CalendarioAcordateSync(_cliente, repo, recordatorios, _cfg, _tiempo));
+        await svc.ConectarAsync();
+        _tiempo.Advance(TimeSpan.FromMinutes(1));
+        await recordatorios.CrearAsync(RecordatorioFactory.Crear(TipoRecordatorio.Importante, "Banco", _tiempo.GetLocalNow().DateTime));
+        var vistos = new List<int>();
+        svc.Cambio += () => vistos.Add(svc.Pendientes);
+
+        _cliente.ErrorEscritura = new ErrorGoogle(null, "sin red");
+        await svc.SincronizarAsync();
+        Assert.Equal(1, vistos[^1]);
+
+        await svc.SincronizarAsync();
+        Assert.Equal(0, vistos[^1]);
+    }
+
+    [Fact]
+    public async Task Error403_DiceQueFaltaPermiso()
+    {
+        await _svc.ConectarAsync();
+        _cliente.ErrorSiguiente = new ErrorGoogle(403, "Forbidden");
+        await _svc.SincronizarAsync();
+        Assert.Equal(EstadoGoogle.Error, _svc.Estado);
+        Assert.Equal("Google no dio permiso para escribir en tu calendario. Desconectá y volvé a conectar aceptando todos los permisos.", _svc.MensajeError);
+    }
 }
 
 /// <summary>Repositorio en memoria que cuenta las escrituras de a una (guardar/borrar) frente al reemplazo atómico.</summary>
