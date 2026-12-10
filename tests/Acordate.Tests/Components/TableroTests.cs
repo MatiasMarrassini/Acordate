@@ -1,3 +1,5 @@
+using Acordate.Services.Google;
+using Acordate.Tests.Fakes;
 using Acordate.Components.Recordatorios;
 using Acordate.Models;
 using Acordate.Services;
@@ -21,6 +23,7 @@ public class TableroTests : MudBunitContext
         var tiempo = new FakeTimeProvider(new DateTimeOffset(Ahora, TimeSpan.Zero));
         Services.AddSingleton<TimeProvider>(tiempo);
         Services.AddSingleton(new RecordatoriosService(_repo, cfg, tiempo));
+        Services.AddSingleton(new GoogleCalendarService(new ClienteGoogleFalso(tiempo, configurado: false), new RepositorioEnMemoria<EventoExterno>(), cfg, tiempo));
     }
 
     private Recordatorio Card(string titulo, EstadoTablero estado, int orden, TipoRecordatorio tipo = TipoRecordatorio.General)

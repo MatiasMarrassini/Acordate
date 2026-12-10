@@ -3,6 +3,7 @@
 @inject RecordatoriosService Svc
 @inject ConfiguracionService Cfg
 @inject TimeProvider Tiempo
+@inject Acordate.Services.Google.GoogleCalendarService Google
 
 <MudDialog>
     <DialogContent>
@@ -111,8 +112,16 @@
                 </div>
 
                 <div>
-                    <MudSwitch T="bool" Value="false" Disabled Label="Enviar a Google Calendar" data-test="google" />
-                    <p class="ayuda">Disponible cuando conectes Google (próximamente).</p>
+                    @if (Google.Estado == Acordate.Services.Google.EstadoGoogle.SinConfigurar)
+                    {
+                        <MudSwitch T="bool" Value="false" Disabled Label="Enviar a Google Calendar" data-test="google" />
+                        <p class="ayuda">Disponible cuando conectes Google en Configuración → Integraciones.</p>
+                    }
+                    else
+                    {
+                        <MudSwitch T="bool" @bind-Value="_r.EnviarAGoogle" Label="Enviar a Google Calendar" Color="Color.Primary" data-test="google" />
+                        <p class="ayuda">Se agrega al calendario «Acordate» de tu Google. Solo se mandan los que tienen fecha.</p>
+                    }
                 </div>
 
                 @if (Id is not null)

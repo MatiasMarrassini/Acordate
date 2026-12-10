@@ -1,7 +1,11 @@
 using Acordate.Components.Recordatorios;
 using Acordate.Models;
 using Acordate.Services;
+using Acordate.Services.Google;
+using Acordate.Tests.Fakes;
+using Acordate.Tests.Services;
 using Acordate.Storage;
+using AngleSharp.Dom;
 using Bunit;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,15 +19,19 @@ public class DialogoRecordatorioTests : MudBunitContext
     private static readonly DateTime Ahora = new(2026, 12, 9, 10, 0, 0);
     private readonly RepositorioEnMemoria<Recordatorio> _repo = new();
     private readonly IRenderedComponent<MudDialogProvider> _provider;
+    private readonly ConfiguracionService _cfg = new(new AlmacenConfiguracionEnMemoria());
+    private readonly FakeTimeProvider _tiempo = new(new DateTimeOffset(Ahora, TimeSpan.Zero));
 
     public DialogoRecordatorioTests()
     {
-        var cfg = new ConfiguracionService(new AlmacenConfiguracionEnMemoria());
+        var cfg = _cfg;
         cfg.InicializarAsync().GetAwaiter().GetResult();
-        var tiempo = new FakeTimeProvider(new DateTimeOffset(Ahora, TimeSpan.Zero));
+        var tiempo = _tiempo;
         Services.AddSingleton<TimeProvider>(tiempo);
         Services.AddSingleton(cfg);
         Services.AddSingleton(new RecordatoriosService(_repo, cfg, tiempo));
+        // Google con Client ID (desconectado): el switch "Enviar a Google" se puede usar.
+        Services.AddSingleton(new GoogleCalendarService(new ClienteGoogleFalso(tiempo), new RepositorioEnMemoria<EventoExterno>(), cfg, tiempo));
         Render<MudPopoverProvider>();
         _provider = Render<MudDialogProvider>();
     }
@@ -151,5 +159,65 @@ public class DialogoRecordatorioTests : MudBunitContext
         var guardado = (await _repo.ObtenerAsync(r.Id))!;
         Assert.Equal(TipoRecordatorio.General, guardado.Tipo);
         Assert.Equal(Importancia.Urgente, guardado.Importancia);
+    }
+
+    // ---- Fase 6b: enviar a Google ----
+
+    private sealed class OtroContexto : MudBunitContext;
+
+    private static IElement? SwitchGoogle(IRenderedComponent<MudDialogProvider> p) =>
+        p.FindAll("input[data-test=google], [data-test=google] input").FirstOrDefault();
+
+    [Fact]
+    public async Task Dialogo_SinClientId_SwitchGoogleDeshabilitado()
+    {
+        var otro = new OtroContexto();
+        otro.Services.AddSingleton<TimeProvider>(_tiempo);
+        otro.Services.AddSingleton(_cfg);
+        otro.Services.AddSingleton(new RecordatoriosService(new RepositorioEnMemoria<Recordatorio>(), _cfg, _tiempo));
+        otro.Services.AddSingleton(new GoogleCalendarService(new ClienteGoogleFalso(_tiempo, configurado: false), new RepositorioEnMemoria<EventoExterno>(), _cfg, _tiempo));
+        otro.Render<MudPopoverProvider>();
+        var provider = otro.Render<MudDialogProvider>();
+        var dialogos = otro.Services.GetRequiredService<IDialogService>();
+        _ = provider.InvokeAsync(() => AbrirRecordatorio.NuevoAsync(dialogos, TipoRecordatorio.Importante));
+        provider.WaitForElement("input[data-test=titulo]");
+
+        Assert.True(SwitchGoogle(provider)!.HasAttribute("disabled"));
+        Assert.Contains("Disponible cuando conectes Google en Configuración → Integraciones.", provider.Markup);
+        await ((IAsyncLifetime)otro).DisposeAsync();
+    }
+
+    [Fact]
+    public void Dialogo_Conectado_ImportanteNuevo_SwitchGoogleActivado()
+    {
+        _ = AbrirNuevo(TipoRecordatorio.Importante);
+        var sw = SwitchGoogle(_provider)!;
+        Assert.False(sw.HasAttribute("disabled"));
+        Assert.True(sw.HasAttribute("checked") || ((AngleSharp.Html.Dom.IHtmlInputElement)sw).IsChecked);
+        Assert.Contains("Se agrega al calendario «Acordate» de tu Google. Solo se mandan los que tienen fecha.", _provider.Markup);
+    }
+
+    [Fact]
+    public async Task Dialogo_DestildarGoogle_GuardaEnviarAGoogleFalse()
+    {
+        var tarea = AbrirNuevo(TipoRecordatorio.Importante);
+        _provider.Find("input[data-test=titulo]").Change("Comida perro");
+        SwitchGoogle(_provider)!.Change(false);
+        Click("guardar");
+
+        Assert.True(await tarea);
+        Assert.False(Assert.Single(await _repo.ObtenerTodosAsync()).EnviarAGoogle);
+    }
+
+    [Fact]
+    public void Card_ConEventoEnGoogle_MuestraIcono()
+    {
+        var r = RecordatorioFactory.Crear(TipoRecordatorio.Importante, "Banco", Ahora);
+        var sin = Render<CardRecordatorio>(p => p.Add(c => c.Recordatorio, r).Add(c => c.Hoy, new DateOnly(2026, 12, 9)));
+        Assert.Empty(sin.FindAll("[data-test=en-google]"));
+
+        r.GoogleEventId = "ev1";
+        var con = Render<CardRecordatorio>(p => p.Add(c => c.Recordatorio, r).Add(c => c.Hoy, new DateOnly(2026, 12, 9)));
+        Assert.Single(con.FindAll("[data-test=en-google]"));
     }
 }

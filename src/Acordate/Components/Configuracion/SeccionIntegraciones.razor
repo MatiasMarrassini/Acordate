@@ -17,7 +17,7 @@
 
         case EstadoGoogle.Desconectado:
         case EstadoGoogle.Conectando:
-            <p class="ayuda">Conectá tu cuenta para ver tus eventos de Google en el Inicio y el Calendario. Acordate solo los lee.</p>
+            <p class="ayuda">Conectá tu cuenta para ver tus eventos de Google en el Inicio y el Calendario, y mandar tus recordatorios a un calendario «Acordate».</p>
             <div>
                 <button type="button" class="opcion" data-test="conectar-google" disabled="@(Google.Estado == EstadoGoogle.Conectando)"
                         @onclick="() => Google.ConectarAsync()">
@@ -41,6 +41,11 @@
             @if (Google.Estado == EstadoGoogle.Error)
             {
                 <p class="mal" data-test="error-google">@Google.MensajeError</p>
+            }
+            <p class="ayuda">Tus recordatorios marcados «Enviar a Google» van al calendario «Acordate».</p>
+            @if (Google.Pendientes > 0)
+            {
+                <p class="ayuda" data-test="pendientes-google">@(Google.Pendientes == 1 ? "1 cambio sin mandar todavía." : $"{Google.Pendientes} cambios sin mandar todavía.")</p>
             }
             <p class="ayuda">Elegí qué calendarios querés ver. Sus eventos son de solo lectura.</p>
             <div class="calendarios">
