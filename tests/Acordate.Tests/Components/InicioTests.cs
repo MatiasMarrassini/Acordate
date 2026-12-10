@@ -1,3 +1,5 @@
+using Acordate.Services.Google;
+using Acordate.Tests.Fakes;
 using Acordate.Components.Calendario;
 using Acordate.Components.Inicio;
 using Acordate.Models;
@@ -25,6 +27,7 @@ public class InicioTests : MudBunitContext
         _cfg.InicializarAsync().GetAwaiter().GetResult();
         _svc = new RecordatoriosService(_repo, _cfg, _tiempo);
         Services.AddSingleton<TimeProvider>(_tiempo);
+        Services.AddSingleton(new GoogleCalendarService(new ClienteGoogleFalso(_tiempo, configurado: false), new RepositorioEnMemoria<EventoExterno>(), _cfg, _tiempo));
         Services.AddSingleton(_cfg);
         Services.AddSingleton(_svc);
         Render<MudPopoverProvider>();

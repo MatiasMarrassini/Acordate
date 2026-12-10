@@ -1,6 +1,6 @@
-// Acceso a IndexedDB para Acordate. Base "acordate", versión 1.
+// Acceso a IndexedDB para Acordate. Base "acordate", versión 2 (v2 suma "eventos": caché de Google).
 const NOMBRE_DB = "acordate";
-const VERSION_DB = 1;
+const VERSION_DB = 2;
 const CLAVE_CONFIG = "app";
 
 let dbPromise = null;
@@ -14,6 +14,7 @@ function abrir() {
                 if (!db.objectStoreNames.contains("recordatorios")) db.createObjectStore("recordatorios", { keyPath: "id" });
                 if (!db.objectStoreNames.contains("notas")) db.createObjectStore("notas", { keyPath: "id" });
                 if (!db.objectStoreNames.contains("config")) db.createObjectStore("config");
+                if (!db.objectStoreNames.contains("eventos")) db.createObjectStore("eventos", { keyPath: "id" });
             };
             req.onblocked = () => {
                 dbPromise = null;

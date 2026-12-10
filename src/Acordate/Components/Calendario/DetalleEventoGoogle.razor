@@ -1,0 +1,46 @@
+@using Acordate.Services
+
+<MudDialog>
+    <DialogContent>
+        <div class="detalle">
+            <div class="calendario">
+                <span class="punto" style="background:@(Evento.Color ?? "var(--ac-texto2)")"></span>
+                <span>@(NombreCalendario ?? "Google Calendar")</span>
+            </div>
+            <div class="cuando" data-test="cuando">@Cuando</div>
+            @if (!string.IsNullOrWhiteSpace(Evento.Ubicacion))
+            {
+                <div class="lugar"><MudIcon Icon="@Icons.Material.Outlined.Place" Size="Size.Small" /> @Evento.Ubicacion</div>
+            }
+            @if (!string.IsNullOrWhiteSpace(Evento.Enlace))
+            {
+                <a href="@Evento.Enlace" target="_blank" rel="noopener" data-test="abrir-en-google">Abrir en Google Calendar</a>
+            }
+            <p class="ayuda">Los eventos de Google se ven acá, pero se editan en Google Calendar.</p>
+        </div>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => MudDialog.Cancel()">Cerrar</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" data-test="crear-desde-evento"
+                   OnClick="() => MudDialog.Close(DialogResult.Ok(true))">Crear recordatorio a partir de este evento</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] public IMudDialogInstance MudDialog { get; set; } = default!;
+    [Parameter, EditorRequired] public EventoExterno Evento { get; set; } = default!;
+    [Parameter] public string? NombreCalendario { get; set; }
+    [Parameter] public DateOnly Hoy { get; set; }
+
+    private string Cuando
+    {
+        get
+        {
+            if (Evento.PrimerDia != Evento.UltimoDia)
+                return $"{PresentacionRecordatorio.TextoFecha(Evento.PrimerDia, Evento.TodoElDia ? null : TimeOnly.FromDateTime(Evento.Inicio), Hoy)}"
+                       + $" – {PresentacionRecordatorio.TextoFecha(Evento.UltimoDia, Evento.TodoElDia ? null : TimeOnly.FromDateTime(Evento.Fin), Hoy)}";
+            if (Evento.TodoElDia) return $"{PresentacionRecordatorio.TextoFecha(Evento.PrimerDia, null, Hoy)} · todo el día";
+            return $"{PresentacionRecordatorio.TextoFecha(Evento.PrimerDia, TimeOnly.FromDateTime(Evento.Inicio), Hoy)} – {Evento.Fin:HH:mm}";
+        }
+    }
+}

@@ -15,6 +15,9 @@
     {
         var esteDia = dia;
         var eventos = _eventos.TryGetValue(dia, out var lista) ? lista : [];
+        var externos = _externos.TryGetValue(dia, out var listaExt) ? listaExt : [];
+        var lugarExternos = Math.Max(0, MaxPorCelda - eventos.Count);
+        var total = eventos.Count + externos.Count;
         <div class="celda @(dia == Hoy ? "hoy" : "") @(AlCrear.HasDelegate ? "clickeable" : "") @(_sobre == dia ? "destino" : "")"
              data-dia="@dia.ToString("yyyy-MM-dd")"
              @onclick="() => CrearAsync(esteDia)"
@@ -32,9 +35,16 @@
                      @ondragstart="() => _arrastrado = r" @ondragend="Limpiar"
                      @onclick="() => AlAbrir.InvokeAsync(r.Id)" @onclick:stopPropagation>@r.Titulo</div>
             }
-            @if (eventos.Count > MaxPorCelda)
+            @foreach (var e in externos.Take(lugarExternos))
             {
-                var resto = eventos.Count - MaxPorCelda;
+                var ev = e;
+                <div class="evento externo" data-externo="@e.Id" title="@e.Titulo" draggable="false"
+                     style="border-left:3px solid @(e.Color ?? "var(--ac-texto2)");background:color-mix(in srgb, @(e.Color ?? "var(--ac-texto2)") 20%, transparent)"
+                     @onclick="() => AlAbrirExterno.InvokeAsync(ev)" @onclick:stopPropagation>@e.Titulo</div>
+            }
+            @if (total > MaxPorCelda)
+            {
+                var resto = total - MaxPorCelda;
                 @if (AlVerMas.HasDelegate)
                 {
                     <button type="button" class="mas boton" data-test="ver-mas-@dia.ToString("yyyy-MM-dd")"
@@ -64,13 +74,20 @@
     /// <summary>Soltar un evento en otro día. Sin este callback no se puede arrastrar.</summary>
     [Parameter] public EventCallback<(Guid Id, DateOnly Dia)> AlMover { get; set; }
     [Parameter] public EventCallback<DateOnly> AlVerMas { get; set; }
+    /// <summary>Eventos de Google: solo lectura, con el color de su calendario.</summary>
+    [Parameter] public IReadOnlyList<EventoExterno> Externos { get; set; } = [];
+    [Parameter] public EventCallback<EventoExterno> AlAbrirExterno { get; set; }
 
     private IReadOnlyDictionary<DateOnly, IReadOnlyList<Recordatorio>> _eventos = new Dictionary<DateOnly, IReadOnlyList<Recordatorio>>();
+    private IReadOnlyDictionary<DateOnly, IReadOnlyList<EventoExterno>> _externos = new Dictionary<DateOnly, IReadOnlyList<EventoExterno>>();
     private Recordatorio? _arrastrado;
     private DateOnly? _sobre;
 
-    protected override void OnParametersSet() =>
+    protected override void OnParametersSet()
+    {
         _eventos = AgendaInicio.EventosPorDia(Recordatorios, Rango.Desde, Rango.Hasta, IncluirRutinas);
+        _externos = AgendaInicio.ExternosPorDia(Externos, Rango.Desde, Rango.Hasta);
+    }
 
     /// <summary>Solo se arrastra lo que no se repite: mover una ocurrencia cambiaría toda la serie.</summary>
     private bool Arrastrable(Recordatorio r) =>

@@ -1,3 +1,5 @@
+using Acordate.Services.Google;
+using Acordate.Tests.Fakes;
 using Acordate.Models;
 using Acordate.Services;
 using Acordate.Storage;
@@ -20,7 +22,8 @@ public class TareasPeriodicasTests
         _cfg.InicializarAsync().GetAwaiter().GetResult();
         _notificaciones = new NotificacionesService(_repo, _cfg, _almacen, new NotificadorFalso(), _tiempo);
         _recordatorios = new RecordatoriosService(_repo, _cfg, _tiempo);
-        _tareas = new TareasPeriodicas(_recordatorios, _notificaciones, _tiempo);
+        var google = new GoogleCalendarService(new ClienteGoogleFalso(_tiempo, configurado: false), new RepositorioEnMemoria<EventoExterno>(), _cfg, _tiempo);
+        _tareas = new TareasPeriodicas(_recordatorios, _notificaciones, google, _tiempo);
     }
 
     [Fact]
@@ -68,5 +71,22 @@ public class TareasPeriodicasTests
         _tiempo.Advance(TimeSpan.FromSeconds(60));
 
         Assert.Equal(3, chequeos);
+    }
+
+    [Fact]
+    public async Task Tick_UnaSyncLentaDeGoogle_NoFrenaElReloj()
+    {
+        var cliente = new ClienteGoogleFalso(_tiempo);
+        var google = new GoogleCalendarService(cliente, new RepositorioEnMemoria<EventoExterno>(), _cfg, _tiempo);
+        await google.ConectarAsync();
+        _tiempo.Advance(GoogleCalendarService.Intervalo);
+        cliente.Pausa = new TaskCompletionSource();
+        var tareas = new TareasPeriodicas(_recordatorios, _notificaciones, google, _tiempo);
+
+        var tick = tareas.TickAsync();
+
+        Assert.True(tick.IsCompleted);
+        cliente.Pausa.SetResult();
+        await tick;
     }
 }

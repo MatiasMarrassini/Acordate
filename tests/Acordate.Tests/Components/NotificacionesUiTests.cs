@@ -1,3 +1,5 @@
+using Acordate.Services.Google;
+using Acordate.Tests.Fakes;
 using Acordate.Components;
 using Acordate.Components.Configuracion;
 using Acordate.Models;
@@ -27,6 +29,7 @@ public class NotificacionesUiTests : MudBunitContext
         Services.AddSingleton(cfg);
         Services.AddSingleton<INotificadorNavegador>(_notificador);
         Services.AddSingleton(_notificaciones);
+        Services.AddSingleton(new GoogleCalendarService(new ClienteGoogleFalso(_tiempo, configurado: false), new RepositorioEnMemoria<EventoExterno>(), cfg, _tiempo));
         Services.AddSingleton(new RecordatoriosService(_repo, cfg, _tiempo));
         Render<MudPopoverProvider>();
         Render<MudDialogProvider>();

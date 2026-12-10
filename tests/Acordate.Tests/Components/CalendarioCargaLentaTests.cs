@@ -1,3 +1,5 @@
+using Acordate.Services.Google;
+using Acordate.Tests.Fakes;
 using Acordate.Models;
 using Acordate.Services;
 using Acordate.Storage;
@@ -28,6 +30,7 @@ public class CalendarioCargaLentaTests : MudBunitContext
         cfg.InicializarAsync().GetAwaiter().GetResult();
         var tiempo = new FakeTimeProvider(new DateTimeOffset(2026, 12, 9, 10, 0, 0, TimeSpan.Zero));
         Services.AddSingleton<TimeProvider>(tiempo);
+        Services.AddSingleton(new GoogleCalendarService(new ClienteGoogleFalso(tiempo, configurado: false), new RepositorioEnMemoria<EventoExterno>(), cfg, tiempo));
         Services.AddSingleton(cfg);
         Services.AddSingleton(new RecordatoriosService(new RepositorioLento(new RepositorioEnMemoria<Recordatorio>(), _datos.Task), cfg, tiempo));
     }

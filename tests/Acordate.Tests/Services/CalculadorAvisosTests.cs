@@ -108,4 +108,28 @@ public class CalculadorAvisosTests
 
         Assert.Equal([T(8, 8, 0), T(9, 8, 0), T(10, 8, 0)], avisos.Select(a => a.Momento));
     }
+
+    // ---- Eventos de Google ----
+
+    private static EventoExterno Externo(string titulo, DateTime inicio, bool todoElDia = false) =>
+        new() { Id = EventoExterno.IdPara("c", titulo), GoogleId = titulo, CalendarioId = "c", Titulo = titulo,
+                Inicio = inicio, Fin = todoElDia ? inicio.AddDays(1) : inicio.AddHours(1), TodoElDia = todoElDia };
+
+    [Fact]
+    public void CalcularExternos_DiezMinutosAntes_SoloConHora()
+    {
+        var avisos = CalculadorAvisos.CalcularExternos(
+            [Externo("Dentista", T(9, 15, 0)), Externo("Feriado", T(9, 0, 0), todoElDia: true)],
+            T(9, 14, 0), T(9, 14, 55), new HashSet<string>());
+        var a = Assert.Single(avisos);
+        Assert.Equal((T(9, 14, 50), "Dentista", true), (a.Momento, a.Titulo, a.Externo));
+    }
+
+    [Fact]
+    public void CalcularExternos_YaAvisado_NoRepite()
+    {
+        var e = Externo("Dentista", T(9, 15, 0));
+        var clave = $"{e.Id}:2026-12-09";
+        Assert.Empty(CalculadorAvisos.CalcularExternos([e], T(9, 14, 0), T(9, 14, 55), new HashSet<string> { clave }));
+    }
 }

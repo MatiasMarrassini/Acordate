@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using Acordate;
 using Acordate.Models;
 using Acordate.Services;
+using Acordate.Services.Google;
 using Acordate.Storage;
 using MudBlazor.Services;
 
@@ -16,6 +17,8 @@ builder.Services.AddSingleton<IRepositorio<Recordatorio>>(sp =>
     new RepositorioIndexedDb<Recordatorio>(sp.GetRequiredService<ModuloDb>(), "recordatorios"));
 builder.Services.AddSingleton<IRepositorio<Nota>>(sp =>
     new RepositorioIndexedDb<Nota>(sp.GetRequiredService<ModuloDb>(), "notas"));
+builder.Services.AddSingleton<IRepositorio<EventoExterno>>(sp =>
+    new RepositorioIndexedDb<EventoExterno>(sp.GetRequiredService<ModuloDb>(), "eventos"));
 builder.Services.AddSingleton<IAlmacenConfiguracion, AlmacenConfiguracionIndexedDb>();
 
 // Servicios
@@ -32,10 +35,22 @@ builder.Services.AddSingleton<NotasService>();
 builder.Services.AddSingleton<IAlmacenEstadoAvisos, AlmacenEstadoAvisosIndexedDb>();
 builder.Services.AddSingleton<INotificadorNavegador, NotificadorJs>();
 builder.Services.AddSingleton<NotificacionesService>();
+// Google es lo único que usa HttpClient: si no contesta en 20 s, se da por sin conexión.
+builder.Services.AddSingleton(new HttpClient { Timeout = TimeSpan.FromSeconds(20) });
+builder.Services.AddSingleton<IClienteGoogle, ClienteGoogle>();
+builder.Services.AddSingleton<GoogleCalendarService>();
 builder.Services.AddSingleton<TareasPeriodicas>();
 
 var host = builder.Build();
 await host.Services.GetRequiredService<ConfiguracionService>().InicializarAsync();
 await host.Services.GetRequiredService<TemaService>().InicializarAsync();
+_ = IniciarGoogleAsync(host.Services.GetRequiredService<GoogleCalendarService>());
 host.Services.GetRequiredService<TareasPeriodicas>().Iniciar();
 await host.RunAsync();
+
+// Google no puede frenar el arranque: si falla, la app sigue 100% local.
+static async Task IniciarGoogleAsync(GoogleCalendarService google)
+{
+    try { await google.IniciarAsync(); }
+    catch (Exception e) { Console.Error.WriteLine($"Acordate: no se pudo iniciar Google: {e.Message}"); }
+}

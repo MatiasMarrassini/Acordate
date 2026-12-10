@@ -1,4 +1,5 @@
 using Acordate.Models;
+using Acordate.Services.Google;
 using Acordate.Storage;
 
 namespace Acordate.Services;
@@ -13,7 +14,8 @@ public sealed class NotificacionesService(
     ConfiguracionService cfg,
     IAlmacenEstadoAvisos almacen,
     INotificadorNavegador notificador,
-    TimeProvider tiempo)
+    TimeProvider tiempo,
+    GoogleCalendarService? google = null)
 {
     public static readonly TimeSpan MargenAtrasado = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan MaximoHaciaAtras = TimeSpan.FromDays(7);
@@ -42,6 +44,8 @@ public sealed class NotificacionesService(
 
         var desde = ultimo > ahora - MaximoHaciaAtras ? ultimo : ahora - MaximoHaciaAtras;
         var avisos = CalculadorAvisos.Calcular(await repo.ObtenerTodosAsync(), desde, ahora, cfg.Actual, estado.Avisados);
+        if (google is not null && cfg.Actual.AvisarEventosGoogle)
+            avisos = [.. avisos.Concat(CalculadorAvisos.CalcularExternos(await google.EventosAsync(), desde, ahora, estado.Avisados)).OrderBy(a => a.Momento)];
 
         if (avisos.Count > 0)
         {
@@ -66,7 +70,8 @@ public sealed class NotificacionesService(
         var atrasados = avisos.Where(a => a.Momento < ahora - MargenAtrasado).ToList();
         foreach (var a in avisos.Except(atrasados))
             await notificador.MostrarAsync(
-                $"{PresentacionRecordatorio.Marca(a.Importancia)} Acordate: {a.Titulo}", a.Detalle, a.Clave, a.RecordatorioId);
+                a.Externo ? $"📅 Acordate: {a.Titulo}" : $"{PresentacionRecordatorio.Marca(a.Importancia)} Acordate: {a.Titulo}",
+                a.Detalle, a.Clave, a.Externo ? null : a.RecordatorioId);
 
         if (atrasados.Count > 0)
             await notificador.MostrarAsync(

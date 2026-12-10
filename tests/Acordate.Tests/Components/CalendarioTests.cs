@@ -1,6 +1,8 @@
 using Acordate.Components.Calendario;
 using Acordate.Models;
 using Acordate.Services;
+using Acordate.Services.Google;
+using Acordate.Tests.Fakes;
 using Acordate.Storage;
 using Bunit;
 using Microsoft.AspNetCore.Components;
@@ -19,6 +21,9 @@ public class CalendarioTests : MudBunitContext
     private readonly ConfiguracionService _cfg = new(new AlmacenConfiguracionEnMemoria());
     private readonly RecordatoriosService _svc;
     private readonly IRenderedComponent<MudDialogProvider> _dialogos;
+    private readonly RepositorioEnMemoria<EventoExterno> _cacheGoogle = new();
+    private readonly ClienteGoogleFalso _clienteGoogle;
+    private readonly GoogleCalendarService _google;
 
     public CalendarioTests()
     {
@@ -27,6 +32,9 @@ public class CalendarioTests : MudBunitContext
         Services.AddSingleton<TimeProvider>(_tiempo);
         Services.AddSingleton(_cfg);
         Services.AddSingleton(_svc);
+        _clienteGoogle = new ClienteGoogleFalso(_tiempo);
+        _google = new GoogleCalendarService(_clienteGoogle, _cacheGoogle, _cfg, _tiempo);
+        Services.AddSingleton(_google);
         Render<MudPopoverProvider>();
         _dialogos = Render<MudDialogProvider>();
     }
@@ -285,5 +293,98 @@ public class CalendarioTests : MudBunitContext
 
         _dialogos.WaitForAssertion(() =>
             Assert.Contains(_dialogos.FindAll(".mud-dialog input"), i => i.GetAttribute("value") == "15/12/2026"));
+    }
+
+    // ---- Eventos de Google ----
+
+    private EventoExterno Externo(string titulo, DateTime inicio, DateTime? fin = null, bool todoElDia = false)
+    {
+        var e = ClienteGoogleFalso.Evento("principal@x", titulo, titulo, inicio, fin, todoElDia, "#9fe1e7");
+        _cacheGoogle.GuardarAsync(e).GetAwaiter().GetResult();
+        return e;
+    }
+
+    private IReadOnlyList<EventoExterno> Externos() => _cacheGoogle.ObtenerTodosAsync().GetAwaiter().GetResult();
+
+    [Fact]
+    public void Grilla_Externos_SeVenConSuColorYNoSonArrastrables()
+    {
+        var e = Externo("Dentista", new(2026, 12, 10, 15, 30, 0));
+        var cut = Grilla(p => p.Add(c => c.Externos, Externos()).Add(c => c.AlMover, _ => { }));
+        var chip = cut.Find($"[data-externo='{e.Id}']");
+        Assert.Contains("#9fe1e7", chip.GetAttribute("style"));
+        Assert.Equal("false", chip.GetAttribute("draggable"));
+    }
+
+    [Fact]
+    public void Grilla_MasCuentaRecordatoriosYExternos()
+    {
+        Guardar("A", new DateOnly(2026, 12, 10));
+        Guardar("B", new DateOnly(2026, 12, 10));
+        Externo("C", new(2026, 12, 10, 9, 0, 0));
+        Externo("D", new(2026, 12, 10, 11, 0, 0));
+        var cut = Grilla(p => p.Add(c => c.Externos, Externos()));
+        Assert.Contains("+1 más", cut.Find(".celda[data-dia='2026-12-10']").TextContent);
+    }
+
+    [Fact]
+    public void Grilla_ClickEnExterno_LlamaAlAbrirExterno_NoAlAbrir()
+    {
+        var e = Externo("Dentista", new(2026, 12, 10, 15, 30, 0));
+        EventoExterno? abierto = null;
+        var abrir = 0;
+        var cut = Grilla(p => p.Add(c => c.Externos, Externos())
+            .Add(c => c.AlAbrirExterno, x => abierto = x)
+            .Add(c => c.AlAbrir, _ => abrir++));
+        cut.Find($"[data-externo='{e.Id}']").Click();
+        Assert.Equal((e.Id, 0), (abierto?.Id ?? Guid.Empty, abrir));
+    }
+
+    [Fact]
+    public void Semana_ExternoConHora_EnSuFranja()
+    {
+        var e = Externo("Dentista", new(2026, 12, 10, 15, 30, 0));
+        var cut = Semana(p => p.Add(c => c.Externos, Externos()));
+        var chip = cut.Find($"[data-externo='{e.Id}']");
+        Assert.Equal("15", chip.ParentElement!.GetAttribute("data-franja"));
+        Assert.Contains("15:30 Dentista", chip.TextContent);
+    }
+
+    [Fact]
+    public void Pagina_DetalleExterno_CrearRecordatorio_PrellenaTituloFechaYHora()
+    {
+        _cfg.ActualizarAsync(c => c with { CalendariosGoogle = ["principal@x"] }).GetAwaiter().GetResult();
+        var e = Externo("Dentista", new(2026, 12, 10, 15, 30, 0));
+        var cut = Pagina();
+
+        cut.WaitForElement($"[data-externo='{e.Id}']").Click();
+        _dialogos.WaitForElement("[data-test=crear-desde-evento]").Click();
+
+        _dialogos.WaitForAssertion(() =>
+        {
+            var valores = _dialogos.FindAll(".mud-dialog input").Select(i => i.GetAttribute("value")).ToList();
+            Assert.Contains("Dentista", valores);
+            Assert.Contains("10/12/2026", valores);
+            Assert.Contains("15:30", valores);
+        });
+    }
+
+    [Fact]
+    public void Pagina_SesionDeGoogleVencida_AvisaYReconectaConUnClic()
+    {
+        _cfg.ActualizarAsync(c => c with { GoogleConectado = true, CalendariosGoogle = ["principal@x"] }).GetAwaiter().GetResult();
+        _clienteGoogle.RespuestaToken = false;
+        _google.IniciarAsync().GetAwaiter().GetResult();
+        var cut = Pagina();
+
+        _clienteGoogle.RespuestaToken = true;
+        cut.WaitForElement("[data-test=aviso-google-reconectar]").Click();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Equal(EstadoGoogle.Conectado, _google.Estado);
+            Assert.Empty(cut.FindAll("[data-test=aviso-google-reconectar]"));
+        });
+        Assert.Equal(1, _clienteGoogle.PedidosInteractivos);
     }
 }

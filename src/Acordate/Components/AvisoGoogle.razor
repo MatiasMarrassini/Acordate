@@ -1,0 +1,30 @@
+@using Acordate.Services.Google
+@implements IDisposable
+@inject GoogleCalendarService Google
+
+@* Donde se ven los eventos de Google: si dejaron de actualizarse, se dice, y la reconexión es un clic (el clic que Google necesita para abrir su ventana). *@
+@switch (Google.Estado)
+{
+    case EstadoGoogle.Reconectar:
+        <div class="aviso-google" role="status">
+            <MudIcon Icon="@Icons.Custom.Brands.Google" Size="Size.Small" />
+            <span>La sesión con Google venció: tus eventos de Google no se están actualizando.</span>
+            <button type="button" class="enlace" data-test="aviso-google-reconectar" @onclick="() => Google.ReconectarAsync()">Reconectar</button>
+        </div>
+        break;
+
+    case EstadoGoogle.Error:
+        <div class="aviso-google" role="status" data-test="aviso-google-error">
+            <MudIcon Icon="@Icons.Custom.Brands.Google" Size="Size.Small" />
+            <span>@(Google.MensajeError ?? "Google no respondió").@(Google.UltimaSync is { } u ? $" Eventos actualizados a las {u:HH:mm}." : "") Se reintenta solo.</span>
+        </div>
+        break;
+}
+
+@code {
+    protected override void OnInitialized() => Google.Cambio += AlCambiar;
+
+    private void AlCambiar() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Google.Cambio -= AlCambiar;
+}

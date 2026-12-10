@@ -1,0 +1,84 @@
+using System.Text.Json;
+using Acordate.Models;
+using Acordate.Services.Google;
+
+namespace Acordate.Tests.Services;
+
+public class MapeoGoogleTests
+{
+    private static readonly TimeZoneInfo BuenosAires = TimeZoneInfo.FindSystemTimeZoneById("America/Argentina/Buenos_Aires");
+
+    private static JsonElement J(string json) => JsonDocument.Parse(json).RootElement;
+
+    private static IReadOnlyList<EventoExterno> Eventos(string items) =>
+        MapeoGoogle.Eventos(J($$"""{ "items": [ {{items}} ] }"""), "cal1", "#9fe1e7", BuenosAires);
+
+    [Fact]
+    public void Eventos_ConHora_ConvierteAHoraLocal()
+    {
+        var e = Assert.Single(Eventos("""
+            { "id": "abc", "status": "confirmed", "summary": "Dentista", "updated": "2026-12-01T10:00:00.000Z",
+              "start": { "dateTime": "2026-12-10T15:00:00Z" }, "end": { "dateTime": "2026-12-10T16:00:00Z" } }
+            """));
+        Assert.Equal(new DateTime(2026, 12, 10, 12, 0, 0), e.Inicio);
+        Assert.Equal(new DateTime(2026, 12, 10, 13, 0, 0), e.Fin);
+        Assert.False(e.TodoElDia);
+        Assert.Equal(new DateTime(2026, 12, 1, 7, 0, 0), e.ActualizadoEn);
+    }
+
+    [Fact]
+    public void Eventos_TodoElDia_FinExclusivo()
+    {
+        var e = Assert.Single(Eventos("""
+            { "id": "n", "summary": "Navidad", "start": { "date": "2026-12-24" }, "end": { "date": "2026-12-26" } }
+            """));
+        Assert.True(e.TodoElDia);
+        Assert.Equal((new DateOnly(2026, 12, 24), new DateOnly(2026, 12, 25)), (e.PrimerDia, e.UltimoDia));
+    }
+
+    [Fact]
+    public void Eventos_Cancelado_SeDescarta() =>
+        Assert.Empty(Eventos("""
+            { "id": "x", "status": "cancelled", "summary": "Nada", "start": { "date": "2026-12-24" }, "end": { "date": "2026-12-25" } }
+            """));
+
+    [Fact]
+    public void Eventos_SinTitulo_UsaSinTitulo() =>
+        Assert.Equal("(Sin título)", Assert.Single(Eventos("""
+            { "id": "x", "start": { "date": "2026-12-24" }, "end": { "date": "2026-12-25" } }
+            """)).Titulo);
+
+    [Fact]
+    public void Eventos_UsaColorDelCalendarioYIdDeterminista()
+    {
+        var e = Assert.Single(Eventos("""
+            { "id": "abc", "summary": "x", "htmlLink": "https://calendar.google.com/x", "location": "Consultorio",
+              "start": { "date": "2026-12-24" }, "end": { "date": "2026-12-25" } }
+            """));
+        Assert.Equal("#9fe1e7", e.Color);
+        Assert.Equal(EventoExterno.IdPara("cal1", "abc"), e.Id);
+        Assert.Equal(("abc", "cal1", "Consultorio", "https://calendar.google.com/x"), (e.GoogleId, e.CalendarioId, e.Ubicacion, e.Enlace));
+    }
+
+    [Fact]
+    public void Calendarios_PrincipalPrimeroLuegoPorNombre_YSummaryOverride()
+    {
+        var cals = MapeoGoogle.Calendarios(J("""
+            { "items": [
+                { "id": "f", "summary": "Feriados en Argentina", "backgroundColor": "#16a765" },
+                { "id": "c", "summary": "Club", "summaryOverride": "Cumpleaños", "backgroundColor": "#9fe1e7" },
+                { "id": "yo@x", "summary": "yo@x", "backgroundColor": "#4986e7", "primary": true }
+            ] }
+            """));
+        Assert.Equal(["yo@x", "c", "f"], cals.Select(c => c.Id));
+        Assert.Equal(new CalendarioGoogle("c", "Cumpleaños", "#9fe1e7", false), cals[1]);
+        Assert.True(cals[0].Principal);
+    }
+
+    [Fact]
+    public void SiguientePagina_DevuelveTokenONull()
+    {
+        Assert.Equal("t2", MapeoGoogle.SiguientePagina(J("""{ "items": [], "nextPageToken": "t2" }""")));
+        Assert.Null(MapeoGoogle.SiguientePagina(J("""{ "items": [] }""")));
+    }
+}

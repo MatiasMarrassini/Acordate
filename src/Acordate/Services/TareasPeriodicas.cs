@@ -1,7 +1,9 @@
+using Acordate.Services.Google;
+
 namespace Acordate.Services;
 
-/// <summary>El reloj de la app: cada 60 s archiva lo vencido y chequea los avisos.</summary>
-public sealed class TareasPeriodicas(RecordatoriosService recordatorios, NotificacionesService notificaciones, TimeProvider tiempo) : IDisposable
+/// <summary>El reloj de la app: cada 60 s archiva lo vencido, chequea los avisos y, cada 5 min, sincroniza con Google.</summary>
+public sealed class TareasPeriodicas(RecordatoriosService recordatorios, NotificacionesService notificaciones, GoogleCalendarService google, TimeProvider tiempo) : IDisposable
 {
     public static readonly TimeSpan Intervalo = TimeSpan.FromSeconds(60);
 
@@ -19,6 +21,14 @@ public sealed class TareasPeriodicas(RecordatoriosService recordatorios, Notific
 
         await recordatorios.ArchivarVencidosAsync();
         await notificaciones.ChequearAsync();
+        // Google va aparte: una respuesta lenta no puede atrasar los avisos de los recordatorios.
+        _ = SincronizarGoogleAsync();
+    }
+
+    private async Task SincronizarGoogleAsync()
+    {
+        try { await google.SincronizarSiTocaAsync(); }
+        catch (Exception e) { Console.Error.WriteLine($"Acordate: falló la sincronización con Google: {e}"); }
     }
 
     public void Iniciar()
