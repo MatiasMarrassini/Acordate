@@ -2,7 +2,7 @@
 
 > *Acordate — tu secretario personal.*
 > Estado: **aprobado por Matías** (2026-12-09). Diseño final de la v1.
-> Última actualización: 2026-12-09
+> Última actualización: 2026-12-11 (ajustado a lo implementado en las fases 1 a 6; ver [`2026-12-11_DRIFT_REPORT.md`](2026-12-11_DRIFT_REPORT.md))
 
 Convención: lo marcado **(Matías)** lo definió el dueño del proyecto. Lo marcado **(propuesta)** lo propuso Claude: el dueño lo vio, pero se puede ajustar. Lo que no está marcado son consecuencias directas de esas decisiones.
 
@@ -69,8 +69,8 @@ Acordate es un **HUB personal** de recordatorios, notas y calendario que vive en
 - **Capas (propuesta):**
   - `Models`: entidades.
   - `Services`: lógica de recordatorios, recurrencias, notificaciones y archivado.
-  - `Storage`: una interfaz `IRepository`/`IStore` con su implementación en IndexedDB.
-  - `Sync`: una interfaz `ISyncProvider` con su implementación para Google Calendar.
+  - `Storage`: interfaces `IRepositorio<T>`, `IAlmacenConfiguracion` e `IAlmacenEstadoAvisos`, con sus implementaciones en IndexedDB.
+  - `Services/Google`: la sincronización con Google Calendar, detrás de `IClienteGoogle` (la única pieza que habla con la API). No hay una interfaz `ISyncProvider` general: se agrega cuando llegue un segundo proveedor (§11.3).
   - `Components` y `Pages`.
 
   La idea es que sumar la sincronización vía Google Drive en el futuro no obligue a rehacer nada.
@@ -161,7 +161,7 @@ El tipo **solo completa valores por defecto**. Todos los campos se pueden cambia
 - Vistas: **Mes** y **Semana** (propuesta: la de semana con franjas horarias, como la referencia de Trello), con navegación anterior/siguiente/hoy.
 - Muestra los recordatorios con fecha (de todos los tipos; las rutinas, opcionalmente, con un filtro "mostrar rutinas") y los eventos traídos de Google Calendar.
 - Click en un día vacío → crear recordatorio en esa fecha. Click en un evento → detalle.
-- (propuesta) Arrastrar un **recordatorio** a otro día le cambia la fecha. Los eventos de otros calendarios de Google no se pueden arrastrar (solo lectura).
+- (propuesta) Arrastrar un **recordatorio** a otro día le cambia la fecha. Solo se arrastran los que no se repiten: mover uno con repetición cambiaría toda la serie. Los eventos de otros calendarios de Google no se pueden arrastrar (solo lectura).
 
 ## 10. Notas (pestaña)
 
@@ -189,16 +189,17 @@ El tipo **solo completa valores por defecto**. Todos los campos se pueden cambia
 - **Qué se manda (propuesta):** los recordatorios con fecha y `EnviarAGoogle = true`.
   - Por defecto: **sí** en Importantes, **no** en Rutinas y no aplica a los Generales sin fecha.
   - Las repeticiones se mandan como eventos recurrentes (RRULE).
-  - Los avisos de Google del evento quedan desactivados, para no duplicar notificaciones en el celular. (propuesta, a confirmar en la implementación)
+  - Los avisos de Google del evento quedan desactivados (`reminders.useDefault = false`, sin avisos propios), para no duplicar notificaciones en el celular.
+  - Los eventos con hora duran 30 minutos. Los de todo el día ocupan el día entero.
 - **Qué se trae:** los eventos de los calendarios que el usuario elija en Configuración → Integraciones. Se muestran en el Inicio y en el Calendario con el color de su calendario de origen.
-- **Otros calendarios de Google = solo lectura (Matías).** Acordate solo crea, edita y borra eventos en su propio calendario "Acordate". Los eventos de los demás calendarios se ven, pero no se pueden editar ni arrastrar. Permisos OAuth: `calendar.readonly` para leer los demás calendarios, `calendar.app.created` para gestionar el calendario propio (si en la implementación resulta insuficiente, se usa `calendar.events` limitado por código al calendario "Acordate"), y `calendar.calendarlist.readonly` para listar los calendarios.
+- **Otros calendarios de Google = solo lectura (Matías).** Acordate solo crea, edita y borra eventos en su propio calendario "Acordate". Los eventos de los demás calendarios se ven, pero no se pueden editar ni arrastrar. Permisos OAuth: `calendar.readonly` para leer y listar los demás calendarios, y `calendar.app.created` para crear y gestionar el calendario propio.
 - **Eventos traídos = modelo aparte (decisión del implementador, revisable):**
   - Se guardan en un **caché local** propio (`EventoExterno`: id de Google, calendario, título, inicio/fin, todo el día, color, `updated`). Así se ven aunque no haya conexión.
   - **No son recordatorios.** No tienen importancia, no aparecen en "Lo importante" y no van al tablero.
   - **No disparan notificaciones del navegador por defecto**, porque Google ya avisa en el celular. Una opción en Configuración → Notificaciones, *"Avisar también eventos de Google"* (desactivada por defecto), las habilita con un aviso de 10 minutos antes.
   - Desde el detalle de un evento traído se puede **"Crear recordatorio a partir de este evento"**, que lo copia como recordatorio de Acordate.
 - **Cambios hechos en Google sobre el calendario "Acordate":** en eventos **no recurrentes**, los cambios de título, fecha y hora se reflejan en el recordatorio. En eventos **recurrentes**, manda Acordate: ver el mapeo de repeticiones abajo.
-- **Conflictos:** gana el cambio más reciente (`ActualizadoEn` contra el `updated` de Google).
+- **Conflictos:** si el recordatorio no tiene cambios sin mandar, gana lo que vino de Google. Si cambió de los dos lados, gana el más reciente (`ActualizadoEn` contra el `updated` de Google). Así un reloj de la PC desfasado no hace perder cambios hechos en Google.
 - **Mapeo de repeticiones (decisión del implementador, revisable):**
   - El modelo local es **regla + estado por ocurrencia**: las rutinas guardan "hecho" por fecha, y no se crean registros por cada ocurrencia.
   - **Rutinas** con `EnviarAGoogle`: se mandan como **una serie recurrente (RRULE)**. Si en Google se edita o borra una ocurrencia suelta, se ignora y la próxima sincronización no la pisa. Si se borra la serie entera, el recordatorio pasa a `EnviarAGoogle = false` y no se borra.
@@ -254,6 +255,8 @@ Se abre con la **tuerca** de la barra lateral (Matías). Lista de categorías a 
 | **Datos** | Exportar/importar JSON (backup completo); ir al Archivo; borrar todo (con confirmación) |
 
 ## 14. Fases de construcción (propuesta)
+
+Estado al 2026-12-11: fases 1 a 6 hechas (la 6 se hizo en dos partes: 6a leer, 6b escribir). De la 7 ya están el manifest, los íconos, el Service Worker y un README; falta el deploy a GitHub Pages y las capturas.
 
 1. **Base:** proyecto Blazor WASM, layout con barra lateral, ruteo, temas claro/oscuro, capa de almacenamiento IndexedDB, modelo de datos, Configuración (estructura).
 2. **Recordatorios:** tipos, detalle, tablero con drag & drop, rutinas, historial, archivo, notificaciones y avisos atrasados.
