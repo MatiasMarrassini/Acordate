@@ -144,7 +144,7 @@ El tipo **solo completa valores por defecto**. Todos los campos se pueden cambia
 - En el tablero van los **Generales** e **Importantes**. Las **Rutinas** no van en el tablero: tienen una sección propia en la misma pestaña, una lista para crearlas y editarlas.
 - (propuesta) La pestaña tiene un selector arriba: **Tablero | Rutinas | Archivo**.
 - Cada card tiene un **historial de avances** (Matías). Ejemplo: "Se realizó la compra, la comida debería llegar el martes".
-- (propuesta) Al mover una card a "En curso", se puede cambiarle la fecha (por ejemplo, "martes: verificar que llegó") y vuelve a avisar en esa fecha.
+- (propuesta) Al pasar una card a "En curso" se le puede cambiar la fecha desde su detalle (por ejemplo, "martes: verificar que llegó") y vuelve a avisar en esa fecha. Soltarla en la columna no abre ningún paso extra.
 - "+ Agregar" al pie de cada columna crea una card rápida (solo título). Click en la card → diálogo de detalle completo.
 - **Finalizado → Archivo:** las cards quedan visibles en Finalizado durante **7 días** (configurable) y después se archivan solas (Matías: "minimizarse o borrarse en algunos días"). (propuesta) Se archivan en lugar de borrarse. En el Archivo se pueden buscar, restaurar o borrar definitivamente a mano, con confirmación.
 
@@ -186,7 +186,7 @@ El tipo **solo completa valores por defecto**. Todos los campos se pueden cambia
 ### 11.2 Sincronización con Google Calendar: en ambos sentidos (Matías)
 
 - **Calendario propio (propuesta):** Acordate crea en Google un calendario llamado **"Acordate"** y **escribe solo ahí**. Nunca modifica el calendario principal.
-- **Qué se manda (propuesta):** los recordatorios con fecha y `EnviarAGoogle = true`.
+- **Qué se manda (propuesta):** los recordatorios con `EnviarAGoogle = true` que tienen fecha. Las rutinas se mandan aunque no tengan fecha: la serie empieza el día en que se crearon.
   - Por defecto: **sí** en Importantes, **no** en Rutinas y no aplica a los Generales sin fecha.
   - Las repeticiones se mandan como eventos recurrentes (RRULE).
   - Los avisos de Google del evento quedan desactivados (`reminders.useDefault = false`, sin avisos propios), para no duplicar notificaciones en el celular.
@@ -194,7 +194,7 @@ El tipo **solo completa valores por defecto**. Todos los campos se pueden cambia
 - **Qué se trae:** los eventos de los calendarios que el usuario elija en Configuración → Integraciones. Se muestran en el Inicio y en el Calendario con el color de su calendario de origen.
 - **Otros calendarios de Google = solo lectura (Matías).** Acordate solo crea, edita y borra eventos en su propio calendario "Acordate". Los eventos de los demás calendarios se ven, pero no se pueden editar ni arrastrar. Permisos OAuth: `calendar.readonly` para leer y listar los demás calendarios, y `calendar.app.created` para crear y gestionar el calendario propio.
 - **Eventos traídos = modelo aparte (decisión del implementador, revisable):**
-  - Se guardan en un **caché local** propio (`EventoExterno`: id de Google, calendario, título, inicio/fin, todo el día, color, `updated`). Así se ven aunque no haya conexión.
+  - Se guardan en un **caché local** propio (`EventoExterno`: id de Google, calendario, título, inicio/fin, todo el día, color, ubicación, enlace al evento en Google, `updated`). Así se ven aunque no haya conexión.
   - **No son recordatorios.** No tienen importancia, no aparecen en "Lo importante" y no van al tablero.
   - **No disparan notificaciones del navegador por defecto**, porque Google ya avisa en el celular. Una opción en Configuración → Notificaciones, *"Avisar también eventos de Google"* (desactivada por defecto), las habilita con un aviso de 10 minutos antes.
   - Desde el detalle de un evento traído se puede **"Crear recordatorio a partir de este evento"**, que lo copia como recordatorio de Acordate.
@@ -215,6 +215,7 @@ El tipo **solo completa valores por defecto**. Todos los campos se pueden cambia
   | Evento borrado en Google (no recurrente) | El recordatorio se archiva (no se borra) |
 - **Frecuencia:** al abrir la app, cada ~5 min y después de guardar un cambio. Se usa `syncToken` para traer solo lo que cambió.
 - **Sin login o sin conexión:** la app funciona 100% local y encola los cambios para la próxima sincronización.
+- **Estado de la conexión:** Desconectado, Conectado, **Reconectar** (el token no se pudo renovar en silencio: hace falta un clic) o **Error** (sin red, o Google respondió mal; la sincronización periódica reintenta sola). En Reconectar y Error, el Inicio y el Calendario muestran un aviso arriba con la acción para resolverlo. Al abrir la app, si había sesión, se reconecta en silencio, sin abrir ventanas.
 
 ### 11.3 A futuro (fuera de v1)
 
@@ -248,11 +249,11 @@ Se abre con la **tuerca** de la barra lateral (Matías). Lista de categorías a 
 | Categoría | Opciones (propuesta) |
 |---|---|
 | **General** | Nombre para el saludo; formato de hora (24 h por defecto); primer día de la semana (lunes); días hasta archivar lo finalizado (7); hora de aviso de los recordatorios "todo el día" (9:00) |
-| **Pestañas** | Mostrar/ocultar y reordenar pestañas; vista por defecto del Inicio (2 semanas / Mes) |
+| **Pestañas** | Vista por defecto del Inicio (2 semanas / Mes). *(Mostrar/ocultar y reordenar pestañas: después de la v1)* |
 | **Diseño** | Tema: claro / oscuro / según el sistema. *(Personalización, a futuro)* |
 | **Notificaciones** | Estado del permiso + botón para pedirlo; "Probar notificación"; aviso anticipado por defecto; guía para configurar "Nunca suspender este sitio" en Edge |
-| **Integraciones** | Google Calendar: conectar/desconectar, elegir calendarios a traer, "Sincronizar ahora", estado de la última sincronización |
-| **Datos** | Exportar/importar JSON (backup completo); ir al Archivo; borrar todo (con confirmación) |
+| **Integraciones** | Google Calendar: conectar/desconectar, elegir calendarios a traer, "Sincronizar ahora", estado de la última sincronización, cantidad de cambios que faltan mandar |
+| **Datos** | Exportar/importar JSON (backup completo de recordatorios, notas y configuración; al importar se olvidan los datos de sincronización con Google y la próxima sincronización vuelve a enlazar los eventos); ir al Archivo; borrar todo (con confirmación) |
 
 ## 14. Fases de construcción (propuesta)
 

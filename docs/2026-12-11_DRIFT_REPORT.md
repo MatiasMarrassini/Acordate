@@ -67,6 +67,8 @@ Alcance: `docs/diseno.md` y `docs/maqueta-inicio.html`. No entran este mismo inf
 
 ## diseno.md
 
+**Resuelto el 2026-12-11:** `diseno.md` ya refleja los 7 puntos con «Design correction». Quedan abiertos los 3 «Code change» (formato de hora, sincronización tras guardar durante otra, click en la notificación de Google), la decisión sobre «Borrar todo» y la ayuda del diálogo sobre rutinas sin fecha.
+
 *   **[Medium] Intentional deviation**: las rutinas sin fecha se mandan a Google, empezando el día en que se crearon. El diseño y la ayuda del diálogo dicen que solo se mandan los que tienen fecha.
     *   Design: `docs/diseno.md:189` — «Qué se manda: los recordatorios con fecha y `EnviarAGoogle = true`».
     *   Code: `src/Acordate/Services/Google/MapeoRecordatorio.cs:48` (`r.Fecha ?? DateOnly.FromDateTime(r.CreadoEn)`); la ayuda contradice al código en `src/Acordate/Components/Recordatorios/DialogoRecordatorio.razor:123` («Solo se mandan los que tienen fecha»).
