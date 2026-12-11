@@ -1,0 +1,44 @@
+# Acordate — Mejoras después de la v1
+
+Lista de mejoras acordada con Matías el 2026-12-11. Cada tanda se diseña y se planifica por separado antes de construirla.
+La conexión real con Google y el deploy a GitHub Pages (fase 7) quedan para el final.
+
+## Tanda A — uso diario (en diseño)
+
+1. **Carga rápida con lenguaje natural**, sin IA: escribir «mañana 9 pagar la tarjeta» y que complete fecha y hora.
+2. **Posponer un aviso**: en 10 min, en 1 h, mañana; desde el panel de avisos y la notificación.
+3. **Atajos de teclado**: `N` crear, `/` buscar, `Esc` cerrar.
+4. **Búsqueda global**: recordatorios, notas y archivo en un solo buscador.
+
+## Tanda B — notas
+
+- **Editor con formato**, como Keep o Notas de Apple: negrita, cursiva, subrayado, tachado, título y subtítulo, listas, enlaces y **listas tildables**. Tres tamaños (título, subtítulo, texto) en vez de un tamaño libre, para no recargar.
+  - Las notas existentes se convierten solas (las líneas con `-` pasan a viñetas). El backup sube de versión y los viejos se siguen importando.
+  - El HTML se limpia antes de mostrarlo. La búsqueda sigue funcionando sobre el texto.
+  - Más adelante, el mismo editor en la descripción de los recordatorios.
+- **Nota → recordatorio**: convertir una línea de una nota en recordatorio. Detectar fechas en una nota y sugerir agregarlas al calendario, en lo posible **sin IA**.
+
+## Tanda C — IA (opcional)
+
+Idea de Matías: la IA es una opción que **no aparece en ningún lado hasta conectarla**.
+
+- **Configuración → IA**, un apartado propio:
+  - La conexión: proveedor, clave y modelo, con «Probar conexión» (como en ApplyPilot). Pensado para que alguien con un **modelo pago mejor** también pueda usarlo; Gemini gratis es solo el caso básico.
+  - Una vez conectado, aparecen **opciones para elegir hasta dónde se usa la IA**, una por una:
+    - Lo más básico: el botón **«Mejorar con IA»** en las notas (corregir, aclarar, resumir, pasar a lista), siempre con vista previa y «Reemplazar / Insertar debajo / Descartar».
+    - Más avanzado: ayuda en la carga rápida para frases libres, sugerir subtareas para un recordatorio, revisar una nota en busca de fechas. Lo que se pueda hacer sin IA se hace sin IA; la opción de IA lo mejora.
+- **Cuidados**: sin servidor, la clave queda en el navegador. No va en el backup ni en el repo. Recomendar restringir la clave a la API y a las direcciones de la app. Avisar al conectar que en planes gratuitos el proveedor puede usar lo que se le manda. La IA solo actúa cuando el usuario toca el botón.
+
+## Tanda D — extras
+
+- Checklist (subtareas) dentro de una card.
+- Rutinas con racha («7 días seguidos») y un historial simple.
+- Etiquetas o colores por proyecto en el tablero, con filtro.
+- Fondo personalizado (colores o imágenes).
+- Accesibilidad: chips del calendario usables con teclado.
+
+## Al final
+
+- Probar Google con una cuenta real (Client ID + permiso `calendar.app.created`).
+- Pendientes del informe de diferencias: formato de hora, sincronizar después de guardar durante otra sincronización, click en la notificación de un evento de Google, qué hace «Borrar todo» con Google.
+- Fase 7: deploy a GitHub Pages y README con capturas.
