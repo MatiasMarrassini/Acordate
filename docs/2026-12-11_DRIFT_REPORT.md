@@ -67,7 +67,7 @@ Alcance: `docs/diseno.md` y `docs/maqueta-inicio.html`. No entran este mismo inf
 
 ## diseno.md
 
-**Resuelto el 2026-12-11:** `diseno.md` ya refleja los 7 puntos con «Design correction». Quedan abiertos los 3 «Code change» (formato de hora, sincronización tras guardar durante otra, click en la notificación de Google), la decisión sobre «Borrar todo» y la ayuda del diálogo sobre rutinas sin fecha.
+**Resuelto el 2026-12-11:** `diseno.md` ya refleja los 7 puntos con «Design correction». Quedan abiertos los 3 «Code change» (formato de hora, sincronización tras guardar durante otra, click en la notificación de Google) y la decisión sobre «Borrar todo». La ayuda del diálogo sobre rutinas sin fecha ya está corregida.
 
 *   **[Medium] Intentional deviation**: las rutinas sin fecha se mandan a Google, empezando el día en que se crearon. El diseño y la ayuda del diálogo dicen que solo se mandan los que tienen fecha.
     *   Design: `docs/diseno.md:189` — «Qué se manda: los recordatorios con fecha y `EnviarAGoogle = true`».

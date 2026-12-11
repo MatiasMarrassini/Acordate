@@ -194,7 +194,7 @@ public class DialogoRecordatorioTests : MudBunitContext
         var sw = SwitchGoogle(_provider)!;
         Assert.False(sw.HasAttribute("disabled"));
         Assert.True(sw.HasAttribute("checked") || ((AngleSharp.Html.Dom.IHtmlInputElement)sw).IsChecked);
-        Assert.Contains("Se agrega al calendario «Acordate» de tu Google. Solo se mandan los que tienen fecha.", _provider.Markup);
+        Assert.Contains("Se agrega al calendario «Acordate» de tu Google. Se mandan los que tienen fecha y las rutinas, aunque no la tengan.", _provider.Markup);
     }
 
     [Fact]
