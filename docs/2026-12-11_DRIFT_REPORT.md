@@ -56,3 +56,85 @@ Resumen: el diseño se cumple en lo esencial. Hay 6 lugares donde el código dec
 ## Cómo se hizo
 
 Lectura manual del diseño y búsquedas en `src/Acordate`, sin correr la app. No es la revisión de EGM con revisores independientes: el plugin todavía no estaba cargado en esta sesión.
+
+---
+
+# Informe EGM (`/egm:egm-drift-report docs/`) — 2026-12-11
+
+Segunda pasada, con el skill de EGM, sobre `main` en 76d1dc0 (con `diseno.md` ya actualizado). Solo lista diferencias, cada una con la línea del diseño y la evidencia en el código.
+
+Alcance: `docs/diseno.md` y `docs/maqueta-inicio.html`. No entran este mismo informe ni los 7 planes de `docs/superpowers/plans/`: son el registro de cómo se ejecutó cada fase, y sus desvíos quedaron decididos durante la ejecución. Si querés compararlos también, corré el informe sobre `docs/superpowers/plans/`.
+
+## diseno.md
+
+*   **[Medium] Intentional deviation**: las rutinas sin fecha se mandan a Google, empezando el día en que se crearon. El diseño y la ayuda del diálogo dicen que solo se mandan los que tienen fecha.
+    *   Design: `docs/diseno.md:189` — «Qué se manda: los recordatorios con fecha y `EnviarAGoogle = true`».
+    *   Code: `src/Acordate/Services/Google/MapeoRecordatorio.cs:48` (`r.Fecha ?? DateOnly.FromDateTime(r.CreadoEn)`); la ayuda contradice al código en `src/Acordate/Components/Recordatorios/DialogoRecordatorio.razor:123` («Solo se mandan los que tienen fecha»).
+    *   Record: `docs/superpowers/plans/2026-12-09-acordate-fase6b-google-escritura.md:93` (el día de inicio de una rutina es `r.Fecha ?? fecha de CreadoEn`).
+    *   Priority: el usuario lee en el diálogo que una rutina sin fecha no va a Google, y aparece igual en su calendario.
+    *   Proposed action: Design correction (y alinear la ayuda del diálogo con la misma regla).
+
+*   **[Medium] Missing implementation**: no existe la opción de formato de hora. Todo se muestra en 24 h.
+    *   Design: `docs/diseno.md:250` — General: «formato de hora (24 h por defecto)».
+    *   Code: el campo existe en `src/Acordate/Models/Configuracion.cs:15` (`Formato24h`), pero buscar `Formato24h` en `src/Acordate` solo lo encuentra ahí: ni `SeccionGeneral.razor` lo muestra ni ningún formato de hora lo lee.
+    *   Priority: el diseño y el modelo prometen una opción que la pantalla no ofrece, y el campo guardado no hace nada.
+    *   Proposed action: Code change
+
+*   **[Low] Intentional deviation**: mostrar, ocultar y reordenar pestañas se pospuso.
+    *   Design: `docs/diseno.md:251` — Pestañas: «Mostrar/ocultar y reordenar pestañas».
+    *   Code: `src/Acordate/Components/Configuracion/SeccionPestanas.razor:17` solo muestra un aviso.
+    *   Record: ese mismo texto de la app: «va a estar disponible en una próxima versión».
+    *   Priority: la app ya avisa que falta; solo engaña a quien lea el diseño como v1.
+    *   Proposed action: Design correction (pasarlo a «después de la v1»).
+
+*   **[Low] Missing implementation**: al mover una card a «En curso» no se ofrece cambiarle la fecha.
+    *   Design: `docs/diseno.md:147` — «Al mover una card a "En curso", se puede cambiarle la fecha».
+    *   Code: `src/Acordate/Components/Recordatorios/Tablero.razor:90` llama a `MoverAsync(id, columna, indice)` (`src/Acordate/Services/RecordatoriosService.cs:117`), que solo cambia columna y orden; no hay ningún diálogo de fecha al soltar.
+    *   Priority: es una (propuesta) y la fecha se puede cambiar desde el detalle de la card.
+    *   Proposed action: Design correction
+
+*   **[Low] Unexplained deviation**: un cambio guardado mientras corre una sincronización no dispara otra; espera al chequeo de 5 minutos.
+    *   Design: `docs/diseno.md:216` — «Frecuencia: … después de guardar un cambio».
+    *   Code: `src/Acordate/Services/Google/GoogleCalendarService.cs:146` sale si `_sincronizando` es verdadero, sin anotar que llegó un pedido.
+    *   Priority: el cambio llega igual, con hasta 5 minutos de demora.
+    *   Proposed action: Code change
+
+*   **[Low] Unexplained deviation**: al tocar la notificación de un evento de Google se abre el tablero de Recordatorios, no el evento.
+    *   Design: `docs/diseno.md:154` (el click en la notificación abre lo avisado) y `docs/diseno.md:199` (avisos de eventos de Google).
+    *   Code: `src/Acordate/Services/NotificacionesService.cs:74` manda `null` como id cuando el aviso es de Google, y `src/Acordate/wwwroot/js/acordate-notif.js:17` navega entonces a `recordatorios`.
+    *   Priority: el click lleva a una pantalla donde ese evento no aparece.
+    *   Proposed action: Code change (abrir el Calendario en ese día o el detalle del evento).
+
+*   **[Low] Unexplained deviation**: los estados de la conexión con Google no están en el diseño: «Reconectar» (el token no se pudo renovar en silencio), «Error» (sin red o Google respondió mal), el aviso arriba del Inicio y del Calendario, y la reconexión silenciosa al abrir.
+    *   Design: `docs/diseno.md:52` dice solo que la renovación «puede requerir un clic del usuario»; §11.2 (`docs/diseno.md:186-217`) no describe estados ni avisos.
+    *   Code: `src/Acordate/Services/Google/GoogleCalendarService.cs:8` y `:51`; `<AvisoGoogle />` en `src/Acordate/Pages/Inicio.razor:29` y `src/Acordate/Pages/Calendario.razor:33`.
+    *   Priority: quien lea el diseño no sabe que existen esos estados ni ese aviso.
+    *   Proposed action: Design correction
+
+*   **[Low] Unexplained deviation**: Integraciones muestra cuántos cambios faltan mandar a Google.
+    *   Design: `docs/diseno.md:254` — Integraciones: conectar/desconectar, calendarios, «Sincronizar ahora», última sincronización.
+    *   Code: `src/Acordate/Components/Configuracion/SeccionIntegraciones.razor:48` («N cambios sin mandar todavía»).
+    *   Priority: es un agregado útil; solo falta en el diseño.
+    *   Proposed action: Design correction
+
+*   **[Low] Unexplained deviation**: importar un backup olvida los datos de sincronización con Google (ids de eventos, calendario y token), y la próxima sincronización vuelve a enlazar todo.
+    *   Design: `docs/diseno.md:255` — Datos: «Exportar/importar JSON (backup completo)».
+    *   Code: `src/Acordate/Services/BackupService.cs:59`.
+    *   Priority: «backup completo» hace pensar que se restaura todo tal cual, y lo de Google se rearma.
+    *   Proposed action: Design correction
+
+*   **[Low] Unexplained deviation**: «Borrar todo» no desconecta Google ni borra los eventos del calendario «Acordate».
+    *   Design: `docs/diseno.md:255` — «borrar todo (con confirmación)»; el diseño no dice qué pasa con Google.
+    *   Code: `src/Acordate/Components/Configuracion/SeccionDatos.razor:120-122` vacía recordatorios, notas y configuración, y no llama a Google.
+    *   Priority: después de borrar todo, los eventos viejos siguen en el calendario «Acordate» de Google.
+    *   Proposed action: Accept deviation (decidir y anotar en §13 qué hace «Borrar todo» con Google).
+
+*   **[Low] Unexplained deviation**: `EventoExterno` tiene dos campos que el diseño no lista: ubicación y enlace.
+    *   Design: `docs/diseno.md:197` — campos: id de Google, calendario, título, inicio/fin, todo el día, color, `updated`.
+    *   Code: `src/Acordate/Models/EventoExterno.cs:18-19` (`Ubicacion`, `Enlace`), que muestra `DetalleEventoGoogle.razor`.
+    *   Priority: solo agrega información; nada se rompe.
+    *   Proposed action: Design correction
+
+## maqueta-inicio.html
+
+No drift detected.
