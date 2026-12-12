@@ -10,6 +10,8 @@ public sealed record CargaRapida(string Titulo, TipoRecordatorio Tipo, DateOnly?
 {
     /// <summary>El texto nombró un día (hoy, mañana, el viernes, el 15, 20/12…), no solo una hora.</summary>
     public bool DiaExplicito { get; init; }
+    /// <summary>Los «#tags» escritos, como se escribieron (sin el #, sin repetir).</summary>
+    public IReadOnlyList<string> Etiquetas { get; init; } = Array.Empty<string>();
 }
 
 /// <summary>
@@ -27,6 +29,8 @@ public static partial class InterpreteRapido
         var original = texto ?? "";
         var t = new Trabajo(original);
 
+        // Primero los tags: «#viernes» es un tag, no una fecha.
+        var etiquetas = Etiquetas(t);
         var repeticion = Repeticion(t, out var finRepeticion);
         var importancia = t.Quitar(Urgente()) is not null ? Importancia.Urgente
             : t.Quitar(Importante()) is not null ? Importancia.Alta
@@ -43,8 +47,27 @@ public static partial class InterpreteRapido
             : fecha is not null || importancia >= Importancia.Alta ? TipoRecordatorio.Importante
             : TipoRecordatorio.General;
 
-        return new CargaRapida(t.Titulo(), tipo, fecha, hora, repeticion, importancia) { DiaExplicito = diaExplicito };
+        return new CargaRapida(t.Titulo(), tipo, fecha, hora, repeticion, importancia) { DiaExplicito = diaExplicito, Etiquetas = etiquetas.Count > 0 ? etiquetas : Array.Empty<string>() };
     }
+
+    // ---- Tags ----
+
+    /// <summary>«#palabra» después de un espacio (o al principio), con al menos una letra: «C#», «a#b» y «#2» no son tags.</summary>
+    private static List<string> Etiquetas(Trabajo t)
+    {
+        var etiquetas = new List<string>();
+        var vistas = new HashSet<string>();
+        while (t.Buscar(Etiqueta()) is { } m)
+        {
+            var palabra = m.Groups[1];
+            if (vistas.Add(palabra.Value)) etiquetas.Add(t.Original(palabra.Index, palabra.Length));
+            t.Quitar(m);
+        }
+        return etiquetas;
+    }
+
+    [GeneratedRegex(@"(?<=^|\s)#([\p{L}\p{N}_-]*\p{L}[\p{L}\p{N}_-]*)(?=\s|$)")]
+    private static partial Regex Etiqueta();
 
     // ---- Repetición ----
 
@@ -248,6 +271,8 @@ public static partial class InterpreteRapido
         }
 
         private string Normal => new(_normal);
+
+        public string Original(int inicio, int largo) => _original.Substring(inicio, largo);
 
         public Match? Buscar(Regex r) => r.Match(Normal) is { Success: true } m ? m : null;
 

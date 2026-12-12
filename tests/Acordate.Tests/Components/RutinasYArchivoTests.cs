@@ -28,6 +28,7 @@ public class RutinasYArchivoTests : MudBunitContext
         Services.AddSingleton<TimeProvider>(tiempo);
         Services.AddSingleton(cfg);
         Services.AddSingleton(new RecordatoriosService(_repo, cfg, tiempo));
+        Services.AddSingleton(new NotasService(new RepositorioEnMemoria<Nota>(), tiempo));
         Services.AddSingleton(new GoogleCalendarService(new ClienteGoogleFalso(tiempo, configurado: false), new RepositorioEnMemoria<EventoExterno>(), cfg, tiempo));
         Render<MudPopoverProvider>();
         _dialogos = Render<MudDialogProvider>();

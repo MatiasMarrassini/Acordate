@@ -20,10 +20,11 @@ public class CargaRapidaTests : MudBunitContext
     private readonly IRenderedComponent<MudDialogProvider> _provider;
     private readonly IRenderedComponent<MudPopoverProvider> _popovers;
     private readonly RepositorioEnMemoria<Nota> _notas = new();
+    private readonly ConfiguracionService _cfg;
 
     public CargaRapidaTests()
     {
-        var cfg = new ConfiguracionService(new AlmacenConfiguracionEnMemoria());
+        var cfg = _cfg = new ConfiguracionService(new AlmacenConfiguracionEnMemoria());
         cfg.InicializarAsync().GetAwaiter().GetResult();
         var tiempo = new FakeTimeProvider(new DateTimeOffset(Ahora, TimeSpan.Zero));
         Services.AddSingleton<TimeProvider>(tiempo);
@@ -141,5 +142,51 @@ public class CargaRapidaTests : MudBunitContext
         var id = _provider.Find(selector).GetAttribute("blazor:elementReference");
         Assert.False(string.IsNullOrEmpty(id), "el input no tiene @ref");
         Assert.Contains(JSInterop.Invocations, i => i.Arguments.FirstOrDefault() is Microsoft.AspNetCore.Components.ElementReference r && r.Id == id);
+    }
+
+    // ---- Tags ----
+
+    [Fact]
+    public async Task CargaRapida_ConTag_CreaYLoAsigna()
+    {
+        Abrir();
+        var input = _provider.Find("input[data-test=texto-rapido]");
+        input.Input("#facultad examen mañana");
+        Assert.Contains("facultad", _provider.Find("[data-test=vista-previa]").TextContent);
+
+        input.KeyDown(new KeyboardEventArgs { Key = "Enter" });
+
+        var etiqueta = Assert.Single(_cfg.Actual.Etiquetas);
+        Assert.Equal("facultad", etiqueta.Nombre);
+        var r = Assert.Single(await _repo.ObtenerTodosAsync());
+        Assert.Equal("Examen", r.Titulo);
+        Assert.Equal([etiqueta.Id], r.Etiquetas);
+    }
+
+    [Fact]
+    public async Task CargaRapida_TagExistente_NoCreaOtro()
+    {
+        var etiquetas = Services.GetRequiredService<EtiquetasService>();
+        var facultad = await etiquetas.ObtenerOCrearAsync("Facultad");
+        Abrir();
+        var input = _provider.Find("input[data-test=texto-rapido]");
+        input.Input("#FACULTAD examen");
+        input.KeyDown(new KeyboardEventArgs { Key = "Enter" });
+
+        Assert.Single(_cfg.Actual.Etiquetas);
+        Assert.Equal([facultad!.Id], Assert.Single(await _repo.ObtenerTodosAsync()).Etiquetas);
+    }
+
+    [Fact]
+    public async Task CargaRapida_MasOpciones_PasaLosTags()
+    {
+        MasOpciones("#facultad examen mañana", "mas-recordatorio");
+        _provider.WaitForAssertion(() => Assert.Equal("Examen", _provider.Find("input[data-test=titulo]").GetAttribute("value")));
+
+        _provider.Find("[data-test=guardar]").Click();
+
+        _provider.WaitForAssertion(() => Assert.Single(_repo.ObtenerTodosAsync().Result));
+        var etiqueta = Assert.Single(_cfg.Actual.Etiquetas);
+        Assert.Equal([etiqueta.Id], (await _repo.ObtenerTodosAsync())[0].Etiquetas);
     }
 }

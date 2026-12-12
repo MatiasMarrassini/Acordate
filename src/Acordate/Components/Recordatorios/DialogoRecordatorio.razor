@@ -163,6 +163,7 @@
     [Parameter] public string? TituloInicial { get; set; }
     [Parameter] public Repeticion? RepeticionInicial { get; set; }
     [Parameter] public Importancia? ImportanciaInicial { get; set; }
+    [Parameter] public IReadOnlyList<Guid>? EtiquetasIniciales { get; set; }
 
     private static readonly (string Clave, string Texto)[] OpcionesRepeticion =
         [("Ninguna", "Sin repetir"), ("Diaria", "Diaria"), ("Semanal", "Semanal"), ("Mensual", "Mensual")];
@@ -213,6 +214,7 @@
         if (HoraInicial is not null) _r.Hora = HoraInicial;
         if (RepeticionInicial is not null) _r.Repeticion = RepeticionInicial;
         if (ImportanciaInicial is { } importancia) _r.Importancia = importancia;
+        if (EtiquetasIniciales is { } etiquetas) _r.Etiquetas = [.. etiquetas.Distinct()];
     }
 
     private static Recordatorio? Copiar(Recordatorio? r) =>

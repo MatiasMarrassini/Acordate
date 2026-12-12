@@ -53,6 +53,15 @@ public sealed class EtiquetasService(ConfiguracionService cfg, RecordatoriosServ
         return nueva;
     }
 
+    /// <summary>Los ids de esos nombres, creando los que falten (los nombres no válidos se saltean).</summary>
+    public async Task<IReadOnlyList<Guid>> ResolverAsync(IEnumerable<string> nombres)
+    {
+        var ids = new List<Guid>();
+        foreach (var n in nombres)
+            if (await ObtenerOCrearAsync(n) is { } e && !ids.Contains(e.Id)) ids.Add(e.Id);
+        return ids;
+    }
+
     /// <summary>False si el nombre no es válido o ya lo usa otro tag.</summary>
     public async Task<bool> RenombrarAsync(Guid id, string nombre)
     {

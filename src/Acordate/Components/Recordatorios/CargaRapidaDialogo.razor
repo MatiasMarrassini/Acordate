@@ -1,6 +1,7 @@
 @using Acordate.Models
 @using Acordate.Services
 @inject RecordatoriosService Svc
+@inject EtiquetasService Etiquetas
 @inject IDialogService Dialogos
 @inject TimeProvider Tiempo
 
@@ -32,6 +33,10 @@
                 @if (Carga.Importancia is { } imp)
                 {
                     <span class="chip">@PresentacionRecordatorio.TextoImportancia(imp)</span>
+                }
+                @foreach (var etiqueta in Carga.Etiquetas)
+                {
+                    <span class="chip" data-test="previa-etiqueta">#@etiqueta</span>
                 }
             }
         </div>
@@ -73,7 +78,7 @@
     {
         var carga = Carga;
         if (carga.Titulo.Length == 0) return;
-        await Svc.CrearDesdeCargaAsync(carga);
+        await Svc.CrearDesdeCargaAsync(carga, etiquetas: await Etiquetas.ResolverAsync(carga.Etiquetas));
         MudDialog.Close(DialogResult.Ok(true));
     }
 
@@ -81,16 +86,18 @@
     private async Task RecordatorioAsync()
     {
         var c = Carga;
+        var etiquetas = await Etiquetas.ResolverAsync(c.Etiquetas);
         MudDialog.Cancel();
-        await AbrirRecordatorio.NuevoAsync(Dialogos, c.Tipo, c.Fecha, c.Hora, TituloONull(c), c.Repeticion, c.Importancia);
+        await AbrirRecordatorio.NuevoAsync(Dialogos, c.Tipo, c.Fecha, c.Hora, TituloONull(c), c.Repeticion, c.Importancia, etiquetas);
     }
 
     // Como crear desde el Calendario: un Importante con fecha (hoy si no se dijo otra).
     private async Task EventoAsync()
     {
         var c = Carga;
+        var etiquetas = await Etiquetas.ResolverAsync(c.Etiquetas);
         MudDialog.Cancel();
-        await AbrirRecordatorio.NuevoAsync(Dialogos, TipoRecordatorio.Importante, c.Fecha ?? Hoy, c.Hora, TituloONull(c), null, c.Importancia);
+        await AbrirRecordatorio.NuevoAsync(Dialogos, TipoRecordatorio.Importante, c.Fecha ?? Hoy, c.Hora, TituloONull(c), null, c.Importancia, etiquetas);
     }
 
     // Una nota no tiene fecha: se lleva el texto tal cual se escribió.

@@ -16,12 +16,16 @@ public class TableroTests : MudBunitContext
     private static readonly DateTime Ahora = new(2026, 12, 9, 10, 0, 0);
     private readonly RepositorioEnMemoria<Recordatorio> _repo = new();
 
+    private readonly ConfiguracionService _cfg;
+
     public TableroTests()
     {
-        var cfg = new ConfiguracionService(new AlmacenConfiguracionEnMemoria());
+        var cfg = _cfg = new ConfiguracionService(new AlmacenConfiguracionEnMemoria());
         cfg.InicializarAsync().GetAwaiter().GetResult();
         var tiempo = new FakeTimeProvider(new DateTimeOffset(Ahora, TimeSpan.Zero));
         Services.AddSingleton<TimeProvider>(tiempo);
+        Services.AddSingleton(cfg);
+        Services.AddSingleton(new NotasService(new RepositorioEnMemoria<Nota>(), tiempo));
         Services.AddSingleton(new RecordatoriosService(_repo, cfg, tiempo));
         Services.AddSingleton(new GoogleCalendarService(new ClienteGoogleFalso(tiempo, configurado: false), new RepositorioEnMemoria<EventoExterno>(), cfg, tiempo));
     }
@@ -144,5 +148,20 @@ public class TableroTests : MudBunitContext
         var r = Assert.Single(await _repo.ObtenerTodosAsync());
         Assert.Equal(("Llamar al banco", EstadoTablero.Pendiente, (DateOnly?)new DateOnly(2026, 12, 11), (TimeOnly?)new TimeOnly(18, 0)),
             (r.Titulo, r.Estado, r.Fecha, r.Hora));
+    }
+
+    [Fact]
+    public async Task Agregar_ConTag_LoAsigna()
+    {
+        var cut = Render<Tablero>();
+        cut.Find("[data-test=agregar-Pendiente]").Click();
+        var input = cut.Find("input[data-test=alta-Pendiente]");
+        input.Input("llamar al banco #casa");
+        input.KeyDown(new KeyboardEventArgs { Key = "Enter" });
+
+        var etiqueta = Assert.Single(_cfg.Actual.Etiquetas);
+        var r = Assert.Single(await _repo.ObtenerTodosAsync());
+        Assert.Equal("Llamar al banco", r.Titulo);
+        Assert.Equal([etiqueta.Id], r.Etiquetas);
     }
 }
