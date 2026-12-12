@@ -35,6 +35,8 @@
                         var color = PresentacionRecordatorio.VariableColor(r.Importancia);
                         var arrastrable = Arrastrable(r);
                         <div class="evento @(arrastrable ? "arrastrable" : "")" data-evento="@r.Id" title="@r.Titulo"
+                             tabindex="0" role="button" data-chip-teclado
+                             @onkeydown="k => TeclaChipAsync(k, () => AlAbrir.InvokeAsync(r.Id))" @onkeydown:stopPropagation
                              draggable="@(arrastrable ? "true" : "false")"
                              style="border-left:3px solid @color;background:color-mix(in srgb, @color 20%, transparent)"
                              @ondragstart="() => _arrastrado = r" @ondragend="Limpiar"
@@ -45,6 +47,8 @@
                         var ev = e;
                         var color = e.Color ?? "var(--ac-texto2)";
                         <div class="evento externo" data-externo="@e.Id" title="@e.Titulo" draggable="false"
+                             tabindex="0" role="button" data-chip-teclado
+                             @onkeydown="k => TeclaChipAsync(k, () => AlAbrirExterno.InvokeAsync(ev))" @onkeydown:stopPropagation
                              style="border-left:3px solid @color;background:color-mix(in srgb, @color 20%, transparent)"
                              @onclick="() => AlAbrirExterno.InvokeAsync(ev)" @onclick:stopPropagation>@(FranjaExterno(e, dia) is null ? "" : $"{e.Inicio:HH:mm} ")@e.Titulo</div>
                     }
@@ -56,6 +60,11 @@
 
 @code {
     private static readonly string[] DiasCortos = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+
+    private static async Task TeclaChipAsync(KeyboardEventArgs e, Func<Task> abrir)
+    {
+        if (e.Key is "Enter" or " ") await abrir();
+    }
 
     /// <summary>null = todo el día, 0 = madrugada (00–06), después una fila por hora.</summary>
     private static readonly int?[] Franjas =

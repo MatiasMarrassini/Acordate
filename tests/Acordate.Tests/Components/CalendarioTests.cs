@@ -387,4 +387,108 @@ public class CalendarioTests : MudBunitContext
         });
         Assert.Equal(1, _clienteGoogle.PedidosInteractivos);
     }
+
+    // ---- Teclado (tanda D) ----
+
+    private static string? Enfocable(IRenderedComponent<GrillaMes> cut) =>
+        cut.FindAll(".celda[tabindex='0']").Select(c => c.GetAttribute("data-dia")).Single();
+
+    [Fact]
+    public void Mes_UnSoloDiaEnfocable_EsHoy()
+    {
+        var cut = Grilla();
+
+        Assert.Equal("2026-12-09", Enfocable(cut));
+        Assert.All(cut.FindAll(".celda").Where(c => c.GetAttribute("data-dia") != "2026-12-09"),
+            c => Assert.Equal("-1", c.GetAttribute("tabindex")));
+    }
+
+    [Fact]
+    public void Mes_SinHoyALaVista_EnfocaElPrimerDia()
+    {
+        var cut = Render<GrillaMes>(p => p
+            .Add(c => c.Rango, AgendaCalendario.Rango(VistaCalendario.Mes, new DateOnly(2027, 1, 15), DayOfWeek.Monday))
+            .Add(c => c.Hoy, Hoy));
+
+        Assert.Equal("2027-01-01", Enfocable(cut));
+    }
+
+    [Fact]
+    public void Flechas_MuevenElDia()
+    {
+        var cut = Grilla();
+
+        cut.Find(".celda[data-dia='2026-12-09']").KeyDown("ArrowRight");
+        Assert.Equal("2026-12-10", Enfocable(cut));
+
+        cut.Find(".celda[data-dia='2026-12-10']").KeyDown("ArrowDown");
+        Assert.Equal("2026-12-17", Enfocable(cut));
+
+        cut.Find(".celda[data-dia='2026-12-17']").KeyDown("ArrowUp");
+        cut.Find(".celda[data-dia='2026-12-10']").KeyDown("ArrowLeft");
+        Assert.Equal("2026-12-09", Enfocable(cut));
+    }
+
+    [Fact]
+    public void Flechas_EnElBorde_NoSeSale()
+    {
+        var cut = Grilla();
+        cut.Find(".celda[data-dia='2026-12-09']").KeyDown("ArrowDown");
+        cut.Find(".celda[data-dia='2026-12-16']").KeyDown("ArrowDown");
+        cut.Find(".celda[data-dia='2026-12-23']").KeyDown("ArrowDown");
+        cut.Find(".celda[data-dia='2026-12-30']").KeyDown("ArrowRight");
+
+        cut.Find(".celda[data-dia='2026-12-31']").KeyDown("ArrowRight");
+        cut.Find(".celda[data-dia='2026-12-31']").KeyDown("ArrowDown");
+
+        Assert.Equal("2026-12-31", Enfocable(cut));
+    }
+
+    [Theory]
+    [InlineData("Enter")]
+    [InlineData(" ")]
+    public void TeclaEnDia_Crea(string tecla)
+    {
+        DateOnly? creado = null;
+        var cut = Grilla(p => p.Add(c => c.AlCrear, (DateOnly d) => creado = d));
+
+        cut.Find(".celda[data-dia='2026-12-09']").KeyDown(tecla);
+
+        Assert.Equal(Hoy, creado);
+    }
+
+    [Theory]
+    [InlineData("Enter")]
+    [InlineData(" ")]
+    public void TeclaEnChip_Abre(string tecla)
+    {
+        var r = Guardar("Turno", new DateOnly(2026, 12, 15));
+        Guid? abierto = null;
+        DateOnly? creado = null;
+        var cut = Grilla(p => p.Add(c => c.AlAbrir, (Guid id) => abierto = id).Add(c => c.AlCrear, (DateOnly d) => creado = d));
+
+        var chip = cut.Find($"[data-evento='{r.Id}']");
+        Assert.Equal("0", chip.GetAttribute("tabindex"));
+        Assert.Equal("button", chip.GetAttribute("role"));
+        chip.KeyDown(tecla);
+
+        Assert.Equal(r.Id, abierto);
+        Assert.Null(creado);
+    }
+
+    [Theory]
+    [InlineData("Enter")]
+    [InlineData(" ")]
+    public void Semana_TeclaEnChip_Abre(string tecla)
+    {
+        var r = Guardar("Turno", new DateOnly(2026, 12, 9), new TimeOnly(10, 0));
+        Guid? abierto = null;
+        var cut = Semana(p => p.Add(c => c.AlAbrir, (Guid id) => abierto = id));
+
+        var chip = cut.Find($"[data-evento='{r.Id}']");
+        Assert.Equal("0", chip.GetAttribute("tabindex"));
+        chip.KeyDown(tecla);
+
+        Assert.Equal(r.Id, abierto);
+    }
 }

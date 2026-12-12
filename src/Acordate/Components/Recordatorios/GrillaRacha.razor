@@ -1,0 +1,46 @@
+@using Acordate.Services
+<section class="grilla-racha">
+    <h3 data-test="racha-resumen">Racha actual: @_racha.Actual · Mejor: @_racha.Mejor</h3>
+    <div class="dias" data-test="grilla-racha" role="img" aria-label="Últimas 4 semanas">
+        @foreach (var n in new[] { "L", "M", "M", "J", "V", "S", "D" })
+        {
+            <span class="encabezado">@n</span>
+        }
+        @foreach (var (dia, estado) in _dias)
+        {
+            <span class="dia @Clase(estado)" data-dia="@dia.ToString("yyyy-MM-dd")" title="@dia.ToString("dd/MM") · @Texto(estado)"></span>
+        }
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public Recordatorio Rutina { get; set; } = default!;
+    [Parameter] public DateOnly Hoy { get; set; }
+
+    private Racha _racha;
+    private IReadOnlyList<(DateOnly Dia, EstadoDiaRacha Estado)> _dias = [];
+
+    protected override void OnParametersSet()
+    {
+        _racha = Rachas.Calcular(Rutina, Hoy);
+        _dias = Rachas.UltimasSemanas(Rutina, Hoy);
+    }
+
+    private static string Clase(EstadoDiaRacha e) => e switch
+    {
+        EstadoDiaRacha.Hecho => "hecho",
+        EstadoDiaRacha.NoHecho => "no-hecho",
+        EstadoDiaRacha.HoyPendiente => "pendiente",
+        EstadoDiaRacha.Futuro => "futuro",
+        _ => "no-tocaba",
+    };
+
+    private static string Texto(EstadoDiaRacha e) => e switch
+    {
+        EstadoDiaRacha.Hecho => "Hecha",
+        EstadoDiaRacha.NoHecho => "No se hizo",
+        EstadoDiaRacha.HoyPendiente => "Hoy, pendiente",
+        EstadoDiaRacha.Futuro => "Todavía no",
+        _ => "No tocaba",
+    };
+}

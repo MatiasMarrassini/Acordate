@@ -5,3 +5,4 @@
 .meta { display: flex; align-items: center; gap: 8px; color: var(--ac-texto2); font-size: 12px; }
 .chip-fecha { padding: 1px 6px; border-radius: 4px; background: var(--ac-panel); }
 .chip-fecha.vencida { background: #c9372c; color: #fff; }
+.progreso-checklist { font-size: 12px; color: var(--ac-texto2); }

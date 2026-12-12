@@ -86,4 +86,13 @@ public class PresentacionRecordatorioTests
     [Fact]
     public void TextoHoras_ConSeparador() =>
         Assert.Equal("18:00–20:00", PresentacionRecordatorio.TextoHoras(new TimeOnly(18, 0), new TimeOnly(20, 0), "–"));
+
+    [Fact]
+    public void ResumenChecklist_SinItems_EsNull() =>
+        Assert.Null(PresentacionRecordatorio.ResumenChecklist([]));
+
+    [Fact]
+    public void ResumenChecklist_CuentaLosHechos() =>
+        Assert.Equal("1/3", PresentacionRecordatorio.ResumenChecklist(
+            [new ItemChecklist { Hecho = true }, new ItemChecklist(), new ItemChecklist()]));
 }

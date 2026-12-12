@@ -3,7 +3,7 @@
 Lista de mejoras acordada con Matías el 2026-12-11. Cada tanda se diseña y se planifica por separado antes de construirla.
 La conexión real con Google y el deploy a GitHub Pages (fase 7) quedan para el final.
 
-**Orden (Matías, 2026-12-11):** tanda A ✅ → diálogo simple ✅ → tanda B ✅ → **tags** → tanda D → tanda C (IA) → al final.
+**Orden (Matías, 2026-12-11):** tanda A ✅ → diálogo simple ✅ → tanda B ✅ → tags ✅ → tanda D ✅ → **tanda C (IA)** → al final.
 
 ## Tanda A — uso diario (diseño: `superpowers/specs/2026-12-11-acordate-tanda-a-design.md`, plan: `superpowers/plans/2026-12-11-acordate-tanda-a.md`)
 
@@ -37,8 +37,7 @@ Idea de Matías: la IA es una opción que **no aparece en ningún lado hasta con
 
 - ✅ **Antes de la tanda D** (hecho; ideas de Matías, 2026-12-12, [diseño](superpowers/specs/2026-12-12-acordate-ver-editar-design.md)): abrir un recordatorio existente en una **vista de lectura** con «Editar» y «Borrar»; «Todo el día» como switch con **Desde/Hasta**; hora con **máscara** («2359» → 23:59).
 
-- Checklist (subtareas) dentro de una card.
-- Rutinas con racha («7 días seguidos») y un historial simple.
+- ✅ **Tanda D** (hecha, [diseño](superpowers/specs/2026-12-12-acordate-tanda-d-design.md)): checklist dentro de un recordatorio; rachas en las rutinas con grilla de 4 semanas; fondo personalizado (paleta por modo o imagen propia); calendario usable con teclado.
 - ✅ **Diálogo de recordatorio más simple** (hecho, [diseño](superpowers/specs/2026-12-11-acordate-dialogo-simple-design.md)) (idea de Matías, 2026-12-11): hoy muestra todo de golpe (tipo, importancia, fecha, hora, repetición, aviso, Google). Que por defecto se vea solo **título, descripción e importancia**, y el resto en secciones plegables («Cuándo», «Repetición», «Avisos», «Google»), cerradas al abrir.
   - A pensar: si una sección tiene algo cargado (por ejemplo una fecha), mostrar un resumen en su encabezado («Cuándo: mañana 9:00») o abrirla sola; y si el tipo se elige o se deduce (Rutina si hay repetición).
 - ✅ **Tags (etiquetas)** (hechos, [diseño](superpowers/specs/2026-12-11-acordate-tags-design.md)) — van antes que el resto de la tanda D — para notas, recordatorios y eventos del calendario (idea de Matías, 2026-12-11). Ej.: el tag «Facultad» en la nota «estudiar capítulo 3», en el recordatorio «examen» y en la rutina «clases».

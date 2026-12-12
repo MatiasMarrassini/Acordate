@@ -19,7 +19,9 @@
         var lugarExternos = Math.Max(0, MaxPorCelda - eventos.Count);
         var total = eventos.Count + externos.Count;
         <div class="celda @(dia == Hoy ? "hoy" : "") @(AlCrear.HasDelegate ? "clickeable" : "") @(_sobre == dia ? "destino" : "")"
-             data-dia="@dia.ToString("yyyy-MM-dd")"
+             data-dia="@dia.ToString("yyyy-MM-dd")" data-grilla-dia
+             tabindex="@(dia == _marcado ? "0" : "-1")" aria-label="@dia.ToString("dddd d 'de' MMMM", Es)"
+             @ref="_celdas[esteDia]" @onkeydown="e => TeclaDiaAsync(e, esteDia)"
              @onclick="() => CrearAsync(esteDia)"
              @ondragenter="() => { if (_arrastrado is not null) _sobre = esteDia; }"
              @ondragover="() => { }" @ondragover:preventDefault="AlMover.HasDelegate"
@@ -30,6 +32,8 @@
                 var color = PresentacionRecordatorio.VariableColor(r.Importancia);
                 var arrastrable = Arrastrable(r);
                 <div class="evento @(arrastrable ? "arrastrable" : "")" data-evento="@r.Id" title="@r.Titulo"
+                     tabindex="0" role="button" data-chip-teclado
+                     @onkeydown="e => TeclaChipAsync(e, () => AlAbrir.InvokeAsync(r.Id))" @onkeydown:stopPropagation
                      draggable="@(arrastrable ? "true" : "false")"
                      style="border-left:3px solid @color;background:color-mix(in srgb, @color 20%, transparent)"
                      @ondragstart="() => _arrastrado = r" @ondragend="Limpiar"
@@ -39,6 +43,8 @@
             {
                 var ev = e;
                 <div class="evento externo" data-externo="@e.Id" title="@e.Titulo" draggable="false"
+                     tabindex="0" role="button" data-chip-teclado
+                     @onkeydown="k => TeclaChipAsync(k, () => AlAbrirExterno.InvokeAsync(ev))" @onkeydown:stopPropagation
                      style="border-left:3px solid @(e.Color ?? "var(--ac-texto2)");background:color-mix(in srgb, @(e.Color ?? "var(--ac-texto2)") 20%, transparent)"
                      @onclick="() => AlAbrirExterno.InvokeAsync(ev)" @onclick:stopPropagation>@e.Titulo</div>
             }
@@ -48,7 +54,7 @@
                 @if (AlVerMas.HasDelegate)
                 {
                     <button type="button" class="mas boton" data-test="ver-mas-@dia.ToString("yyyy-MM-dd")"
-                            @onclick="() => AlVerMas.InvokeAsync(esteDia)" @onclick:stopPropagation>+@resto más</button>
+                            @onclick="() => AlVerMas.InvokeAsync(esteDia)" @onclick:stopPropagation @onkeydown:stopPropagation>+@resto más</button>
                 }
                 else
                 {
@@ -83,8 +89,16 @@
     private Recordatorio? _arrastrado;
     private DateOnly? _sobre;
 
+    // Teclado: un solo día entra al Tab; las flechas lo mueven dentro de la grilla visible.
+    private static readonly System.Globalization.CultureInfo Es = new("es-AR");
+    private readonly Dictionary<DateOnly, ElementReference> _celdas = [];
+    private DateOnly _marcado;
+    private bool _enfocar;
+
     protected override void OnParametersSet()
     {
+        if (_marcado < Rango.Desde || _marcado > Rango.Hasta)
+            _marcado = Hoy >= Rango.Desde && Hoy <= Rango.Hasta ? Hoy : Rango.Desde;
         _eventos = AgendaInicio.EventosPorDia(Recordatorios, Rango.Desde, Rango.Hasta, IncluirRutinas);
         _externos = AgendaInicio.ExternosPorDia(Externos, Rango.Desde, Rango.Hasta);
     }
@@ -92,6 +106,32 @@
     /// <summary>Solo se arrastra lo que no se repite: mover una ocurrencia cambiaría toda la serie.</summary>
     private bool Arrastrable(Recordatorio r) =>
         AlMover.HasDelegate && r.Repeticion is null && r.Tipo != TipoRecordatorio.Rutina;
+
+    private async Task TeclaDiaAsync(KeyboardEventArgs e, DateOnly dia)
+    {
+        var salto = e.Key switch { "ArrowRight" => 1, "ArrowLeft" => -1, "ArrowDown" => 7, "ArrowUp" => -7, _ => 0 };
+        if (salto != 0)
+        {
+            var destino = dia.AddDays(salto);
+            if (destino < Rango.Desde || destino > Rango.Hasta) return;
+            _marcado = destino;
+            _enfocar = true;
+            return;
+        }
+        if (e.Key is "Enter" or " ") await CrearAsync(dia);
+    }
+
+    private static async Task TeclaChipAsync(KeyboardEventArgs e, Func<Task> abrir)
+    {
+        if (e.Key is "Enter" or " ") await abrir();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_enfocar || !_celdas.TryGetValue(_marcado, out var celda)) return;
+        _enfocar = false;
+        try { await celda.FocusAsync(); } catch (Exception) { /* la celda ya no está */ }
+    }
 
     private Task CrearAsync(DateOnly dia) => AlCrear.HasDelegate ? AlCrear.InvokeAsync(dia) : Task.CompletedTask;
 

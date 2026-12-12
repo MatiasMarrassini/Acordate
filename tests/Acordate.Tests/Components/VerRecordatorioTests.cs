@@ -191,4 +191,57 @@ public class VerRecordatorioTests : MudBunitContext
         await tarea;
         Assert.Empty(_provider.FindAll("[data-test=ver-recordatorio]"));
     }
+
+    // ---- Checklist (tanda D) ----
+
+    [Fact]
+    public async Task Ver_TildarItem()
+    {
+        var r = await Guardado();
+        r.Checklist = [new ItemChecklist { Texto = "Salón" }, new ItemChecklist { Texto = "Torta" }];
+        await _repo.GuardarAsync(r);
+        _ = Abrir(r.Id);
+
+        _provider.Find($"input[data-test=item-{r.Checklist[1].Id}]").Change(true);
+
+        _provider.WaitForAssertion(() => Assert.True(_repo.ObtenerAsync(r.Id).Result!.Checklist[1].Hecho));
+        Assert.NotEmpty(_provider.FindAll("[data-test=ver-recordatorio]"));
+    }
+
+    [Fact]
+    public async Task Ver_SinChecklist_NoMuestraLaLista()
+    {
+        var r = await Guardado();
+        _ = Abrir(r.Id);
+
+        Assert.Empty(_provider.FindAll("[data-test=ver-checklist]"));
+    }
+
+    // ---- Rachas (tanda D) ----
+
+    [Fact]
+    public async Task Ver_Rutina_MuestraRachaYGrilla()
+    {
+        var r = RecordatorioFactory.Crear(TipoRecordatorio.Rutina, "Leer", Ahora);
+        r.Hora = new TimeOnly(8, 0);
+        r.Fecha = new DateOnly(2026, 11, 1);
+        r.Repeticion = new Repeticion(FrecuenciaRepeticion.Diaria);
+        foreach (var d in new[] { 10, 11, 12, 13, 14 }) r.DiasCompletados.Add(new DateOnly(2026, 11, d));
+        foreach (var d in new[] { 6, 7, 8 }) r.DiasCompletados.Add(new DateOnly(2026, 12, d));
+        await _repo.GuardarAsync(r);
+        _ = Abrir(r.Id);
+
+        Assert.Equal("Racha actual: 3 · Mejor: 5", _provider.Find("[data-test=racha-resumen]").TextContent.Trim());
+        Assert.Equal(28, _provider.FindAll("[data-test=grilla-racha] [data-dia]").Count);
+    }
+
+    [Fact]
+    public async Task Ver_NoRutina_SinRacha()
+    {
+        var r = await Guardado();
+        _ = Abrir(r.Id);
+
+        Assert.Empty(_provider.FindAll("[data-test=racha-resumen]"));
+        Assert.Empty(_provider.FindAll("[data-test=grilla-racha]"));
+    }
 }

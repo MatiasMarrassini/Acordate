@@ -1,3 +1,4 @@
+@using Acordate.Components.Recordatorios
 @using Acordate.Services
 @inject RecordatoriosService Svc
 
@@ -17,6 +18,7 @@
                        @onclick:stopPropagation @onchange="e => Svc.MarcarRutinaAsync(r.Id, Hoy, e.Value is true)" />
                 <span class="hora">@(r.Hora?.ToString("HH:mm") ?? "—")</span>
                 <span class="rutina-titulo @(hecha ? "hecha" : "")">@r.Titulo</span>
+                <FueguitoRacha Rutina="r" Hoy="Hoy" />
             </div>
         }
     }

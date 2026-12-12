@@ -11,6 +11,8 @@ function enCampo(destino) {
 export function suscribir(dotnet) {
     desuscribir();
     manejador = e => {
+        // Calendario con teclado (tanda D): flechas y espacio no scrollean la página.
+        if (e.target?.matches?.("[data-grilla-dia], [data-chip-teclado]") && (e.key.startsWith("Arrow") || e.key === " ")) e.preventDefault();
         if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
         if (!teclas.has(e.key)) return;
         if (enCampo(e.target)) return;

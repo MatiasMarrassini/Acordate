@@ -23,6 +23,12 @@ public sealed record Configuracion
     public bool BarraLateralMinimizada { get; init; }
     public AvisoAnticipado AvisoPorDefecto { get; init; } = AvisoAnticipado.EnElMomento;
     public bool AvisarEventosGoogle { get; init; }
+    /// <summary>Fondo del modo claro: clave de <c>FondosApp.Claros</c>; null = el de siempre (tanda D).</summary>
+    public string? FondoClaro { get; init; }
+    /// <summary>Fondo del modo oscuro: clave de <c>FondosApp.Oscuros</c>; null = el de siempre.</summary>
+    public string? FondoOscuro { get; init; }
+    /// <summary>Imagen de fondo propia (data URL JPEG, ya achicada). Gana sobre el color en los dos modos.</summary>
+    public string? FondoImagen { get; init; }
     /// <summary>Los tags (diseño de tags): recordatorios y notas guardan sus ids.</summary>
     public IReadOnlyList<Etiqueta> Etiquetas { get; init; } = [];
     /// <summary>Calendarios de Google cuyos eventos se muestran (diseño §11.2).</summary>

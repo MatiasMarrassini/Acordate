@@ -1,0 +1,9 @@
+.grilla-racha h3 { font-size: 14px; font-weight: 600; margin: 4px 0 8px; color: var(--ac-texto); }
+.dias { display: grid; grid-template-columns: repeat(7, 18px); gap: 6px; }
+.encabezado { font-size: 11px; color: var(--ac-texto2); text-align: center; }
+.dia { width: 18px; height: 18px; border-radius: 50%; }
+.hecho { background: var(--ac-hoy-texto); }
+.no-hecho { border: 2px solid var(--ac-texto2); opacity: .6; }
+.pendiente { border: 2px dashed var(--ac-hoy-texto); }
+.no-tocaba { background: var(--ac-linea); opacity: .5; transform: scale(.45); }
+.futuro { background: transparent; }

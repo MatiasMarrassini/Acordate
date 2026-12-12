@@ -133,6 +133,34 @@
                 </div>
                 </SeccionPlegable>
 
+                <SeccionPlegable Titulo="Checklist" Clave="checklist" Resumen="@ResumenChecklist" @bind-Abierta="_abiertaChecklist">
+                    <div class="checklist">
+                        <ul>
+                            @for (var i = 0; i < _r.Checklist.Count; i++)
+                            {
+                                var indice = i;
+                                var item = _r.Checklist[i];
+                                <li @key="item.Id">
+                                    <input type="checkbox" aria-label="Hecho" checked="@item.Hecho" @onchange="() => item.Hecho = !item.Hecho" />
+                                    <input class="texto-item" data-test="item-texto" aria-label="Paso" value="@item.Texto"
+                                           @onchange="e => item.Texto = e.Value?.ToString() ?? string.Empty" />
+                                    <button type="button" class="icono" data-test="item-subir" title="Subir" aria-label="Subir"
+                                            disabled="@(indice == 0)" @onclick="() => Mover(indice, -1)">↑</button>
+                                    <button type="button" class="icono" data-test="item-bajar" title="Bajar" aria-label="Bajar"
+                                            disabled="@(indice == _r.Checklist.Count - 1)" @onclick="() => Mover(indice, 1)">↓</button>
+                                    <button type="button" class="icono" data-test="item-borrar" title="Borrar" aria-label="Borrar paso"
+                                            @onclick="() => _r.Checklist.RemoveAt(indice)">✕</button>
+                                </li>
+                            }
+                        </ul>
+                        <div class="nuevo-avance">
+                            <input data-test="nuevo-item" placeholder="Agregar un paso" aria-label="Agregar un paso"
+                                   @bind="_textoItem" @bind:event="oninput" @onkeydown="TeclaItem" />
+                            <button type="button" class="opcion chico" @onclick="AgregarItem">Agregar</button>
+                        </div>
+                    </div>
+                </SeccionPlegable>
+
                 @if (Id is not null)
                 {
                     <SeccionPlegable Titulo="Historial de avances" Clave="historial" Resumen="@ResumenHistorial" @bind-Abierta="_abiertaHistorial">
@@ -206,7 +234,30 @@
         }
     }
     // Secciones plegables: arrancan cerradas cada vez que se abre el diálogo.
-    private bool _abiertaCuando, _abiertaRepeticion, _abiertaAvisos, _abiertaTipo, _abiertaHistorial;
+    private bool _abiertaCuando, _abiertaRepeticion, _abiertaAvisos, _abiertaTipo, _abiertaHistorial, _abiertaChecklist;
+    private string _textoItem = "";
+
+    private string ResumenChecklist => PresentacionRecordatorio.ResumenChecklist(_r!.Checklist) ?? "Sin ítems";
+
+    private void TeclaItem(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") AgregarItem();
+    }
+
+    private void AgregarItem()
+    {
+        var texto = _textoItem.Trim();
+        if (_r is null || texto.Length == 0) return;
+        _r.Checklist.Add(new ItemChecklist { Texto = texto });
+        _textoItem = "";
+    }
+
+    private void Mover(int indice, int delta)
+    {
+        var destino = indice + delta;
+        if (_r is null || destino < 0 || destino >= _r.Checklist.Count) return;
+        (_r.Checklist[indice], _r.Checklist[destino]) = (_r.Checklist[destino], _r.Checklist[indice]);
+    }
 
     private bool MostrarGoogle => Google.Estado is Acordate.Services.Google.EstadoGoogle.Conectado
         or Acordate.Services.Google.EstadoGoogle.Reconectar or Acordate.Services.Google.EstadoGoogle.Error;
@@ -339,6 +390,10 @@
         if (_errorTitulo || _errorHora || _errorDias || _errorFin || horaInvalida) return;
 
         _r.Titulo = _r.Titulo.Trim();
+        AgregarItem();   // lo escrito en «Agregar un paso» sin apretar Enter
+        // Pasos vacíos no se guardan.
+        _r.Checklist.RemoveAll(i => string.IsNullOrWhiteSpace(i.Texto));
+        foreach (var i in _r.Checklist) i.Texto = i.Texto.Trim();
         if (Id is null) await Svc.CrearAsync(_r);
         else await Svc.GuardarAsync(_r);
 

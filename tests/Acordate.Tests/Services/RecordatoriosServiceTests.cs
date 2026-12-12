@@ -456,4 +456,56 @@ public class RecordatoriosServiceTests
         TimeOnly? esperado = finH is null ? null : new TimeOnly(finH.Value, finM!.Value);
         Assert.Equal(esperado, (await _repo.ObtenerAsync(r.Id))!.HoraFin);
     }
+
+    // ---- Checklist (tanda D) ----
+
+    private async Task<Recordatorio> ConChecklist(string? google = null)
+    {
+        var r = RecordatorioFactory.Crear(TipoRecordatorio.Importante, "Cumple", Ahora);
+        r.GoogleEventId = google;
+        r.Checklist = [new ItemChecklist { Texto = "Salón" }, new ItemChecklist { Texto = "Torta" }];
+        await _repo.GuardarAsync(r);
+        return r;
+    }
+
+    [Fact]
+    public async Task AlternarItem_TildaYDestilda()
+    {
+        var r = await ConChecklist();
+        var item = r.Checklist[1].Id;
+
+        await _svc.AlternarItemAsync(r.Id, item);
+        Assert.True((await _repo.ObtenerAsync(r.Id))!.Checklist[1].Hecho);
+
+        await _svc.AlternarItemAsync(r.Id, item);
+        Assert.False((await _repo.ObtenerAsync(r.Id))!.Checklist[1].Hecho);
+    }
+
+    [Fact]
+    public async Task AlternarItem_NoCuentaParaGoogle()
+    {
+        var r = await ConChecklist("ev1");
+        var antes = (await _repo.ObtenerAsync(r.Id))!.ActualizadoEn;
+        _tiempo.Advance(TimeSpan.FromHours(1));
+
+        await _svc.AlternarItemAsync(r.Id, r.Checklist[0].Id);
+
+        Assert.Equal(antes, (await _repo.ObtenerAsync(r.Id))!.ActualizadoEn);
+    }
+
+    [Fact]
+    public async Task Guardar_SoloChecklist_NoCuentaParaGoogle()
+    {
+        var r = await ConChecklist("ev1");
+        var antes = r.ActualizadoEn;
+        _tiempo.Advance(TimeSpan.FromHours(1));
+        var editado = Copia((await _repo.ObtenerAsync(r.Id))!);
+        editado.Checklist.Add(new ItemChecklist { Texto = "Invitaciones" });
+
+        await _svc.GuardarAsync(editado);
+
+        var guardado = (await _repo.ObtenerAsync(r.Id))!;
+        Assert.Equal(3, guardado.Checklist.Count);
+        Assert.Equal(antes, guardado.ActualizadoEn);
+    }
 }
