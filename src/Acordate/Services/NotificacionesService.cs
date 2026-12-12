@@ -28,7 +28,17 @@ public sealed class NotificacionesService(
 
     public event Action? Cambio;
 
+    // ChequearAsync y PosponerAsync leen y guardan el mismo estado: de a uno, para que uno no pise lo que guardó el otro.
+    private readonly SemaphoreSlim _estadoOcupado = new(1, 1);
+
     public async Task ChequearAsync()
+    {
+        await _estadoOcupado.WaitAsync();
+        try { await ChequearSinEsperarAsync(); }
+        finally { _estadoOcupado.Release(); }
+    }
+
+    private async Task ChequearSinEsperarAsync()
     {
         var ahora = tiempo.GetLocalNow().DateTime;
         var estado = await almacen.CargarAsync();
@@ -43,9 +53,11 @@ public sealed class NotificacionesService(
         }
 
         var desde = ultimo > ahora - MaximoHaciaAtras ? ultimo : ahora - MaximoHaciaAtras;
-        var avisos = CalculadorAvisos.Calcular(await repo.ObtenerTodosAsync(), desde, ahora, cfg.Actual, estado.Avisados);
+        var todos = await repo.ObtenerTodosAsync();
+        var avisos = CalculadorAvisos.Calcular(todos, desde, ahora, cfg.Actual, estado.Avisados);
         if (google is not null && cfg.Actual.AvisarEventosGoogle)
             avisos = [.. avisos.Concat(CalculadorAvisos.CalcularExternos(await google.EventosAsync(), desde, ahora, estado.Avisados)).OrderBy(a => a.Momento)];
+        avisos = [.. avisos.Concat(PospuestosVencidos(estado, todos, ahora)).OrderBy(a => a.Momento)];
 
         if (avisos.Count > 0)
         {
@@ -60,6 +72,58 @@ public sealed class NotificacionesService(
         estado.Avisados.RemoveWhere(c => FechaDeClave(c) is { } f && f < limite);
         estado.UltimoChequeo = ahora;
         await almacen.GuardarAsync(estado);
+        Cambio?.Invoke();
+    }
+
+    /// <summary>Saca de la lista los pospuestos que ya vencieron y devuelve los que todavía tienen sentido avisar.</summary>
+    private static IEnumerable<Aviso> PospuestosVencidos(EstadoAvisos estado, IReadOnlyList<Recordatorio> todos, DateTime ahora)
+    {
+        var vencidos = estado.Pospuestos.Where(p => p.Momento <= ahora).ToList();
+        estado.Pospuestos.RemoveAll(p => p.Momento <= ahora);
+
+        foreach (var p in vencidos)
+        {
+            if (!p.Externo && !SigueVigente(todos.FirstOrDefault(r => r.Id == p.RecordatorioId), p.Ocurrencia)) continue;
+
+            var aviso = new Aviso(p.RecordatorioId, p.Ocurrencia, p.Momento, p.Titulo, p.Detalle, p.Importancia)
+            {
+                Externo = p.Externo,
+                PospuestoPara = p.Momento,
+            };
+            if (!estado.Avisados.Contains(aviso.Clave)) yield return aviso;
+        }
+    }
+
+    /// <summary>Un pospuesto deja de tener sentido si el recordatorio se borró, se archivó o se finalizó;
+    /// en una rutina, si ya se tildó ese día.</summary>
+    private static bool SigueVigente(Recordatorio? r, DateOnly ocurrencia) =>
+        r is { Archivado: false } && (r.Tipo == TipoRecordatorio.Rutina
+            ? !r.DiasCompletados.Contains(ocurrencia)
+            : r.Estado != EstadoTablero.Finalizado);
+
+    /// <summary>Saca el aviso del panel y lo vuelve a avisar más tarde. No cambia el recordatorio.</summary>
+    public async Task PosponerAsync(string clave, Posponer cuanto)
+    {
+        if (_enPantalla.FirstOrDefault(a => a.Clave == clave) is not { } a) return;
+
+        var ahora = tiempo.GetLocalNow().DateTime;
+        var momento = cuanto switch
+        {
+            Posponer.Minutos10 => ahora.AddMinutes(10),
+            Posponer.Hora1 => ahora.AddHours(1),
+            _ => DateOnly.FromDateTime(ahora).AddDays(1).ToDateTime(cfg.Actual.HoraAvisoTodoElDia),
+        };
+
+        await _estadoOcupado.WaitAsync();
+        try
+        {
+            var estado = await almacen.CargarAsync();
+            estado.Pospuestos.Add(new Pospuesto(a.RecordatorioId, a.Externo, a.Ocurrencia, momento, a.Titulo, a.Detalle, a.Importancia));
+            await almacen.GuardarAsync(estado);
+        }
+        finally { _estadoOcupado.Release(); }
+
+        _enPantalla.Remove(a);
         Cambio?.Invoke();
     }
 

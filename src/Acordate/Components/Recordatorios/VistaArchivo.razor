@@ -39,9 +39,21 @@
     private IReadOnlyList<Recordatorio> _archivados = [];
     private string _busqueda = "";
 
-    protected override async Task OnInitializedAsync()
+    /// <summary>Viene de la búsqueda global (?vista=archivo&buscar=…).</summary>
+    [Parameter] public string? BusquedaInicial { get; set; }
+
+    private string? _busquedaRecibida;
+    private bool _cargado;
+
+    protected override void OnInitialized() => Svc.Cambio += AlCambiar;
+
+    // Con el Archivo ya abierto, una nueva búsqueda global cambia el parámetro sin volver a crear el componente.
+    protected override async Task OnParametersSetAsync()
     {
-        Svc.Cambio += AlCambiar;
+        if (_cargado && _busquedaRecibida == BusquedaInicial) return;
+        _cargado = true;
+        _busquedaRecibida = BusquedaInicial;
+        _busqueda = BusquedaInicial ?? _busqueda;
         await CargarAsync();
     }
 

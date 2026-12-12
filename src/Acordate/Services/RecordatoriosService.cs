@@ -24,6 +24,9 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
     public async Task<IReadOnlyList<Recordatorio>> ObtenerActivosAsync() =>
         (await repo.ObtenerTodosAsync()).Where(r => !r.Archivado).ToList();
 
+    /// <summary>Todos, archivados incluidos (lo usa la búsqueda global).</summary>
+    public Task<IReadOnlyList<Recordatorio>> ObtenerTodosAsync() => repo.ObtenerTodosAsync();
+
     public async Task<IReadOnlyList<Recordatorio>> ObtenerRutinasAsync() =>
         (await repo.ObtenerTodosAsync())
             .Where(r => r.Tipo == TipoRecordatorio.Rutina && !r.Archivado)
@@ -35,15 +38,10 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
         var texto = busqueda?.Trim();
         return (await repo.ObtenerTodosAsync())
             .Where(r => r.Archivado)
-            .Where(r => string.IsNullOrEmpty(texto) || Contiene(r, texto))
+            .Where(r => string.IsNullOrEmpty(texto) || BusquedaGlobal.Coincide(r, texto))
             .OrderByDescending(r => r.FinalizadoEn)
             .ToList();
     }
-
-    private static bool Contiene(Recordatorio r, string texto) =>
-        r.Titulo.Contains(texto, StringComparison.CurrentCultureIgnoreCase)
-        || (r.Descripcion?.Contains(texto, StringComparison.CurrentCultureIgnoreCase) ?? false)
-        || r.Historial.Any(a => a.Texto.Contains(texto, StringComparison.CurrentCultureIgnoreCase));
 
     public Task<Recordatorio?> ObtenerAsync(Guid id) => repo.ObtenerAsync(id);
 
@@ -57,6 +55,27 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
         var nuevo = RecordatorioFactory.Crear(TipoRecordatorio.General, limpio, Ahora);
         nuevo.Estado = columna;
         nuevo.Orden = await SiguienteOrdenAsync(columna);
+        await GuardarYAvisarAsync(nuevo);
+        return nuevo;
+    }
+
+    /// <summary>Crea un recordatorio a partir de la carga rápida (tanda A): los valores del tipo, pisados por lo entendido.</summary>
+    public async Task<Recordatorio> CrearDesdeCargaAsync(CargaRapida carga, EstadoTablero columna = EstadoTablero.Pendiente)
+    {
+        var titulo = carga.Titulo?.Trim() ?? "";
+        if (titulo.Length == 0) throw new ArgumentException("El título no puede estar vacío.", nameof(carga));
+
+        var nuevo = RecordatorioFactory.Crear(carga.Tipo, titulo, Ahora);
+        nuevo.AvisoAnticipado = cfg.Actual.AvisoPorDefecto;
+        if (carga.Fecha is { } fecha) nuevo.Fecha = fecha;
+        if (carga.Hora is { } hora) nuevo.Hora = hora;
+        if (carga.Repeticion is { } repeticion) nuevo.Repeticion = repeticion;
+        if (carga.Importancia is { } importancia) nuevo.Importancia = importancia;
+        if (nuevo.Tipo != TipoRecordatorio.Rutina)
+        {
+            nuevo.Estado = columna;
+            nuevo.Orden = await SiguienteOrdenAsync(columna);
+        }
         await GuardarYAvisarAsync(nuevo);
         return nuevo;
     }

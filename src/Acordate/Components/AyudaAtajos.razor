@@ -1,0 +1,17 @@
+@using Acordate.Services
+
+<MudDialog>
+    <DialogContent>
+        <table class="tabla-atajos">
+            @foreach (var (tecla, descripcion) in Atajos.Lista)
+            {
+                <tr><td><kbd>@tecla</kbd></td><td>@descripcion</td></tr>
+            }
+        </table>
+        <p class="ayuda">No funcionan mientras escribís en un campo ni con un diálogo abierto.</p>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+}

@@ -78,6 +78,8 @@ html, body {
 .seccion-titulo { font-size: 18px; font-weight: 600; margin: 0 0 16px; color: var(--ac-texto); }
 .etiqueta { font-size: 13px; color: var(--ac-texto2); margin: 0 0 8px; }
 .ayuda { font-size: 13px; color: var(--ac-texto2); margin: 12px 0 0; }
+/* Un grupo nuevo después de un texto de ayuda: que no quede pegado. */
+.ayuda + .etiqueta { margin-top: 24px; }
 .campos { display: flex; flex-direction: column; gap: 16px; max-width: 420px; }
 .opciones { display: flex; gap: 8px; flex-wrap: wrap; }
 .opcion { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 8px; border: 1px solid var(--ac-linea); background: var(--ac-card); color: var(--ac-texto); font: inherit; font-size: 14px; cursor: pointer; }
@@ -86,3 +88,31 @@ html, body {
 .proximamente { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 40px 0; color: var(--ac-texto2); }
 .oculto { display: none; }
 .opcion.peligro { color: var(--ac-imp-urgente); border-color: var(--ac-imp-urgente); }
+
+/* ---- Carga rápida (tanda A) ---- */
+/* Igual que los campos del diálogo completo (MudTextField outlined): redondeado y con el fondo del diálogo. */
+.carga-rapida { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 14px 14px;
+    border-radius: 8px; border: 1px solid var(--ac-texto2); background: transparent; color: var(--ac-texto); outline: none; }
+.carga-rapida::placeholder { color: var(--ac-texto2); }
+.carga-rapida:hover { border-color: var(--ac-texto); }
+.carga-rapida:focus { border: 2px solid var(--ac-hoy-texto); padding: 13px 13px; }
+.vista-previa { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 28px; margin-top: 10px; }
+.vista-previa .titulo { font-weight: 600; margin-right: 4px; }
+.vista-previa .chip { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: var(--ac-fondo-chip, rgba(127, 127, 127, .15)); color: var(--ac-texto2); }
+.vista-previa .chip.error { background: rgba(201, 55, 44, .15); color: #c9372c; }
+.vista-previa .ayuda { margin: 0; }
+
+/* ---- Búsqueda global (tanda A) ---- */
+.resultados { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; max-height: 60vh; overflow-y: auto; }
+.resultados .grupo { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--ac-texto2); margin: 10px 0 4px; }
+.resultados .resultado { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left;
+    background: none; border: 1px solid transparent; border-radius: 8px; padding: 6px 10px; color: var(--ac-texto); font: inherit; cursor: pointer; }
+.resultados .resultado:hover, .resultados .resultado.marcado { background: rgba(127, 127, 127, .12); border-color: var(--ac-hoy-texto); }
+.resultados .resultado .detalle { font-size: 12px; color: var(--ac-texto2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.resultados .mas { font-size: 12px; color: var(--ac-texto2); margin: 2px 10px; }
+
+/* ---- Atajos de teclado (tanda A) ---- */
+.tabla-atajos { border-collapse: collapse; width: 100%; }
+.tabla-atajos td { padding: 6px 8px; color: var(--ac-texto); }
+.tabla-atajos kbd { display: inline-block; min-width: 26px; text-align: center; padding: 2px 6px; border-radius: 6px;
+    border: 1px solid var(--ac-texto2); font: 12px/1.4 ui-monospace, monospace; color: var(--ac-texto); }

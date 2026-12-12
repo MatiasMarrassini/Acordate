@@ -8,3 +8,4 @@ h2 { margin: 0; font-size: 15px; font-weight: 600; flex: 1; }
 .titulo { flex: 1; font-size: 14px; color: var(--ac-texto); }
 .detalle { font-size: 12px; color: var(--ac-texto2); }
 .cerrar { background: none; border: none; color: var(--ac-texto2); font-size: 18px; line-height: 1; cursor: pointer; padding: 0 4px; }
+.posponer { display: inline-flex; color: var(--ac-texto2); }

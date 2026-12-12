@@ -2,6 +2,7 @@
 @implements IDisposable
 @inject RecordatoriosService Svc
 @inject TimeProvider Tiempo
+@inject ISnackbar Snackbar
 
 <div class="tablero">
     @foreach (var columna in Columnas)
@@ -117,9 +118,12 @@
             return;
         }
 
-        var titulo = _textoAlta;
+        var carga = InterpreteRapido.Interpretar(_textoAlta, Hoy, TimeOnly.FromDateTime(Tiempo.GetLocalNow().DateTime));
+        if (carga.Titulo.Length == 0) return;
         _textoAlta = "";
-        await Svc.CrearRapidoAsync(columna, titulo);
+        var nuevo = await Svc.CrearDesdeCargaAsync(carga, columna);
+        if (nuevo.Tipo == TipoRecordatorio.Rutina)
+            Snackbar.Add($"Se creó la rutina «{nuevo.Titulo}» (está en Rutinas)", Severity.Info);
     }
 
     public void Dispose() => Svc.Cambio -= AlCambiar;

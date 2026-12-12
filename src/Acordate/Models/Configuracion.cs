@@ -19,6 +19,8 @@ public sealed record Configuracion
     public Tema Tema { get; init; } = Tema.Sistema;
     public VistaInicio VistaInicio { get; init; } = VistaInicio.DosSemanas;
     public bool BarraLateralFijada { get; init; }
+    /// <summary>Siempre angosta, sin abrirse al pasar el mouse. Si está fijada, gana fijada.</summary>
+    public bool BarraLateralMinimizada { get; init; }
     public AvisoAnticipado AvisoPorDefecto { get; init; } = AvisoAnticipado.EnElMomento;
     public bool AvisarEventosGoogle { get; init; }
     /// <summary>Calendarios de Google cuyos eventos se muestran (diseño §11.2).</summary>

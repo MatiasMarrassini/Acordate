@@ -16,11 +16,32 @@
 </div>
 <p class="ayuda">Más adelante vas a poder elegir fondos y colores propios.</p>
 
+<p class="etiqueta">Barra lateral</p>
+<div class="opciones" role="radiogroup" aria-label="Barra lateral">
+    @foreach (var (fijada, minimizada, clave, texto, icono) in Barras)
+    {
+        var elegida = Actual.BarraLateralFijada == fijada && (fijada || Actual.BarraLateralMinimizada == minimizada);
+        <button type="button" role="radio" aria-checked="@elegida" data-test="barra-@clave"
+                class="opcion @(elegida ? "elegida" : "")"
+                @onclick="() => Cfg.ActualizarAsync(c => c with { BarraLateralFijada = fijada, BarraLateralMinimizada = minimizada })">
+            <MudIcon Icon="@icono" />
+            <span>@texto</span>
+        </button>
+    }
+</div>
+
 @code {
     private static readonly (Tema Tema, string Clave, string Texto, string Icono)[] Opciones =
     [
         (Tema.Claro, "claro", "Claro", Icons.Material.Outlined.LightMode),
         (Tema.Oscuro, "oscuro", "Oscuro", Icons.Material.Outlined.DarkMode),
         (Tema.Sistema, "sistema", "Según el sistema", Icons.Material.Outlined.Computer),
+    ];
+
+    private static readonly (bool Fijada, bool Minimizada, string Clave, string Texto, string Icono)[] Barras =
+    [
+        (false, false, "al-pasar", "Se abre al pasar el mouse", Icons.Material.Outlined.Mouse),
+        (true, false, "fijada", "Siempre abierta", Icons.Material.Outlined.PushPin),
+        (false, true, "minimizada", "Siempre minimizada", Icons.Material.Outlined.MenuOpen),
     ];
 }

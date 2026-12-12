@@ -131,4 +131,18 @@ public class TableroTests : MudBunitContext
 
         Assert.Equal("Ayer", cut.Find(".chip-fecha.vencida").TextContent.Trim());
     }
+
+    [Fact]
+    public async Task Agregar_EntiendeFechaYHora()
+    {
+        var cut = Render<Tablero>();
+        cut.Find("[data-test=agregar-Pendiente]").Click();
+        var input = cut.Find("input[data-test=alta-Pendiente]");
+        input.Input("viernes 18 llamar al banco");
+        input.KeyDown(new KeyboardEventArgs { Key = "Enter" });
+
+        var r = Assert.Single(await _repo.ObtenerTodosAsync());
+        Assert.Equal(("Llamar al banco", EstadoTablero.Pendiente, (DateOnly?)new DateOnly(2026, 12, 11), (TimeOnly?)new TimeOnly(18, 0)),
+            (r.Titulo, r.Estado, r.Fecha, r.Hora));
+    }
 }

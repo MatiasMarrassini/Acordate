@@ -46,6 +46,7 @@
 
     [CascadingParameter] public IMudDialogInstance MudDialog { get; set; } = default!;
     [Parameter] public Guid? Id { get; set; }
+    [Parameter] public string? TituloInicial { get; set; }
 
     private Nota? _n;
     private bool _existe;
@@ -63,6 +64,11 @@
         else
         {
             _n = Svc.Nueva();
+            if (!string.IsNullOrWhiteSpace(TituloInicial))
+            {
+                _n.Titulo = TituloInicial;
+                _pendiente = true;   // viene de la carga rápida: se guarda aunque no se toque nada
+            }
         }
     }
 

@@ -53,4 +53,42 @@ public class SidebarTests : MudBunitContext
         Assert.Contains("fijada", cut.Find("nav.sidebar").ClassList);
         Assert.Contains("Desfijar", cut.Find("[data-test=fijar]").TextContent);
     }
+
+    [Fact]
+    public async Task Logo_LlevaAlInicio()
+    {
+        await _cfg.InicializarAsync();
+        var cut = Render<Sidebar>();
+
+        var logo = cut.Find("a[data-test=logo]");
+        Assert.Equal("", logo.GetAttribute("href"));
+        Assert.Contains("Acordate", logo.TextContent);
+    }
+
+    [Fact]
+    public async Task ConPreferenciaMinimizada_ArrancaMinimizada()
+    {
+        await _cfg.InicializarAsync();
+        await _cfg.ActualizarAsync(c => c with { BarraLateralMinimizada = true });
+
+        var cut = Render<Sidebar>();
+
+        Assert.Contains("minimizada", cut.Find("nav.sidebar").ClassList);
+        Assert.DoesNotContain("fijada", cut.Find("nav.sidebar").ClassList);
+        // Sin texto visible, cada ícono dice qué es al pasar el mouse.
+        Assert.Equal("Configuración", cut.Find("[data-test=configuracion]").GetAttribute("title"));
+    }
+
+    [Fact]
+    public async Task Minimizada_ClickEnFijar_QuedaFijadaYDejaDeEstarMinimizada()
+    {
+        await _cfg.InicializarAsync();
+        await _cfg.ActualizarAsync(c => c with { BarraLateralMinimizada = true });
+        var cut = Render<Sidebar>();
+
+        await cut.Find("[data-test=fijar]").ClickAsync(new());
+
+        Assert.Equal((true, false), (_cfg.Actual.BarraLateralFijada, _cfg.Actual.BarraLateralMinimizada));
+        Assert.DoesNotContain("minimizada", cut.Find("nav.sidebar").ClassList);
+    }
 }

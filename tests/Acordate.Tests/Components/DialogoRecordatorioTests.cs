@@ -30,8 +30,10 @@ public class DialogoRecordatorioTests : MudBunitContext
         Services.AddSingleton<TimeProvider>(tiempo);
         Services.AddSingleton(cfg);
         Services.AddSingleton(new RecordatoriosService(_repo, cfg, tiempo));
-        // Google con Client ID (desconectado): el switch "Enviar a Google" se puede usar.
-        Services.AddSingleton(new GoogleCalendarService(new ClienteGoogleFalso(tiempo), new RepositorioEnMemoria<EventoExterno>(), cfg, tiempo));
+        // Google conectado: el switch "Enviar a Google" se puede usar.
+        var google = new GoogleCalendarService(new ClienteGoogleFalso(tiempo), new RepositorioEnMemoria<EventoExterno>(), cfg, tiempo);
+        google.ConectarAsync().GetAwaiter().GetResult();
+        Services.AddSingleton(google);
         Render<MudPopoverProvider>();
         _provider = Render<MudDialogProvider>();
     }
@@ -168,24 +170,30 @@ public class DialogoRecordatorioTests : MudBunitContext
     private static IElement? SwitchGoogle(IRenderedComponent<MudDialogProvider> p) =>
         p.FindAll("input[data-test=google], [data-test=google] input").FirstOrDefault();
 
-    [Fact]
-    public async Task Dialogo_SinClientId_SwitchGoogleDeshabilitado()
+    /// <summary>Abre «Nuevo recordatorio» en otro contexto, con un Google en el estado que se pida.</summary>
+    private async Task SinSwitchGoogle(bool configurado)
     {
         var otro = new OtroContexto();
         otro.Services.AddSingleton<TimeProvider>(_tiempo);
         otro.Services.AddSingleton(_cfg);
         otro.Services.AddSingleton(new RecordatoriosService(new RepositorioEnMemoria<Recordatorio>(), _cfg, _tiempo));
-        otro.Services.AddSingleton(new GoogleCalendarService(new ClienteGoogleFalso(_tiempo, configurado: false), new RepositorioEnMemoria<EventoExterno>(), _cfg, _tiempo));
+        otro.Services.AddSingleton(new GoogleCalendarService(new ClienteGoogleFalso(_tiempo, configurado: configurado), new RepositorioEnMemoria<EventoExterno>(), _cfg, _tiempo));
         otro.Render<MudPopoverProvider>();
         var provider = otro.Render<MudDialogProvider>();
         var dialogos = otro.Services.GetRequiredService<IDialogService>();
         _ = provider.InvokeAsync(() => AbrirRecordatorio.NuevoAsync(dialogos, TipoRecordatorio.Importante));
         provider.WaitForElement("input[data-test=titulo]");
 
-        Assert.True(SwitchGoogle(provider)!.HasAttribute("disabled"));
-        Assert.Contains("Disponible cuando conectes Google en Configuración → Integraciones.", provider.Markup);
+        Assert.Null(SwitchGoogle(provider));
+        Assert.DoesNotContain("Google", provider.Markup);
         await ((IAsyncLifetime)otro).DisposeAsync();
     }
+
+    [Fact]
+    public Task Dialogo_SinClientId_NoMuestraGoogle() => SinSwitchGoogle(configurado: false);
+
+    [Fact]
+    public Task Dialogo_GoogleDesconectado_NoMuestraGoogle() => SinSwitchGoogle(configurado: true);
 
     [Fact]
     public void Dialogo_Conectado_ImportanteNuevo_SwitchGoogleActivado()

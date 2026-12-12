@@ -19,6 +19,14 @@
                 <span class="barra" style="background:@PresentacionRecordatorio.VariableColor(a.Importancia)"></span>
                 <span class="titulo">@a.Titulo</span>
                 <span class="detalle">@a.Detalle</span>
+                <span class="posponer" @onclick:stopPropagation>
+                    <MudMenu data-test="posponer" Icon="@Icons.Material.Outlined.Snooze" Size="Size.Small" Dense="true"
+                             AriaLabel="Posponer" title="Posponer">
+                        <MudMenuItem data-test="posponer-10" OnClick="() => Notificaciones.PosponerAsync(a.Clave, Posponer.Minutos10)">En 10 minutos</MudMenuItem>
+                        <MudMenuItem data-test="posponer-60" OnClick="() => Notificaciones.PosponerAsync(a.Clave, Posponer.Hora1)">En 1 hora</MudMenuItem>
+                        <MudMenuItem data-test="posponer-manana" OnClick="() => Notificaciones.PosponerAsync(a.Clave, Posponer.Manana)">Mañana</MudMenuItem>
+                    </MudMenu>
+                </span>
                 <button type="button" class="cerrar" aria-label="Descartar" @onclick="() => Notificaciones.Descartar(a.Clave)" @onclick:stopPropagation>×</button>
             </div>
         }
