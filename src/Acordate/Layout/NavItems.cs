@@ -14,5 +14,6 @@ public static class NavItems
         new("Calendario", Icons.Material.Outlined.CalendarMonth, "calendario", "2"),
         new("Recordatorios", Icons.Material.Outlined.ViewKanban, "recordatorios", "3"),
         new("Notas", Icons.Material.Outlined.StickyNote2, "notas", "4"),
+        new("Etiquetas", Icons.Material.Outlined.Label, "etiquetas", "5"),
     ];
 }

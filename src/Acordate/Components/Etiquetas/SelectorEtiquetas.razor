@@ -1,5 +1,6 @@
-@implements IDisposable
+@implements IAsyncDisposable
 @inject EtiquetasService Svc
+@inject IJSRuntime JS
 
 @* Pone y saca tags (diseño de tags). Escribir un nombre nuevo y Enter lo crea. *@
 <div class="selector-etiquetas" data-test="selector-etiquetas">
@@ -15,9 +16,9 @@
                    aria-label="Nueva etiqueta" autocomplete="off" value="@_texto"
                    @oninput="e => _texto = e.Value?.ToString() ?? string.Empty"
                    @onkeydown="TeclaAsync" @onkeydown:stopPropagation="true" />
-            @if (Sugerencias.Count > 0)
+            @if (Sugerencias.Count > 0 || PuedeCrear)
             {
-                <ul class="sugerencias" role="listbox" aria-label="Etiquetas existentes">
+                <ul class="sugerencias" role="listbox" aria-label="Etiquetas">
                     @foreach (var s in Sugerencias)
                     {
                         var id = s.Id;
@@ -27,13 +28,19 @@
                             </button>
                         </li>
                     }
+                    @if (PuedeCrear)
+                    {
+                        <li>
+                            <button type="button" class="crear" data-test="crear-etiqueta" @onclick="CrearAsync">Crear «@_texto.Trim()»</button>
+                        </li>
+                    }
                 </ul>
             }
         </div>
     }
     else
     {
-        <button type="button" class="agregar" data-test="agregar-etiqueta" @onclick="Abrir">+ Etiqueta</button>
+        <button type="button" class="agregar" data-test="agregar-etiqueta" @ref="_botonAgregar" @onclick="Abrir">+ Etiqueta</button>
     }
 </div>
 
@@ -42,6 +49,8 @@
     [Parameter] public EventCallback<IReadOnlyList<Guid>> SeleccionadasChanged { get; set; }
 
     private ElementReference _campo;
+    private ElementReference _botonAgregar;
+    private bool _volverAlBoton;
     private bool _escribiendo;
     private bool _enfocar;
     private string _texto = "";
@@ -50,6 +59,13 @@
     private IEnumerable<Etiqueta> Puestas => Seleccionadas.Select(Svc.Obtener).OfType<Etiqueta>();
 
     private IReadOnlyList<Etiqueta> Sugerencias => Svc.Sugerir(_texto, Seleccionadas);
+
+    // Un nombre escrito que todavía no es un tag se puede crear (si ya existe, está entre las sugerencias o puesto).
+    private bool PuedeCrear =>
+        _texto.Trim() is { Length: > 0 and <= EtiquetasService.LargoMaximo } && Svc.Buscar(_texto) is null;
+
+    private IJSObjectReference? _modulo;
+    private DotNetObjectReference<SelectorEtiquetas>? _yo;
 
     protected override void OnInitialized() => Svc.Cambio += Refrescar;
 
@@ -70,10 +86,32 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (_volverAlBoton)
+        {
+            // El foco vuelve adentro del diálogo: así un segundo Escape lo cierra.
+            _volverAlBoton = false;
+            try { await _botonAgregar.FocusAsync(); }
+            catch (Exception) { /* el botón ya no está */ }
+        }
         if (!_enfocar) return;
         _enfocar = false;
-        try { await _campo.FocusAsync(); }
-        catch (Exception) { /* el campo ya no está */ }
+        try
+        {
+            await _campo.FocusAsync();
+            _modulo ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/acordate-etiquetas.js");
+            _yo ??= DotNetObjectReference.Create(this);
+            if (_modulo is not null) await _modulo.InvokeVoidAsync("atraparEscape", _campo, _yo);
+        }
+        catch (JSDisconnectedException) { }
+        catch (JSException) { /* sin el módulo, Escape puede cerrar el diálogo: no se pierde nada */ }
+    }
+
+    [JSInvokable]
+    public void AlEscape()
+    {
+        Cerrar();
+        _volverAlBoton = true;
+        StateHasChanged();
     }
 
     private async Task TeclaAsync(KeyboardEventArgs e)
@@ -82,8 +120,16 @@
         else if (e.Key == "Enter")
         {
             if (string.IsNullOrWhiteSpace(_texto)) { Cerrar(); return; }
-            if (await Svc.ObtenerOCrearAsync(_texto) is { } etiqueta) await AgregarAsync(etiqueta.Id);
+            // El nombre exacto si existe; si no, la primera sugerencia («fac» → «Facultad»); si no hay ninguna, uno nuevo.
+            if (Svc.Buscar(_texto) is { } exacta) await AgregarAsync(exacta.Id);
+            else if (Sugerencias.FirstOrDefault() is { } primera) await AgregarAsync(primera.Id);
+            else await CrearAsync();
         }
+    }
+
+    private async Task CrearAsync()
+    {
+        if (await Svc.ObtenerOCrearAsync(_texto) is { } etiqueta) await AgregarAsync(etiqueta.Id);
     }
 
     private async Task AgregarAsync(Guid id)
@@ -95,5 +141,11 @@
 
     private Task QuitarAsync(Guid id) => SeleccionadasChanged.InvokeAsync(Seleccionadas.Where(x => x != id).ToList());
 
-    public void Dispose() => Svc.Cambio -= Refrescar;
+    public async ValueTask DisposeAsync()
+    {
+        Svc.Cambio -= Refrescar;
+        try { if (_modulo is not null) await _modulo.DisposeAsync(); }
+        catch (JSDisconnectedException) { }
+        _yo?.Dispose();
+    }
 }

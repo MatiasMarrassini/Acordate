@@ -6,6 +6,7 @@ using Bunit;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using Microsoft.JSInterop;
 
 namespace Acordate.Tests.Components;
 
@@ -121,5 +122,80 @@ public class SelectorEtiquetasTests : MudBunitContext
         var cut = Render(facu!.Id);
 
         Assert.Contains($"--ac-tag-{facu.Color}", cut.Find("[data-test=chip-Facultad]").GetAttribute("style"));
+    }
+
+    [Fact]
+    public async Task Enter_ConTextoParcial_UsaLaPrimeraSugerencia()
+    {
+        var facu = await _svc.ObtenerOCrearAsync("Facultad");
+        var cut = Render();
+
+        Escribir(cut, "fac");
+        cut.Find("input[data-test=nueva-etiqueta]").KeyDown(new KeyboardEventArgs { Key = "Enter" });
+
+        Assert.Equal([facu!.Id], _resultado);
+        Assert.Single(_svc.Todas);
+    }
+
+    [Fact]
+    public async Task Crear_NombreParecidoAUnoExistente()
+    {
+        await _svc.ObtenerOCrearAsync("Facultad");
+        var cut = Render();
+
+        Escribir(cut, "fac");
+        cut.Find("[data-test=crear-etiqueta]").Click();
+
+        var fac = _svc.Buscar("fac");
+        Assert.NotNull(fac);
+        Assert.Equal([fac!.Id], _resultado);
+        Assert.Equal(2, _svc.Todas.Count);
+    }
+
+    [Fact]
+    public async Task NombreExacto_NoOfreceCrear()
+    {
+        await _svc.ObtenerOCrearAsync("Facultad");
+        var cut = Render();
+
+        Escribir(cut, "facultad");
+
+        Assert.Empty(cut.FindAll("[data-test=crear-etiqueta]"));
+    }
+
+    // MudBlazor cierra el diálogo con Escape antes de que Blazor lo vea: el campo lo atrapa en el navegador.
+    [Fact]
+    public void AlAbrir_AtrapaEscapeEnElNavegador()
+    {
+        var modulo = JSInterop.SetupModule("./js/acordate-etiquetas.js");
+        modulo.Mode = JSRuntimeMode.Loose;
+        var cut = Render();
+
+        cut.Find("[data-test=agregar-etiqueta]").Click();
+
+        cut.WaitForAssertion(() => Assert.Single(modulo.Invocations["atraparEscape"]));
+    }
+
+    [Fact]
+    public void EscapeDesdeElNavegador_CierraElCampo()
+    {
+        var cut = Render();
+        Escribir(cut, "algo");
+
+        cut.InvokeAsync(() => cut.Instance.AlEscape());
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("input[data-test=nueva-etiqueta]")));
+    }
+
+    [Fact]
+    public void Escape_DevuelveElFocoAlBoton()
+    {
+        var cut = Render();
+        Escribir(cut, "algo");
+
+        cut.InvokeAsync(() => cut.Instance.AlEscape());
+
+        // Uno al abrir el campo y otro al volver al botón: así un segundo Escape cierra el diálogo.
+        cut.WaitForAssertion(() => JSInterop.VerifyFocusAsyncInvoke(calledTimes: 2));
     }
 }
