@@ -15,6 +15,21 @@
             <div class="editor-cuerpo" data-test="cuerpo-nota">
                 <div @ref="_editor"></div>
             </div>
+            @if (Sugerencias.Count > 0)
+            {
+                <div class="sugerencias">
+                    <span class="sugerencias-titulo">Agregar al calendario</span>
+                    @foreach (var s in Sugerencias)
+                    {
+                        var sugerencia = s;
+                        <button type="button" class="sugerencia" data-test="sugerencia-@s.Linea" title="Crear un recordatorio con «@s.TextoLinea»"
+                                @onclick="() => CrearDesdeSugerenciaAsync(sugerencia)">
+                            <MudIcon Icon="@Icons.Material.Outlined.EventAvailable" Size="Size.Small" />
+                            <span>@s.Carga.Titulo · @Acordate.Services.PresentacionRecordatorio.TextoFecha(s.Carga.Fecha, s.Carga.Hora, Hoy)</span>
+                        </button>
+                    }
+                </div>
+            }
         }
     </DialogContent>
     <DialogActions>
@@ -57,6 +72,14 @@
     private IJSObjectReference? _modulo;
     private DotNetObjectReference<EditorNota>? _yo;
     private bool _editorCreado;
+    // Sugerencias ya convertidas en recordatorio mientras la nota sigue abierta: no se vuelven a ofrecer.
+    private readonly HashSet<string> _yaCreadas = [];
+
+    private DateOnly Hoy => DateOnly.FromDateTime(Tiempo.GetLocalNow().DateTime);
+
+    private IReadOnlyList<SugerenciaNota> Sugerencias => _n is null ? []
+        : SugerenciasNota.Buscar(_n.Cuerpo, Hoy, TimeOnly.FromDateTime(Tiempo.GetLocalNow().DateTime))
+            .Where(s => !_yaCreadas.Contains(s.TextoLinea)).ToList();
 
     protected override async Task OnInitializedAsync()
     {
@@ -102,12 +125,26 @@
         _n.Formato = formato;
         _n.Cuerpo = texto.TrimEnd('\n');
         Programar();
+        StateHasChanged();   // las sugerencias salen del texto
         return Task.CompletedTask;
     }
 
-    /// <summary>El botón «Crear recordatorio» de la barra (tanda B, tarea 4).</summary>
+    /// <summary>El botón «Crear recordatorio» de la barra: abre el recordatorio con lo que se entienda de la línea del cursor.</summary>
     [JSInvokable]
-    public Task AlCrearRecordatorio(string linea) => Task.CompletedTask;
+    public async Task AlCrearRecordatorio(string linea)
+    {
+        if (string.IsNullOrWhiteSpace(linea)) return;
+        var carga = InterpreteRapido.Interpretar(linea.Trim(), Hoy, TimeOnly.FromDateTime(Tiempo.GetLocalNow().DateTime));
+        await AbrirRecordatorioAsync(carga);
+    }
+
+    private async Task CrearDesdeSugerenciaAsync(SugerenciaNota s)
+    {
+        if (await AbrirRecordatorioAsync(s.Carga)) _yaCreadas.Add(s.TextoLinea);
+    }
+
+    private Task<bool> AbrirRecordatorioAsync(CargaRapida c) =>
+        Acordate.Components.Recordatorios.AbrirRecordatorio.NuevoAsync(Dialogos, c.Tipo, c.Fecha, c.Hora, c.Titulo, c.Repeticion, c.Importancia);
 
     private void Escribir(Action<string> asignar, ChangeEventArgs e)
     {

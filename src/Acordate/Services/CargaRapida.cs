@@ -6,7 +6,11 @@ using Acordate.Models;
 namespace Acordate.Services;
 
 /// <summary>Lo que se entendió de un texto de carga rápida (diseño de la tanda A, §1).</summary>
-public sealed record CargaRapida(string Titulo, TipoRecordatorio Tipo, DateOnly? Fecha, TimeOnly? Hora, Repeticion? Repeticion, Importancia? Importancia);
+public sealed record CargaRapida(string Titulo, TipoRecordatorio Tipo, DateOnly? Fecha, TimeOnly? Hora, Repeticion? Repeticion, Importancia? Importancia)
+{
+    /// <summary>El texto nombró un día (hoy, mañana, el viernes, el 15, 20/12…), no solo una hora.</summary>
+    public bool DiaExplicito { get; init; }
+}
 
 /// <summary>
 /// Interpreta frases como «mañana 9 pagar la tarjeta» sin IA. Lo que no reconoce queda en el título: nunca adivina.
@@ -28,6 +32,7 @@ public static partial class InterpreteRapido
             : t.Quitar(Importante()) is not null ? Importancia.Alta
             : (Importancia?)null;
         var fecha = Fecha(t, hoy, out var finFecha);
+        var diaExplicito = fecha is not null;
         var hora = Hora(t, finFecha ?? finRepeticion);
 
         // Una hora sin día es para hoy, o para mañana si esa hora ya pasó: si no, el recordatorio nunca avisaría.
@@ -38,7 +43,7 @@ public static partial class InterpreteRapido
             : fecha is not null || importancia >= Importancia.Alta ? TipoRecordatorio.Importante
             : TipoRecordatorio.General;
 
-        return new CargaRapida(t.Titulo(), tipo, fecha, hora, repeticion, importancia);
+        return new CargaRapida(t.Titulo(), tipo, fecha, hora, repeticion, importancia) { DiaExplicito = diaExplicito };
     }
 
     // ---- Repetición ----

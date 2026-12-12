@@ -166,8 +166,11 @@ El tipo **solo completa valores por defecto**. Todos los campos se pueden cambia
 ## 10. Notas (pestaña)
 
 - Estilo **Notas de iPhone / Keep** (Matías): notas rápidas para cosas sueltas ("Películas: Uncharted, La La Land", "Ideas regalos").
-- (propuesta) Grilla de tarjetas con título y cuerpo de texto libre:
-  - Las líneas que empiezan con `-` se muestran como viñetas.
+- Grilla de tarjetas con título y cuerpo:
+  - **Cuerpo con formato** (tanda B, [diseño](superpowers/specs/2026-12-11-acordate-tanda-b-design.md)): negrita, cursiva, subrayado, tachado; título, subtítulo y texto; viñetas, numeradas y **listas tildables**; enlaces. El editor es Quill 2.0.3, copiado en `wwwroot/lib/quill`.
+  - Se guarda el documento de Quill en `Nota.Formato` y su texto plano en `Nota.Cuerpo` (lo que se busca). Las notas viejas, sin formato, muestran sus líneas con `-` como viñetas y se convierten al editarlas.
+  - Los ítems tildables **se tildan desde la tarjeta** sin abrir la nota; tildar no la reordena.
+  - **Nota → recordatorio:** las líneas que nombran un día se sugieren como «Agregar al calendario»; el botón «Crear recordatorio» de la barra usa la línea del cursor. Las dos usan el intérprete de la carga rápida y abren el diálogo de recordatorio ya cargado.
   - Se pueden **fijar arriba**, tienen **color** opcional y hay **búsqueda**.
   - Se guardan solas.
 - Las notas son independientes de los recordatorios. El historial de avances de una card no es una nota.

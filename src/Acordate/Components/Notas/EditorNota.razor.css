@@ -2,6 +2,11 @@
     color: inherit; font: inherit; resize: none; }
 .editor-titulo { font-size: 18px; font-weight: 600; padding: 4px 0 8px; }
 .editor-cuerpo { font-size: 15px; line-height: 1.45; }
+.sugerencias { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--ac-linea); }
+.sugerencias-titulo { font-size: 12px; color: var(--ac-texto2); margin-right: 2px; }
+.sugerencia { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 16px; border: 1px solid var(--ac-linea);
+    background: transparent; color: var(--ac-texto); font: inherit; font-size: 13px; cursor: pointer; }
+.sugerencia:hover { border-color: var(--ac-hoy-texto); color: var(--ac-hoy-texto); }
 .colores { display: flex; gap: 6px; align-items: center; }
 .color { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--ac-linea); cursor: pointer; padding: 0; }
 .color.ninguno { background: var(--ac-card); position: relative; }
