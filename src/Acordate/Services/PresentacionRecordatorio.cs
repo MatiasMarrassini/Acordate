@@ -97,4 +97,8 @@ public static class PresentacionRecordatorio
         Importancia.Alta => "Alta",
         _ => "Urgente",
     };
+
+    /// <summary>«1/3» (hechos/total), o null sin ítems.</summary>
+    public static string? ResumenChecklist(IReadOnlyList<ItemChecklist> items) =>
+        items.Count == 0 ? null : $"{items.Count(i => i.Hecho)}/{items.Count}";
 }

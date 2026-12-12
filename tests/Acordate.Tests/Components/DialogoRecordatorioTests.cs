@@ -244,7 +244,7 @@ public class DialogoRecordatorioTests : MudBunitContext
         _ = AbrirNuevo(TipoRecordatorio.Importante);
 
         var claves = _provider.FindAll("[data-test^=seccion-]").Select(e => e.GetAttribute("data-test")).ToList();
-        Assert.Equal(["seccion-cuando", "seccion-repeticion", "seccion-avisos", "seccion-tipo"], claves);
+        Assert.Equal(["seccion-cuando", "seccion-repeticion", "seccion-avisos", "seccion-tipo", "seccion-checklist"], claves);
         Assert.All(claves, c => Assert.False(Abierta(c!["seccion-".Length..])));
         // Fuera de las secciones: título, descripción e importancia.
         var visibles = _provider.FindAll(".detalle > *:not(.seccion-plegable) [data-test]")
@@ -478,5 +478,64 @@ public class DialogoRecordatorioTests : MudBunitContext
 
         Assert.False(_provider.Find("input[data-test=todo-el-dia], [data-test=todo-el-dia] input").HasAttribute("checked"));
         Assert.Equal("09:00", _provider.Find("input[data-test=hora]").GetAttribute("value"));
+    }
+
+    // ---- Checklist (tanda D) ----
+
+    private void AgregarItem(string texto)
+    {
+        var campo = _provider.Find("input[data-test=nuevo-item]");
+        campo.Input(texto);
+        campo.KeyDown("Enter");
+    }
+
+    [Fact]
+    public async Task Checklist_AgregarConEnter()
+    {
+        _ = AbrirNuevo(TipoRecordatorio.Importante);
+        _provider.Find("input[data-test=titulo]").Change("Cumple");
+        Assert.Equal("Sin ítems", _provider.Find("[data-test=seccion-checklist]").TextContent.Contains("Sin ítems") ? "Sin ítems" : "");
+        Click("seccion-checklist");
+
+        AgregarItem("Reservar el salón");
+
+        Assert.Equal("Reservar el salón", _provider.Find("input[data-test=item-texto]").GetAttribute("value"));
+        Click("guardar");
+        _provider.WaitForAssertion(() => Assert.Single(_repo.ObtenerTodosAsync().Result));
+        var r = (await _repo.ObtenerTodosAsync()).Single();
+        Assert.Equal(["Reservar el salón"], r.Checklist.Select(i => i.Texto));
+    }
+
+    [Fact]
+    public async Task Checklist_SubirYBorrar()
+    {
+        var r = RecordatorioFactory.Crear(TipoRecordatorio.Importante, "Cumple", Ahora);
+        r.Checklist = [new ItemChecklist { Texto = "Salón", Hecho = true }, new ItemChecklist { Texto = "Torta" }, new ItemChecklist { Texto = "Globos" }];
+        await _repo.GuardarAsync(r);
+        _ = AbrirEdicion(r.Id);
+        Assert.Contains("1/3", _provider.Find("[data-test=seccion-checklist]").TextContent);
+        Click("seccion-checklist");
+
+        _provider.FindAll("[data-test=item-subir]")[1].Click();
+        _provider.FindAll("[data-test=item-borrar]")[2].Click();
+        Click("guardar");
+
+        _provider.WaitForAssertion(() =>
+            Assert.Equal(["Torta", "Salón"], _repo.ObtenerAsync(r.Id).Result!.Checklist.Select(i => i.Texto)));
+    }
+
+    [Fact]
+    public async Task Checklist_ItemVacio_NoSeGuarda()
+    {
+        var r = RecordatorioFactory.Crear(TipoRecordatorio.Importante, "Cumple", Ahora);
+        r.Checklist = [new ItemChecklist { Texto = "Salón" }];
+        await _repo.GuardarAsync(r);
+        _ = AbrirEdicion(r.Id);
+        Click("seccion-checklist");
+
+        _provider.Find("input[data-test=item-texto]").Change("  ");
+        Click("guardar");
+
+        _provider.WaitForAssertion(() => Assert.Empty(_repo.ObtenerAsync(r.Id).Result!.Checklist));
     }
 }

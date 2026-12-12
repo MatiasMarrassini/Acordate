@@ -106,9 +106,9 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
         }
 
         // (Solo se puede comparar si es otra copia: el diálogo edita una; lo guardado en IndexedDB es otra.)
-        if (anterior is not null && !ReferenceEquals(anterior, editado) && SoloCambiaronLasEtiquetas(anterior, editado))
+        if (anterior is not null && !ReferenceEquals(anterior, editado) && SoloCambioLoLocal(anterior, editado))
         {
-            // Los tags no viajan a Google: no cuenta como cambio (si no, pisaría lo que se haya movido en Google).
+            // Los tags y la checklist no viajan a Google: no cuenta como cambio (si no, pisaría lo que se haya movido en Google).
             editado.ActualizadoEn = anterior.ActualizadoEn;
             await repo.GuardarAsync(editado);
             Cambio?.Invoke();
@@ -117,10 +117,11 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
         await GuardarYAvisarAsync(editado);
     }
 
-    private static bool SoloCambiaronLasEtiquetas(Recordatorio anterior, Recordatorio editado)
+    private static bool SoloCambioLoLocal(Recordatorio anterior, Recordatorio editado)
     {
         var sinTags = System.Text.Json.JsonSerializer.Deserialize<Recordatorio>(System.Text.Json.JsonSerializer.Serialize(editado))!;
         sinTags.Etiquetas = anterior.Etiquetas;
+        sinTags.Checklist = anterior.Checklist;
         sinTags.ActualizadoEn = anterior.ActualizadoEn;
         return System.Text.Json.JsonSerializer.Serialize(sinTags) == System.Text.Json.JsonSerializer.Serialize(anterior);
     }
@@ -158,6 +159,15 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
         foreach (var r in await repo.ObtenerTodosAsync())
             if (r.Etiquetas.Remove(etiqueta)) { await repo.GuardarAsync(r); cambio = true; }
         if (cambio) Cambio?.Invoke();
+    }
+
+    /// <summary>Tilda o destilda un paso de la checklist. No cuenta como cambio para Google.</summary>
+    public async Task AlternarItemAsync(Guid id, Guid itemId)
+    {
+        if (await repo.ObtenerAsync(id) is not { } r || r.Checklist.Find(i => i.Id == itemId) is not { } item) return;
+        item.Hecho = !item.Hecho;
+        await repo.GuardarAsync(r);
+        Cambio?.Invoke();
     }
 
     public async Task AgregarAvanceAsync(Guid id, string texto)

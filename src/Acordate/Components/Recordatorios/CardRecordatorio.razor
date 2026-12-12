@@ -14,6 +14,10 @@
                     @PresentacionRecordatorio.TextoFecha(Recordatorio.Fecha, Recordatorio.Hora, Hoy, Recordatorio.HoraFin)
                 </span>
             }
+            @if (PresentacionRecordatorio.ResumenChecklist(Recordatorio.Checklist) is { } progreso)
+            {
+                <span class="progreso-checklist" data-test="progreso-checklist" title="Checklist">☑ @progreso</span>
+            }
             @if (Recordatorio.Notificar)
             {
                 <MudIcon Icon="@Icons.Material.Outlined.NotificationsNone" Size="Size.Small" Title="Avisa" />
@@ -43,5 +47,5 @@
 
     private bool TieneMetadatos =>
         Recordatorio.Fecha is not null || Recordatorio.Notificar || Recordatorio.Historial.Count > 0 || Recordatorio.Repeticion is not null
-        || Recordatorio.GoogleEventId is not null;
+        || Recordatorio.GoogleEventId is not null || Recordatorio.Checklist.Count > 0;
 }

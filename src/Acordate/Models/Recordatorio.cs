@@ -27,6 +27,8 @@ public sealed class Recordatorio : IEntidad
 
     public bool EnviarAGoogle { get; set; }
     public List<Avance> Historial { get; set; } = [];
+    /// <summary>Pasos tildables (tanda D). No viajan a Google.</summary>
+    public List<ItemChecklist> Checklist { get; set; } = [];
     /// <summary>Ids de sus tags (ver <see cref="Etiqueta"/>).</summary>
     public List<Guid> Etiquetas { get; set; } = [];
 

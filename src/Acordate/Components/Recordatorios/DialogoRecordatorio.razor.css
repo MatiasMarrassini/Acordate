@@ -11,3 +11,9 @@
 ul { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-direction: column; gap: 6px; }
 li { font-size: 14px; color: var(--ac-texto); }
 .fecha-avance { color: var(--ac-texto2); font-size: 12px; margin-right: 6px; }
+.checklist ul { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.checklist li { display: flex; align-items: center; gap: 6px; }
+.checklist .texto-item { flex: 1; font: inherit; font-size: 14px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--ac-linea); background: var(--ac-card); color: var(--ac-texto); }
+.checklist .icono { border: none; background: none; color: var(--ac-texto2); cursor: pointer; font-size: 14px; padding: 4px 6px; border-radius: 6px; }
+.checklist .icono:hover:not(:disabled) { background: var(--ac-linea); }
+.checklist .icono:disabled { opacity: .3; cursor: default; }

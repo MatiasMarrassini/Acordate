@@ -191,4 +191,29 @@ public class VerRecordatorioTests : MudBunitContext
         await tarea;
         Assert.Empty(_provider.FindAll("[data-test=ver-recordatorio]"));
     }
+
+    // ---- Checklist (tanda D) ----
+
+    [Fact]
+    public async Task Ver_TildarItem()
+    {
+        var r = await Guardado();
+        r.Checklist = [new ItemChecklist { Texto = "Salón" }, new ItemChecklist { Texto = "Torta" }];
+        await _repo.GuardarAsync(r);
+        _ = Abrir(r.Id);
+
+        _provider.Find($"input[data-test=item-{r.Checklist[1].Id}]").Change(true);
+
+        _provider.WaitForAssertion(() => Assert.True(_repo.ObtenerAsync(r.Id).Result!.Checklist[1].Hecho));
+        Assert.NotEmpty(_provider.FindAll("[data-test=ver-recordatorio]"));
+    }
+
+    [Fact]
+    public async Task Ver_SinChecklist_NoMuestraLaLista()
+    {
+        var r = await Guardado();
+        _ = Abrir(r.Id);
+
+        Assert.Empty(_provider.FindAll("[data-test=ver-checklist]"));
+    }
 }

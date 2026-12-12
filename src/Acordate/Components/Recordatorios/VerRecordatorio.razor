@@ -41,6 +41,25 @@
                     <ChipsEtiquetas Ids="_r.Etiquetas" Maximo="10" />
                 }
 
+                @if (_r.Checklist.Count > 0)
+                {
+                    <section class="checklist" data-test="ver-checklist">
+                        <h3>Checklist <span class="progreso">@PresentacionRecordatorio.ResumenChecklist(_r.Checklist)</span></h3>
+                        <ul>
+                            @foreach (var item in _r.Checklist)
+                            {
+                                var id = item.Id;
+                                <li @key="id">
+                                    <label class="@(item.Hecho ? "hecho" : "")">
+                                        <input type="checkbox" data-test="item-@id" checked="@item.Hecho" @onchange="() => AlternarAsync(id)" />
+                                        <span>@item.Texto</span>
+                                    </label>
+                                </li>
+                            }
+                        </ul>
+                    </section>
+                }
+
                 <section class="historial">
                     <h3>Historial de avances</h3>
                     <div class="nuevo-avance">
@@ -101,6 +120,12 @@
     private async Task TeclaAvanceAsync(KeyboardEventArgs e)
     {
         if (e.Key == "Enter") await AgregarAvanceAsync();
+    }
+
+    private async Task AlternarAsync(Guid itemId)
+    {
+        await Svc.AlternarItemAsync(Id, itemId);
+        _r = await Svc.ObtenerAsync(Id) ?? _r;
     }
 
     private async Task AgregarAvanceAsync()
