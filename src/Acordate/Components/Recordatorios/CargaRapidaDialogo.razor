@@ -1,6 +1,9 @@
 @using Acordate.Models
 @using Acordate.Services
+@using Acordate.Services.Ia
+@implements IDisposable
 @inject RecordatoriosService Svc
+@inject IaService Ia
 @inject EtiquetasService Etiquetas
 @inject IDialogService Dialogos
 @inject TimeProvider Tiempo
@@ -38,10 +41,23 @@
                 {
                     <span class="chip" data-test="previa-etiqueta">#@etiqueta</span>
                 }
+                @if (DeLaIa is not null)
+                {
+                    <span class="chip ia" data-test="entendido-ia">✨ Entendido con IA</span>
+                }
             }
         </div>
+        @if (_errorIa is not null)
+        {
+            <p class="error" role="alert" data-test="ia-error">@_errorIa</p>
+        }
     </DialogContent>
     <DialogActions>
+        @if (Ia.UsoCargaRapida && !string.IsNullOrWhiteSpace(_texto))
+        {
+            <MudButton Variant="Variant.Text" data-test="entender-ia" Disabled="_pensando" OnClick="EntenderConIaAsync"
+                       StartIcon="@Icons.Material.Outlined.AutoAwesome">@(_pensando ? "Pensando…" : "Entender con IA")</MudButton>
+        }
         <MudMenu data-test="mas-opciones" Label="Más opciones" EndIcon="@Icons.Material.Filled.ArrowDropDown"
                  AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft">
             <MudMenuItem data-test="mas-evento" Icon="@Icons.Material.Outlined.CalendarMonth" OnClick="EventoAsync">Nuevo evento en el calendario</MudMenuItem>
@@ -67,7 +83,55 @@
 
     private DateOnly Hoy => DateOnly.FromDateTime(Tiempo.GetLocalNow().DateTime);
 
-    private CargaRapida Carga => InterpreteRapido.Interpretar(_texto, Hoy, TimeOnly.FromDateTime(Tiempo.GetLocalNow().DateTime));
+    private CargaRapida Propia => InterpreteRapido.Interpretar(_texto, Hoy, TimeOnly.FromDateTime(Tiempo.GetLocalNow().DateTime));
+
+    // Lo que entendió la IA vale mientras el texto siga siendo el que se le mandó; al editarlo vuelve el intérprete propio.
+    private CargaRapida? _cargaIa;
+    private string? _textoIa;
+    private CargaRapida? DeLaIa => _cargaIa is not null && _textoIa == _texto ? _cargaIa : null;
+    private CargaRapida Carga => DeLaIa ?? Propia;
+
+    private bool _pensando;
+    private string? _errorIa;
+    private CancellationTokenSource? _cts;
+
+    private async Task EntenderConIaAsync()
+    {
+        var texto = _texto;
+        _errorIa = null;
+        _pensando = true;
+        _cts?.Cancel();
+        _cts = new CancellationTokenSource();
+        var ct = _cts.Token;
+        try
+        {
+            var respuesta = await Ia.CompletarAsync(RespuestasIa.InstruccionesCarga(Hoy), texto.Trim(), ct);
+            if (ct.IsCancellationRequested) return;
+            if (RespuestasIa.LeerCarga(respuesta) is not { } carga)
+            {
+                _errorIa = RespuestasIa.Invalida;
+                return;
+            }
+            // Los #tags los escribió el usuario: se conservan aunque la IA no los devuelva.
+            _cargaIa = carga with { Etiquetas = Propia.Etiquetas };
+            _textoIa = texto;
+        }
+        catch (OperationCanceledException) { }
+        catch (ErrorIa e) when (!ct.IsCancellationRequested)
+        {
+            _errorIa = e.Message;
+        }
+        finally
+        {
+            _pensando = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+    }
 
     private async Task TeclaAsync(KeyboardEventArgs e)
     {
