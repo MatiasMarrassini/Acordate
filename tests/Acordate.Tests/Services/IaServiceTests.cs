@@ -112,4 +112,27 @@ public class IaServiceTests
 
         Assert.Equal(ErrorIa.Ilegible, await _ia.ProbarYGuardarAsync(Conexion()));
     }
+
+    // Tanda C2: los usos nuevos arrancan apagados y cada uno se prende solo.
+    [Fact]
+    public async Task UsosNuevos_ArrancanApagados()
+    {
+        await _ia.ProbarYGuardarAsync(Conexion());
+
+        Assert.False(_ia.UsoCargaRapida);
+        Assert.False(_ia.UsoSugerirPasos);
+        Assert.False(_ia.UsoFechasNotas);
+    }
+
+    [Fact]
+    public async Task GuardarUsos_PrendeUno()
+    {
+        await _ia.ProbarYGuardarAsync(Conexion());
+
+        await _ia.GuardarUsosAsync(c => c with { SugerirPasos = true });
+
+        Assert.True(_ia.UsoSugerirPasos);
+        Assert.False(_ia.UsoCargaRapida);
+        Assert.True((await _almacen.CargarAsync())!.SugerirPasos);
+    }
 }

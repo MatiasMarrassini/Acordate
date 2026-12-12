@@ -403,4 +403,29 @@ public class ConfiguracionPageTests : MudBunitContext
 
         cut.WaitForAssertion(() => Assert.Contains("imagen", cut.Find("[data-test=fondo-tapado]").TextContent));
     }
+
+    // Tanda C2
+    [Fact]
+    public void Ia_Conectada_MuestraLosCuatroUsos()
+    {
+        var cut = AbrirIa();
+        Conectar(cut);
+
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-test=ia-usos]")));
+        foreach (var uso in new[] { "mejorar-notas", "carga-rapida", "sugerir-pasos", "fechas-notas" })
+            Assert.NotNull(cut.Find($"input[data-test=ia-uso-{uso}]"));
+    }
+
+    [Fact]
+    public void Ia_PrenderUso_LoGuarda()
+    {
+        var cut = AbrirIa();
+        Conectar(cut);
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-test=ia-usos]")));
+
+        cut.Find("input[data-test=ia-uso-carga-rapida]").Change(true);
+
+        cut.WaitForAssertion(() => Assert.True(Ia.UsoCargaRapida));
+        Assert.True(Ia.UsoMejorarNotas);
+    }
 }
