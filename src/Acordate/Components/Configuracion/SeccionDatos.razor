@@ -5,6 +5,7 @@
 @inject IRepositorio<Recordatorio> Recordatorios
 @inject IRepositorio<Nota> Notas
 @inject ConfiguracionService Cfg
+@inject Acordate.Services.Ia.IaService Ia
 @inject TimeProvider Tiempo
 @inject IJSRuntime JS
 @inject IDialogService Dialogos
@@ -119,6 +120,7 @@
             await Recordatorios.ReemplazarTodosAsync([]);
             await Notas.ReemplazarTodosAsync([]);
             await Cfg.ReemplazarAsync(new Acordate.Models.Configuracion());
+            await Ia.DesconectarAsync();
             Snackbar.Add("Se borraron todos los datos", Severity.Info);
         }
         catch (JSException)

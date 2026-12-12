@@ -1,3 +1,4 @@
+using Acordate.Services.Ia;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using Acordate;
@@ -38,6 +39,16 @@ builder.Services.AddSingleton<INotificadorNavegador, NotificadorJs>();
 builder.Services.AddSingleton<NotificacionesService>();
 // Google es lo único que usa HttpClient: si no contesta en 20 s, se da por sin conexión.
 builder.Services.AddSingleton(new HttpClient { Timeout = TimeSpan.FromSeconds(20) });
+// La IA tiene su propio HttpClient: IaService corta a los 30 s (más que los 20 s de Google).
+var httpIa = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
+builder.Services.AddSingleton<IAlmacenIa, AlmacenIaIndexedDb>();
+builder.Services.AddSingleton<FabricaClienteIa>(_ => conexion => conexion.Proveedor switch
+{
+    ProveedorIa.Claude => new ClienteClaude(httpIa, conexion),
+    ProveedorIa.OpenAi => new ClienteOpenAi(httpIa, conexion),
+    _ => new ClienteGemini(httpIa, conexion),
+});
+builder.Services.AddSingleton<IaService>();
 builder.Services.AddSingleton<IClienteGoogle, ClienteGoogle>();
 builder.Services.AddSingleton<CalendarioAcordateSync>();
 builder.Services.AddSingleton<GoogleCalendarService>();
@@ -45,6 +56,7 @@ builder.Services.AddSingleton<TareasPeriodicas>();
 
 var host = builder.Build();
 await host.Services.GetRequiredService<ConfiguracionService>().InicializarAsync();
+await host.Services.GetRequiredService<IaService>().InicializarAsync();
 await host.Services.GetRequiredService<TemaService>().InicializarAsync();
 var google = host.Services.GetRequiredService<GoogleCalendarService>();
 // Cada cambio en un recordatorio se manda a Google a los pocos segundos.

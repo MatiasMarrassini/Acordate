@@ -23,7 +23,12 @@ public abstract class MudBunitContext : BunitContext, IAsyncLifetime
                 sp.GetService<RecordatoriosService>() ?? new RecordatoriosService(new RepositorioEnMemoria<Acordate.Models.Recordatorio>(), cfg, tiempo),
                 sp.GetService<NotasService>() ?? new NotasService(new RepositorioEnMemoria<Acordate.Models.Nota>(), tiempo));
         });
+        Services.AddSingleton(sp => new Acordate.Services.Ia.IaService(
+            sp.GetService<IAlmacenIa>() ?? new AlmacenIaEnMemoria(), sp.GetService<Acordate.Services.Ia.FabricaClienteIa>() ?? SinIa));
     }
+
+    // La IA arranca desconectada salvo que el test registre su propio IaService.
+    private static readonly Acordate.Services.Ia.FabricaClienteIa SinIa = _ => new Acordate.Tests.Fakes.ClienteIaFalso();
 
     private static ConfiguracionService NuevaConfiguracion()
     {
