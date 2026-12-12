@@ -70,7 +70,7 @@ Acordate es un **HUB personal** de recordatorios, notas y calendario que vive en
   - `Models`: entidades.
   - `Services`: lógica de recordatorios, recurrencias, notificaciones y archivado.
   - `Storage`: interfaces `IRepositorio<T>`, `IAlmacenConfiguracion` e `IAlmacenEstadoAvisos`, con sus implementaciones en IndexedDB.
-  - `Services/Google`: la sincronización con Google Calendar, detrás de `IClienteGoogle` (la única pieza que habla con la API). No hay una interfaz `ISyncProvider` general: se agrega cuando llegue un segundo proveedor (§11.3).
+  - `Services/Google`: la sincronización con Google Calendar, detrás de `IClienteGoogle` (la única pieza que habla con la API). No hay una interfaz `ISyncProvider` general: se agrega cuando llegue un segundo proveedor (§11.4).
   - `Components` y `Pages`.
 
   La idea es que sumar la sincronización vía Google Drive en el futuro no obligue a rehacer nada.
