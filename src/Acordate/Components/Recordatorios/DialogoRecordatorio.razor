@@ -111,18 +111,16 @@
                     }
                 </div>
 
-                <div>
-                    @if (Google.Estado == Acordate.Services.Google.EstadoGoogle.SinConfigurar)
-                    {
-                        <MudSwitch T="bool" Value="false" Disabled Label="Enviar a Google Calendar" data-test="google" />
-                        <p class="ayuda">Disponible cuando conectes Google en Configuración → Integraciones.</p>
-                    }
-                    else
-                    {
+                @* Solo con Google conectado (o que pide reconectar): sin la integración hecha, la opción no aparece. *@
+                @if (Google.Estado is Acordate.Services.Google.EstadoGoogle.Conectado
+                         or Acordate.Services.Google.EstadoGoogle.Reconectar
+                         or Acordate.Services.Google.EstadoGoogle.Error)
+                {
+                    <div>
                         <MudSwitch T="bool" @bind-Value="_r.EnviarAGoogle" Label="Enviar a Google Calendar" Color="Color.Primary" data-test="google" />
                         <p class="ayuda">Se agrega al calendario «Acordate» de tu Google. Se mandan los que tienen fecha y las rutinas, aunque no la tengan.</p>
-                    }
-                </div>
+                    </div>
+                }
 
                 @if (Id is not null)
                 {
