@@ -437,4 +437,23 @@ public class RecordatoriosServiceTests
 
         Assert.Null((await _repo.ObtenerAsync(r.Id))!.HoraFin);
     }
+
+    // Arrastrar en el calendario conserva la duración; sin hora, o si se pasa de medianoche, no queda «Hasta».
+    [Theory]
+    [InlineData(21, 0, 23, 0)]
+    [InlineData(23, 0, null, null)]
+    [InlineData(null, null, null, null)]
+    public async Task Reprogramar_MueveLaHoraDeFin(int? h, int? m, int? finH, int? finM)
+    {
+        var r = await Card("Fiesta", EstadoTablero.Pendiente, 0);
+        r.Fecha = new DateOnly(2026, 12, 17);
+        r.Hora = new TimeOnly(18, 0);
+        r.HoraFin = new TimeOnly(20, 0);
+        await _repo.GuardarAsync(r);
+
+        await _svc.ReprogramarAsync(r.Id, new DateOnly(2026, 12, 18), h is null ? null : new TimeOnly(h.Value, m!.Value));
+
+        TimeOnly? esperado = finH is null ? null : new TimeOnly(finH.Value, finM!.Value);
+        Assert.Equal(esperado, (await _repo.ObtenerAsync(r.Id))!.HoraFin);
+    }
 }

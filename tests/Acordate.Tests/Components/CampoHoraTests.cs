@@ -65,4 +65,35 @@ public class CampoHoraTests : MudBunitContext
 
         Assert.Equal("09:00", cut.Find("input[data-test=hora]").GetAttribute("value"));
     }
+
+    // El reloj no se cierra al elegir la hora: hay que poder elegir los minutos. Se cierra con «Listo».
+    [Fact]
+    public void Reloj_ElegirNoLoCierra_ListoSi()
+    {
+        var cut = Render(new TimeOnly(18, 30));
+        cut.Find("[data-test=hora-reloj]").Click();
+        var picker = cut.FindComponent<MudBlazor.MudTimePicker>();
+
+        cut.InvokeAsync(() => picker.Instance.TimeChanged.InvokeAsync(new TimeSpan(14, 30, 0)));
+
+        Assert.Equal(new TimeOnly(14, 30), _recibido);
+        Assert.NotEmpty(cut.FindComponents<MudBlazor.MudTimePicker>());
+        cut.Find("[data-test=hora-listo]").Click();
+        Assert.Empty(cut.FindComponents<MudBlazor.MudTimePicker>());
+    }
+
+    [Fact]
+    public void Imposible_AvisaQueEsInvalida()
+    {
+        bool? invalida = null;
+        var cut = Render<CampoHora>(p => p
+            .Add(x => x.DataTest, "hora")
+            .Add(x => x.InvalidaChanged, (bool b) => invalida = b));
+
+        cut.Find("input[data-test=hora]").Change("2575");
+        Assert.True(invalida);
+
+        cut.Find("input[data-test=hora]").Change("2145");
+        Assert.False(invalida);
+    }
 }

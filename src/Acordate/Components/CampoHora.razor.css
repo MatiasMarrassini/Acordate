@@ -28,3 +28,4 @@ input {
 .reloj:hover { background: rgba(127, 127, 127, .15); color: var(--ac-texto); }
 .error { color: var(--ac-imp-urgente); font-size: 12px; margin: 4px 0 0 12px; }
 .selector { margin-top: 8px; }
+.selector { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }

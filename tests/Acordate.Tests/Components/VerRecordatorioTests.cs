@@ -176,4 +176,19 @@ public class VerRecordatorioTests : MudBunitContext
 
         Assert.DoesNotContain("Google", _provider.Find("[data-test=ver-recordatorio]").TextContent);
     }
+
+    // Si se navega con el formulario abierto (atrás, o una notificación), no vuelve a aparecer la vista.
+    [Fact]
+    public async Task Editar_YNavegar_NoReabreLaVista()
+    {
+        var r = await Guardado();
+        var tarea = Abrir(r.Id);
+        Click("editar");
+        _provider.WaitForElement("input[data-test=titulo]");
+
+        Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().NavigateTo("configuracion");
+
+        await tarea;
+        Assert.Empty(_provider.FindAll("[data-test=ver-recordatorio]"));
+    }
 }

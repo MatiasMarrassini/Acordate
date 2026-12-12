@@ -34,15 +34,21 @@ public static class AbrirRecordatorio
     public static async Task<bool> EditarAsync(IDialogService d, Guid id)
     {
         var cambio = false;
+        string? uri = null;
         while (true)
         {
-            var vista = await d.ShowAsync<VerRecordatorio>("Recordatorio", new DialogParameters<VerRecordatorio> { { x => x.Id, id } }, Opciones);
+            var vista = await d.ShowAsync<VerRecordatorio>("Recordatorio",
+                new DialogParameters<VerRecordatorio> { { x => x.Id, id }, { x => x.UriEsperada, uri } }, Opciones);
             var resultado = await vista.Result;
             if (resultado is not { Canceled: false } ok) return cambio;
-            if (ok.Data as string != "editar") return true;   // borrado
+            if (ok.Data is not PedidoEditar pedido) return true;   // borrado
+            uri = pedido.Uri;
             cambio |= await EditarDirectoAsync(d, id);
         }
     }
+
+    /// <summary>La vista pidió editar; <see cref="Uri"/> es la página en la que estaba.</summary>
+    public sealed record PedidoEditar(string Uri);
 
     /// <summary>El formulario de edición, sin pasar por la vista.</summary>
     public static Task<bool> EditarDirectoAsync(IDialogService d, Guid id) =>

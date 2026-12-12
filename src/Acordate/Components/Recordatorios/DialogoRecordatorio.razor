@@ -55,9 +55,9 @@
                 @if (MostrarHoras)
                 {
                     <div class="fila">
-                        <CampoHora Etiqueta="Desde" DataTest="hora" Valor="_r.Hora"
+                        <CampoHora Etiqueta="Desde" DataTest="hora" Valor="_r.Hora" InvalidaChanged="b => _desdeInvalida = b"
                                    ValorChanged="@(t => { _r.Hora = t; _errorHora = _errorFin = false; })" />
-                        <CampoHora Etiqueta="Hasta" DataTest="hora-fin" Valor="_r.HoraFin"
+                        <CampoHora Etiqueta="Hasta" DataTest="hora-fin" Valor="_r.HoraFin" InvalidaChanged="b => _hastaInvalida = b"
                                    Error="_errorFin" TextoError="Tiene que ser después de Desde"
                                    ValorChanged="@(t => { _r.HoraFin = t; _errorFin = false; })" />
                     </div>
@@ -191,6 +191,8 @@
     private bool _errorTitulo, _errorHora, _errorDias, _errorFin;
     // «Todo el día» encendido = sin hora. Apagado muestra Desde y Hasta (aunque todavía estén vacías).
     private bool _todoElDia = true;
+    // Lo escrito en Desde/Hasta no es una hora: no se guarda con el error a la vista.
+    private bool _desdeInvalida, _hastaInvalida;
     private bool MostrarHoras => _r!.Tipo == TipoRecordatorio.Rutina || !_todoElDia;
 
     private void CambiarTodoElDia(bool encendido)
@@ -200,7 +202,7 @@
         {
             _r!.Hora = null;
             _r.HoraFin = null;
-            _errorFin = false;
+            _errorFin = _desdeInvalida = _hastaInvalida = false;
         }
     }
     // Secciones plegables: arrancan cerradas cada vez que se abre el diálogo.
@@ -265,6 +267,7 @@
             // Al editar, cambiar el tipo no toca el resto de los campos.
             _r.Tipo = tipo;
             if (tipo == TipoRecordatorio.Rutina && _r.Repeticion is null) _r.Repeticion = new Repeticion(FrecuenciaRepeticion.Diaria);
+            _todoElDia = _r.Hora is null;
             return;
         }
 
@@ -329,10 +332,11 @@
         _errorHora = _r.Tipo == TipoRecordatorio.Rutina && _r.Hora is null;
         _errorDias = _r.Repeticion is { Frecuencia: FrecuenciaRepeticion.Semanal, Dias: null or { Count: 0 } };
         _errorFin = _r.Hora is { } desde && _r.HoraFin is { } hasta && hasta <= desde;
+        var horaInvalida = MostrarHoras && (_desdeInvalida || _hastaInvalida);
         // Un error dentro de una sección cerrada: se abre para que se vea.
-        if (_errorHora || _errorFin) _abiertaCuando = true;
+        if (_errorHora || _errorFin || horaInvalida) _abiertaCuando = true;
         if (_errorDias) _abiertaRepeticion = true;
-        if (_errorTitulo || _errorHora || _errorDias || _errorFin) return;
+        if (_errorTitulo || _errorHora || _errorDias || _errorFin || horaInvalida) return;
 
         _r.Titulo = _r.Titulo.Trim();
         if (Id is null) await Svc.CrearAsync(_r);

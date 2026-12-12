@@ -5,6 +5,7 @@
 @inject TimeProvider Tiempo
 @inject IDialogService Dialogos
 @inject Acordate.Services.Google.GoogleCalendarService Google
+@inject NavigationManager Nav
 
 <MudDialog>
     <DialogContent>
@@ -71,6 +72,8 @@
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
     [Parameter] public Guid Id { get; set; }
+    /// <summary>Al volver del formulario: si desde entonces se cambió de página, la vista no se vuelve a abrir.</summary>
+    [Parameter] public string? UriEsperada { get; set; }
 
     private Recordatorio? _r;
     private string _textoAvance = "";
@@ -81,6 +84,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        if (UriEsperada is not null && UriEsperada != Nav.Uri) { MudDialog.Cancel(); return; }
         _r = await Svc.ObtenerAsync(Id);
         if (_r is null) { MudDialog.Cancel(); return; }
         Svc.Cambio += AlCambiar;
@@ -92,7 +96,7 @@
         if (await Svc.ObtenerAsync(Id) is { } r) { _r = r; StateHasChanged(); }
     });
 
-    private void Editar() => MudDialog.Close(DialogResult.Ok("editar"));
+    private void Editar() => MudDialog.Close(DialogResult.Ok(new AbrirRecordatorio.PedidoEditar(Nav.Uri)));
 
     private async Task TeclaAvanceAsync(KeyboardEventArgs e)
     {

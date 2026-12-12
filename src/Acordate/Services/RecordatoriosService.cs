@@ -135,6 +135,13 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
         if (r is null || r.Repeticion is not null || r.Tipo == TipoRecordatorio.Rutina) return false;
         if (r.Fecha == fecha && r.Hora == hora) return false;
 
+        // «Hasta» se corre con la hora, conservando la duración; sin hora, o si pasa de medianoche, se quita.
+        if (r.Hora is { } antes && r.HoraFin is { } fin && hora is { } nueva)
+        {
+            var duracion = fin - antes;
+            r.HoraFin = nueva.ToTimeSpan() + duracion < TimeSpan.FromDays(1) ? nueva.Add(duracion) : null;
+        }
+        else r.HoraFin = null;
         r.Fecha = fecha;
         r.Hora = hora;
         await GuardarYAvisarAsync(r);

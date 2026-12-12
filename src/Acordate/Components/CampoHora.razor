@@ -24,6 +24,8 @@
         <div class="selector">
             <MudTimePicker PickerVariant="PickerVariant.Static" AmPm="false" Time="@Valor?.ToTimeSpan()"
                            TimeChanged="ElegirAsync" />
+            @* Elegir la hora no lo cierra: después vienen los minutos. *@
+            <button type="button" class="opcion chico listo" data-test="@($"{DataTest}-listo")" @onclick="() => _reloj = false">Listo</button>
         </div>
     }
 </div>
@@ -36,6 +38,8 @@
     /// <summary>Error que marca quien lo usa (por ejemplo «Tiene que ser después de Desde»).</summary>
     [Parameter] public bool Error { get; set; }
     [Parameter] public string? TextoError { get; set; }
+    /// <summary>Avisa si lo escrito no es una hora (para no guardar con el error a la vista).</summary>
+    [Parameter] public EventCallback<bool> InvalidaChanged { get; set; }
 
     private string _texto = "";
     private TimeOnly? _mostrado;
@@ -60,6 +64,7 @@
         {
             _texto = texto;
             _invalida = true;
+            await InvalidaChanged.InvokeAsync(true);
             return;
         }
         await AplicarAsync(hora);
@@ -67,12 +72,12 @@
 
     private async Task ElegirAsync(TimeSpan? t)
     {
-        _reloj = false;
         await AplicarAsync(t is { } v ? TimeOnly.FromTimeSpan(v) : null);
     }
 
     private async Task AplicarAsync(TimeOnly? hora)
     {
+        if (_invalida) await InvalidaChanged.InvokeAsync(false);
         _invalida = false;
         _mostrado = hora;
         _texto = Formato(hora);

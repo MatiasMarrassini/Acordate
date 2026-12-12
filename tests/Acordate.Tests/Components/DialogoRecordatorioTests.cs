@@ -446,4 +446,37 @@ public class DialogoRecordatorioTests : MudBunitContext
         Assert.NotNull(_provider.Find("input[data-test=hora]"));
         Assert.NotNull(_provider.Find("input[data-test=hora-fin]"));
     }
+
+    [Fact]
+    public async Task Guardar_ConHoraInvalida_NoGuarda()
+    {
+        _ = AbrirNuevo(TipoRecordatorio.Importante);
+        _provider.Find("input[data-test=titulo]").Change("Fiesta");
+        Click("seccion-cuando");
+        ApagarTodoElDia();
+        _provider.Find("input[data-test=hora]").Change("2175");
+        Click("seccion-cuando");
+
+        Click("guardar");
+
+        _provider.WaitForAssertion(() => Assert.True(Abierta("cuando")));
+        Assert.Empty(await _repo.ObtenerTodosAsync());
+    }
+
+    [Fact]
+    public async Task Editar_CambiarTipoIdaYVuelta_ElSwitchSigueLaHora()
+    {
+        var r = RecordatorioFactory.Crear(TipoRecordatorio.General, "Leer", Ahora);
+        await _repo.GuardarAsync(r);
+        _ = AbrirEdicion(r.Id);
+        Click("seccion-tipo");
+        Click("tipo-Rutina");
+        Click("seccion-cuando");
+        _provider.Find("input[data-test=hora]").Change("09:00");
+
+        Click("tipo-General");
+
+        Assert.False(_provider.Find("input[data-test=todo-el-dia], [data-test=todo-el-dia] input").HasAttribute("checked"));
+        Assert.Equal("09:00", _provider.Find("input[data-test=hora]").GetAttribute("value"));
+    }
 }
