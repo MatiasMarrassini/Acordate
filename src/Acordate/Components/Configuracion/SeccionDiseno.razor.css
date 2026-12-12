@@ -10,3 +10,8 @@
 .imagen-fondo label:focus-within { outline: 2px solid var(--ac-hoy-texto); outline-offset: 2px; }
 .error { color: var(--ac-imp-urgente, #d32f2f); font-size: 13px; }
 .opciones + .etiqueta { margin-top: 20px; }
+
+/* Con una imagen propia el color no se ve: las muestras quedan atenuadas (se pueden elegir igual). */
+.muestras.tapadas {
+    opacity: .45;
+}

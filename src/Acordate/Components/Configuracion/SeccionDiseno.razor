@@ -1,6 +1,8 @@
 @inherits SeccionBase
 @using Acordate.Services
 @using Microsoft.AspNetCore.Components.Forms
+@implements IDisposable
+@inject TemaService TemaApp
 
 <h2 class="seccion-titulo">Diseño</h2>
 
@@ -17,19 +19,24 @@
     }
 </div>
 <p class="etiqueta">Fondo</p>
-@foreach (var (oscuro, modo, texto, lista) in Modos)
+@{
+    // Solo el modo que se está viendo: el del otro se elige cuando la app está en ese modo.
+    var (fOscuro, fModo, fTexto, fLista) = TemaApp.EsOscuro ? Modos[1] : Modos[0];
+    var fElegida = FondosApp.ClaveElegida(Actual, fOscuro);
+}
+<p class="sub-etiqueta" data-test="fondo-modo">Para el @fTexto.ToLowerInvariant()</p>
+<div class="muestras @(Actual.FondoImagen is null ? "" : "tapadas")" role="radiogroup" aria-label="Fondo del @fTexto.ToLowerInvariant()">
+    @foreach (var f in fLista)
+    {
+        var clave = f.Clave;
+        <button type="button" role="radio" aria-checked="@(fElegida == clave ? "true" : "false")" aria-label="@f.Nombre" title="@f.Nombre"
+                data-test="fondo-@fModo-@clave" class="muestra @(fElegida == clave ? "elegida" : "")" style="background:@f.Css"
+                @onclick="() => ElegirFondoAsync(fOscuro, clave)"></button>
+    }
+</div>
+@if (Actual.FondoImagen is not null)
 {
-    var elegida = FondosApp.ClaveElegida(Actual, oscuro);
-    <p class="sub-etiqueta">@texto</p>
-    <div class="muestras" role="radiogroup" aria-label="Fondo del @texto.ToLowerInvariant()">
-        @foreach (var f in lista)
-        {
-            var clave = f.Clave;
-            <button type="button" role="radio" aria-checked="@(elegida == clave ? "true" : "false")" aria-label="@f.Nombre" title="@f.Nombre"
-                    data-test="fondo-@modo-@clave" class="muestra @(elegida == clave ? "elegida" : "")" style="background:@f.Css"
-                    @onclick="() => ElegirFondoAsync(oscuro, clave)"></button>
-        }
-    </div>
+    <p class="ayuda" data-test="fondo-tapado">Ahora se ve tu imagen: el color vuelve si la quitás.</p>
 }
 <div class="imagen-fondo">
     <label class="opcion chico">
@@ -46,7 +53,7 @@
 {
     <p class="error" role="alert">@_errorImagen</p>
 }
-<p class="ayuda">La imagen se achica sola y se guarda en este navegador (y en el backup). Si hay imagen, se usa en los dos modos.</p>
+<p class="ayuda">La imagen se achica sola y se guarda en este navegador (y en el backup). Se usa en los dos modos.</p>
 
 <p class="etiqueta">Barra lateral</p>
 <div class="opciones" role="radiogroup" aria-label="Barra lateral">
@@ -70,6 +77,20 @@
     ];
 
     private string? _errorImagen;
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        TemaApp.Cambio += AlCambiarTema;
+    }
+
+    private void AlCambiarTema() => InvokeAsync(StateHasChanged);
+
+    void IDisposable.Dispose()
+    {
+        TemaApp.Cambio -= AlCambiarTema;
+        Dispose();
+    }
 
     private Task ElegirFondoAsync(bool oscuro, string clave) =>
         Cfg.ActualizarAsync(c => oscuro ? c with { FondoOscuro = clave } : c with { FondoClaro = clave });

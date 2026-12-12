@@ -13,12 +13,16 @@ public class ConfiguracionPageTests : MudBunitContext
 {
     private readonly ConfiguracionService _cfg = new(new AlmacenConfiguracionEnMemoria());
     private readonly Acordate.Tests.Fakes.ClienteIaFalso _clienteIa = new();
+    private readonly Acordate.Tests.Services.PreferenciaSistemaFalsa _sistema = new(oscuro: false);
 
     public ConfiguracionPageTests()
     {
         Services.AddSingleton(_cfg);
         Services.AddSingleton<Acordate.Services.Ia.FabricaClienteIa>(_ => _clienteIa);
         _cfg.InicializarAsync().GetAwaiter().GetResult();
+        var tema = new TemaService(_cfg, _sistema, new Acordate.Tests.Services.TemaDomFalso());
+        tema.InicializarAsync().GetAwaiter().GetResult();
+        Services.AddSingleton(tema);
         Render<MudPopoverProvider>();
     }
 
@@ -166,8 +170,9 @@ public class ConfiguracionPageTests : MudBunitContext
     [Theory]
     [InlineData("claro")]
     [InlineData("oscuro")]
-    public void ElegirFondo_SeGuardaPorModo(string modo)
+    public async Task ElegirFondo_SeGuardaPorModo(string modo)
     {
+        await _cfg.ActualizarAsync(c => c with { Tema = modo == "claro" ? Tema.Claro : Tema.Oscuro });
         var cut = Render<ConfiguracionPage>();
         cut.Find("[data-test=cat-diseno]").Click();
         Assert.Equal(9, cut.FindAll($"[data-test^=fondo-{modo}-]").Count);
@@ -343,5 +348,59 @@ public class ConfiguracionPageTests : MudBunitContext
         cut.Find("[data-test=ia-mostrar-clave]").Click();
 
         Assert.Equal("text", cut.Find("input[data-test=ia-clave]").GetAttribute("type"));
+    }
+
+    // Diseño: solo se elige el fondo del modo que se está viendo (Matías: «al pedo que me muestre el del claro»).
+    [Theory]
+    [InlineData(Tema.Claro, "claro", "oscuro")]
+    [InlineData(Tema.Oscuro, "oscuro", "claro")]
+    public async Task Fondo_SoloMuestraElModoActivo(Tema tema, string visible, string oculto)
+    {
+        await _cfg.ActualizarAsync(c => c with { Tema = tema });
+        var cut = Render<ConfiguracionPage>();
+        cut.Find("[data-test=cat-diseno]").Click();
+
+        Assert.Equal(9, cut.FindAll($"[data-test^=fondo-{visible}-]").Count);
+        Assert.Empty(cut.FindAll($"[data-test^=fondo-{oculto}-]"));
+        Assert.Contains($"modo {visible}", cut.Find("[data-test=fondo-modo]").TextContent);
+    }
+
+    [Fact]
+    public async Task Fondo_SegunElSistema_SigueAlSistema()
+    {
+        await _cfg.ActualizarAsync(c => c with { Tema = Tema.Sistema });
+        var cut = Render<ConfiguracionPage>();
+        cut.Find("[data-test=cat-diseno]").Click();
+        Assert.NotEmpty(cut.FindAll("[data-test^=fondo-claro-]"));
+
+        await cut.InvokeAsync(() => _sistema.SimularCambio(true));
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-test^=fondo-oscuro-]")));
+        Assert.Empty(cut.FindAll("[data-test^=fondo-claro-]"));
+    }
+
+    [Fact]
+    public void CambiarElTema_CambiaLosFondos()
+    {
+        var cut = Render<ConfiguracionPage>();
+        cut.Find("[data-test=cat-diseno]").Click();
+
+        cut.Find("[data-test=tema-oscuro]").Click();
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-test^=fondo-oscuro-]")));
+        Assert.Empty(cut.FindAll("[data-test^=fondo-claro-]"));
+    }
+
+    // Con una imagen propia los colores no se ven: se dice, en vez de dejar elegir algo que no cambia nada.
+    [Fact]
+    public async Task ConImagen_AvisaQueLosColoresNoSeVen()
+    {
+        var cut = Render<ConfiguracionPage>();
+        cut.Find("[data-test=cat-diseno]").Click();
+        Assert.Empty(cut.FindAll("[data-test=fondo-tapado]"));
+
+        await _cfg.ActualizarAsync(c => c with { FondoImagen = "data:image/jpeg;base64,AAAA" });
+
+        cut.WaitForAssertion(() => Assert.Contains("imagen", cut.Find("[data-test=fondo-tapado]").TextContent));
     }
 }
