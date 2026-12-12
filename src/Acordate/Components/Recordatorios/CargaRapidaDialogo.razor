@@ -27,7 +27,7 @@
                 }
                 @if (Carga.Repeticion is { } rep)
                 {
-                    <span class="chip">@TextoRepeticion(rep)</span>
+                    <span class="chip">@PresentacionRecordatorio.TextoRepeticion(rep)</span>
                 }
                 @if (Carga.Importancia is { } imp)
                 {
@@ -108,14 +108,5 @@
         TipoRecordatorio.Rutina => "Rutina",
         TipoRecordatorio.Importante => "Importante",
         _ => "General",
-    };
-
-    private static string TextoRepeticion(Repeticion r) => r.Frecuencia switch
-    {
-        FrecuenciaRepeticion.Diaria => "Todos los días",
-        FrecuenciaRepeticion.Semanal when r.Dias is { Count: > 0 } dias =>
-            "Los " + string.Join(", ", dias.Select(d => System.Globalization.CultureInfo.GetCultureInfo("es-AR").DateTimeFormat.GetDayName(d))),
-        FrecuenciaRepeticion.Semanal => "Todas las semanas",
-        _ => r.DiaDelMes is { } d ? $"Todos los meses, el {d}" : "Todos los meses",
     };
 }

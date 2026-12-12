@@ -37,4 +37,37 @@ public class PresentacionRecordatorioTests
     [Fact]
     public void VariableColor_Urgente() =>
         Assert.Equal("var(--ac-imp-urgente)", PresentacionRecordatorio.VariableColor(Importancia.Urgente));
+
+    // ---- Resúmenes del diálogo con secciones ----
+
+    private static readonly DateOnly HoyResumen = new(2026, 12, 9);
+
+    [Fact]
+    public void ResumenCuando_SinFechaNiHora_SinFecha() =>
+        Assert.Equal("Sin fecha", PresentacionRecordatorio.ResumenCuando(null, null, HoyResumen));
+
+    [Fact]
+    public void ResumenCuando_ConFechaYHora() =>
+        Assert.Equal("Mañana · 09:00", PresentacionRecordatorio.ResumenCuando(new DateOnly(2026, 12, 10), new TimeOnly(9, 0), HoyResumen));
+
+    [Fact]
+    public void ResumenCuando_SoloHora() =>
+        Assert.Equal("A las 08:00", PresentacionRecordatorio.ResumenCuando(null, new TimeOnly(8, 0), HoyResumen));
+
+    [Fact]
+    public void TextoRepeticion_Casos()
+    {
+        Assert.Equal("No se repite", PresentacionRecordatorio.TextoRepeticion(null));
+        Assert.Equal("Todos los días", PresentacionRecordatorio.TextoRepeticion(new Repeticion(FrecuenciaRepeticion.Diaria)));
+        Assert.Equal("Los lunes, jueves", PresentacionRecordatorio.TextoRepeticion(new Repeticion(FrecuenciaRepeticion.Semanal, [DayOfWeek.Monday, DayOfWeek.Thursday])));
+        Assert.Equal("Todos los meses, el 5", PresentacionRecordatorio.TextoRepeticion(new Repeticion(FrecuenciaRepeticion.Mensual, null, 5)));
+    }
+
+    [Fact]
+    public void ResumenAvisos_Casos()
+    {
+        Assert.Equal("Sin aviso", PresentacionRecordatorio.ResumenAvisos(false, AvisoAnticipado.EnElMomento, false));
+        Assert.Equal("1 hora antes · Google", PresentacionRecordatorio.ResumenAvisos(true, AvisoAnticipado.Hora1, true));
+        Assert.Equal("Sin aviso · Google", PresentacionRecordatorio.ResumenAvisos(false, AvisoAnticipado.Hora1, true));
+    }
 }
