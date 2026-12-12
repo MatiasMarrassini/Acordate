@@ -1,9 +1,11 @@
 .encabezado { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
 .encabezado .titulo-pagina { margin: 0; }
 .controles { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.buscar { font: inherit; font-size: 14px; padding: 7px 12px; border-radius: 6px; border: none; width: 260px; max-width: 60vw;
-          background: rgba(255, 255, 255, .9); color: #172b4d; }
-.buscar:focus { outline: 2px solid #fff; background: #fff; }
+/* Como el buscador del Archivo: sigue al tema (en oscuro ya no queda un rectángulo blanco). */
+.buscar { font: inherit; font-size: 14px; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--ac-linea); width: 260px; max-width: 60vw;
+          background: var(--ac-card); color: var(--ac-texto); }
+.buscar::placeholder { color: var(--ac-texto2); }
+.buscar:focus { outline: none; border-color: var(--ac-hoy-texto); }
 .vb { font: inherit; font-size: 13px; padding: 7px 12px; border-radius: 6px; border: none;
       background: rgba(255, 255, 255, .18); color: #fff; cursor: pointer; }
 .vb:hover { background: rgba(255, 255, 255, .28); }

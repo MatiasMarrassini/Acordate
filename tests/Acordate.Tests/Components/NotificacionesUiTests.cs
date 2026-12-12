@@ -83,6 +83,58 @@ public class NotificacionesUiTests : MudBunitContext
         Assert.Equal("Acordate: notificación de prueba", n.Titulo);
     }
 
+    // «Probar notificación» no puede quedar mudo: sin permiso lo pide, bloqueado lo explica, y si mandó dice qué revisar.
+    [Fact]
+    public void Probar_PermisoPendiente_PidePermisoYManda()
+    {
+        _notificador.Permiso = PermisoNotificaciones.Pendiente;
+        var cut = Render<SeccionNotificaciones>();
+
+        cut.Find("[data-test=probar]").Click();
+
+        cut.WaitForAssertion(() => Assert.Single(_notificador.Mostradas));
+        Assert.Equal(1, _notificador.PedidosDePermiso);
+        Assert.Contains("Activadas", cut.Find("[data-test=permiso]").TextContent);
+    }
+
+    [Theory]
+    [InlineData(PermisoNotificaciones.Denegado, "bloqueadas")]
+    [InlineData(PermisoNotificaciones.NoSoportado, "no soporta")]
+    public void Probar_SinPermiso_NoMandaYExplica(PermisoNotificaciones permiso, string texto)
+    {
+        _notificador.Permiso = permiso;
+        _notificador.PermisoTrasPedir = permiso;
+        var cut = Render<SeccionNotificaciones>();
+
+        cut.Find("[data-test=probar]").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains(texto, cut.Find("[data-test=probar-resultado]").TextContent));
+        Assert.Empty(_notificador.Mostradas);
+    }
+
+    [Fact]
+    public void Probar_Concedido_DiceQueRevisarSiNoAparece()
+    {
+        var cut = Render<SeccionNotificaciones>();
+
+        cut.Find("[data-test=probar]").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains("Windows", cut.Find("[data-test=probar-resultado]").TextContent));
+    }
+
+    [Fact]
+    public void Probar_DosVeces_UsaTagsDistintos()
+    {
+        var cut = Render<SeccionNotificaciones>();
+
+        cut.Find("[data-test=probar]").Click();
+        cut.WaitForAssertion(() => Assert.Single(_notificador.Mostradas));
+        cut.Find("[data-test=probar]").Click();
+
+        cut.WaitForAssertion(() => Assert.Equal(2, _notificador.Mostradas.Count));
+        Assert.NotEqual(_notificador.Mostradas[0].Tag, _notificador.Mostradas[1].Tag);
+    }
+
     [Fact]
     public void Panel_SinAvisos_NoRenderiza()
     {

@@ -29,12 +29,6 @@
 
     <div class="espacio"></div>
 
-    <button type="button" class="item" data-test="fijar" @onclick="AlternarFijadaAsync"
-            title="@(Fijada ? "Desfijar" : "Fijar abierta")">
-        <MudIcon Icon="@(Fijada ? Icons.Material.Outlined.PushPin : Icons.Material.Filled.PushPin)" />
-        <span class="texto">@(Fijada ? "Desfijar" : "Fijar abierta")</span>
-    </button>
-
     <NavLink class="item" href="@NavItems.RutaConfiguracion" data-test="configuracion" title="Configuración">
         <MudIcon Icon="@Icons.Material.Outlined.Settings" />
         <span class="texto">Configuración</span>
@@ -49,8 +43,6 @@
 
     private void AlCambiar() => InvokeAsync(StateHasChanged);
 
-    private Task AlternarFijadaAsync() =>
-        Cfg.ActualizarAsync(c => c with { BarraLateralFijada = !c.BarraLateralFijada, BarraLateralMinimizada = false });
 
     public void Dispose() => Cfg.Cambio -= AlCambiar;
 }
