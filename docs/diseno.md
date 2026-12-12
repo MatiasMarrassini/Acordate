@@ -142,6 +142,8 @@ El tipo **solo completa valores por defecto**. Todos los campos se pueden cambia
 
 - Columnas fijas: **Pendiente → En curso → Finalizado** (Matías). Las cards se arrastran entre columnas y también se reordenan dentro de cada una.
 - En el tablero van los **Generales** e **Importantes**. Las **Rutinas** no van en el tablero: tienen una sección propia en la misma pestaña, una lista para crearlas y editarlas.
+- **Checklist** (tanda D): un recordatorio puede tener pasos tildables. Se arman en la sección «Checklist» del formulario y se tildan en la vista de lectura; la card muestra «☑ 1/3». No viaja a Google y tildar no cuenta como cambio para Google.
+- **Rachas** (tanda D): cada rutina muestra «🔥 N» desde 2 ocurrencias seguidas tildadas, contando solo los días en que le toca; hoy sin tildar no corta. Su vista de lectura muestra la racha actual, la mejor y las últimas 4 semanas.
 - (propuesta) La pestaña tiene un selector arriba: **Tablero | Rutinas | Archivo**.
 - Cada card tiene un **historial de avances** (Matías). Ejemplo: "Se realizó la compra, la comida debería llegar el martes".
 - (propuesta) Al pasar una card a "En curso" se le puede cambiar la fecha desde su detalle (por ejemplo, "martes: verificar que llegó") y vuelve a avisar en esa fecha. Soltarla en la columna no abre ningún paso extra.
@@ -161,6 +163,7 @@ El tipo **solo completa valores por defecto**. Todos los campos se pueden cambia
 - Vistas: **Mes** y **Semana** (propuesta: la de semana con franjas horarias, como la referencia de Trello), con navegación anterior/siguiente/hoy.
 - Muestra los recordatorios con fecha (de todos los tipos; las rutinas, opcionalmente, con un filtro "mostrar rutinas") y los eventos traídos de Google Calendar.
 - Click en un día vacío → crear recordatorio en esa fecha. Click en un evento → detalle.
+- **Teclado** (tanda D): en el mes, el Tab entra a un solo día (hoy, si está a la vista); las flechas mueven el día marcado y Enter o Espacio crean un recordatorio ese día. Los chips y «+N más» se alcanzan con Tab y se abren con Enter o Espacio.
 - (propuesta) Arrastrar un **recordatorio** a otro día le cambia la fecha. Solo se arrastran los que no se repiten: mover uno con repetición cambiaría toda la serie. Los eventos de otros calendarios de Google no se pueden arrastrar (solo lectura).
 
 ## 10. Notas (pestaña)
@@ -264,7 +267,7 @@ Se abre con la **tuerca** de la barra lateral (Matías). Lista de categorías a 
 |---|---|
 | **General** | Nombre para el saludo; formato de hora (24 h por defecto); primer día de la semana (lunes); días hasta archivar lo finalizado (7); hora de aviso de los recordatorios "todo el día" (9:00) |
 | **Pestañas** | Vista por defecto del Inicio (2 semanas / Mes). *(Mostrar/ocultar y reordenar pestañas: después de la v1)* |
-| **Diseño** | Tema: claro / oscuro / según el sistema. *(Personalización, a futuro)* |
+| **Diseño** | Tema: claro / oscuro / según el sistema. **Fondo** (tanda D): uno de la paleta para cada modo (lisos y degradés) o una imagen propia, que se achica a 1920 px y entra en el backup. Barra lateral. |
 | **Etiquetas** | Lista de tags con su color y cuántos ítems los usan: cambiar el color, renombrar (no se acepta un nombre que ya existe) y borrar (con confirmación; se saca de todos los recordatorios y notas) |
 | **Notificaciones** | Estado del permiso + botón para pedirlo; "Probar notificación"; aviso anticipado por defecto; guía para configurar "Nunca suspender este sitio" en Edge |
 | **Integraciones** | Google Calendar: conectar/desconectar, elegir calendarios a traer, "Sincronizar ahora", estado de la última sincronización, cantidad de cambios que faltan mandar |
