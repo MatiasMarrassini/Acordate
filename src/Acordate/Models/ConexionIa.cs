@@ -15,4 +15,10 @@ public sealed record ConexionIa
     public bool Probada { get; init; }
     /// <summary>Uso «Mejorar con IA» en las notas.</summary>
     public bool MejorarNotas { get; init; } = true;
+    /// <summary>Uso «Entender con IA» en la carga rápida (tanda C2).</summary>
+    public bool EntenderCargaRapida { get; init; }
+    /// <summary>Uso «Sugerir pasos» en la checklist de un recordatorio (tanda C2).</summary>
+    public bool SugerirPasos { get; init; }
+    /// <summary>Uso «Buscar fechas con IA» en las notas (tanda C2).</summary>
+    public bool FechasEnNotas { get; init; }
 }

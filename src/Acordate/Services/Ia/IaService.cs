@@ -14,6 +14,9 @@ public sealed class IaService(IAlmacenIa almacen, FabricaClienteIa fabrica)
     public ConexionIa? Actual { get; private set; }
     public bool Conectada => Actual is { Probada: true };
     public bool UsoMejorarNotas => Conectada && Actual!.MejorarNotas;
+    public bool UsoCargaRapida => Conectada && Actual!.EntenderCargaRapida;
+    public bool UsoSugerirPasos => Conectada && Actual!.SugerirPasos;
+    public bool UsoFechasNotas => Conectada && Actual!.FechasEnNotas;
 
     public event Action? Cambio;
 
@@ -52,10 +55,12 @@ public sealed class IaService(IAlmacenIa almacen, FabricaClienteIa fabrica)
         Cambio?.Invoke();
     }
 
-    public async Task GuardarUsosAsync(bool mejorarNotas)
+    public Task GuardarUsosAsync(bool mejorarNotas) => GuardarUsosAsync(c => c with { MejorarNotas = mejorarNotas });
+
+    public async Task GuardarUsosAsync(Func<ConexionIa, ConexionIa> cambio)
     {
         if (Actual is null) return;
-        Actual = Actual with { MejorarNotas = mejorarNotas };
+        Actual = cambio(Actual);
         await almacen.GuardarAsync(Actual);
         Cambio?.Invoke();
     }

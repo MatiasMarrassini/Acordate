@@ -143,6 +143,7 @@ El tipo **solo completa valores por defecto**. Todos los campos se pueden cambia
 - Columnas fijas: **Pendiente → En curso → Finalizado** (Matías). Las cards se arrastran entre columnas y también se reordenan dentro de cada una.
 - En el tablero van los **Generales** e **Importantes**. Las **Rutinas** no van en el tablero: tienen una sección propia en la misma pestaña, una lista para crearlas y editarlas.
 - **Checklist** (tanda D): un recordatorio puede tener pasos tildables. Se arman en la sección «Checklist» del formulario y se tildan en la vista de lectura; la card muestra «☑ 1/3». No viaja a Google y tildar no cuenta como cambio para Google.
+  - **«Sugerir pasos»** (tanda C2, con la IA conectada y el uso prendido): la IA propone pasos a partir del título y la descripción; se eligen con casillas y se suman a la checklist del formulario, que se guarda con «Guardar».
 - **Rachas** (tanda D): cada rutina muestra «🔥 N» desde 2 ocurrencias seguidas tildadas, contando solo los días en que le toca; hoy sin tildar no corta. Su vista de lectura muestra la racha actual, la mejor y las últimas 4 semanas.
 - (propuesta) La pestaña tiene un selector arriba: **Tablero | Rutinas | Archivo**.
 - Cada card tiene un **historial de avances** (Matías). Ejemplo: "Se realizó la compra, la comida debería llegar el martes".
@@ -174,6 +175,7 @@ El tipo **solo completa valores por defecto**. Todos los campos se pueden cambia
   - Se guarda el documento de Quill en `Nota.Formato` y su texto plano en `Nota.Cuerpo` (lo que se busca). Las notas viejas, sin formato, muestran sus líneas con `-` como viñetas y se convierten al editarlas.
   - Los ítems tildables **se tildan desde la tarjeta** sin abrir la nota; tildar no la reordena.
   - **Nota → recordatorio:** las líneas que nombran un día se sugieren como «Agregar al calendario»; el botón «Crear recordatorio» de la barra usa la línea del cursor. Las dos usan el intérprete de la carga rápida y abren el diálogo de recordatorio ya cargado.
+  - **«Buscar fechas con IA»** (tanda C2, uso propio): suma a esas sugerencias, marcadas con ✨, las líneas con fechas sin día explícito («la semana que viene», «el finde»). Desaparecen al cambiar el texto.
   - **«Mejorar con IA»** (tanda C1, [diseño](superpowers/specs/2026-12-12-acordate-tanda-c-design.md)): con la IA conectada y el uso prendido, un botón de la barra ofrece Corregir, Hacer más claro, Resumir o Pasar a lista sobre lo seleccionado (o toda la nota). El resultado se ve antes de aplicarlo: Reemplazar, Insertar debajo o Descartar. Entra como texto plano («Pasar a lista», como viñetas).
   - Se pueden **fijar arriba**, tienen **color** opcional y hay **búsqueda**.
   - Se guardan solas.
@@ -240,7 +242,7 @@ Agrupan por tema recordatorios y notas ([diseño](superpowers/specs/2026-12-11-a
 - Gemini, OpenAI o Claude con la clave propia del usuario, llamados directo desde el navegador (`Services/Ia`, detrás de `IClienteIa`; Claude con el SDK oficial `Anthropic`). Modelos sugeridos: `gemini-3.5-flash-lite`, `gpt-6-luna`, `claude-opus-5-5` (editables).
 - La conexión se guarda aparte (`ConexionIa`, store `config`, clave `"ia"`): **no entra en el backup**; «Borrar todo» la borra.
 - Sin una conexión probada la IA no aparece en ningún lado. Cada uso tiene su interruptor; la IA solo actúa al tocar el botón y solo se manda el texto que se mejora. Espera máxima: 30 s.
-- C2 (pendiente): «Entender con IA» en la carga rápida, «Sugerir pasos» en la checklist y fechas sin día explícito en las notas.
+- C2 (hecha): «Entender con IA» en la carga rápida (la IA completa la vista previa y vale mientras no se edite el texto; los #tags escritos se conservan), «Sugerir pasos» en la checklist y «Buscar fechas con IA» en las notas. Los tres arrancan apagados. Lo que la IA devuelve se pide como JSON o una línea por ítem y se lee en `RespuestasIa`; lo que no se puede leer da «La IA no devolvió una respuesta válida.».
 
 ### 11.4 A futuro (fuera de v1)
 

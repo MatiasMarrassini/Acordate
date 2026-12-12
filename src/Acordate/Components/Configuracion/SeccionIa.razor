@@ -13,6 +13,12 @@
     <div class="usos" data-test="ia-usos">
         <MudSwitch T="bool" Color="Color.Primary" data-test="ia-uso-mejorar-notas" Label="«Mejorar con IA» en las notas"
                    Value="@Ia.Actual.MejorarNotas" ValueChanged="@(v => Ia.GuardarUsosAsync(v))" />
+        <MudSwitch T="bool" Color="Color.Primary" data-test="ia-uso-carga-rapida" Label="«Entender con IA» en la carga rápida"
+                   Value="@Ia.Actual.EntenderCargaRapida" ValueChanged="@(v => Ia.GuardarUsosAsync(c => c with { EntenderCargaRapida = v }))" />
+        <MudSwitch T="bool" Color="Color.Primary" data-test="ia-uso-sugerir-pasos" Label="«Sugerir pasos» en la checklist de un recordatorio"
+                   Value="@Ia.Actual.SugerirPasos" ValueChanged="@(v => Ia.GuardarUsosAsync(c => c with { SugerirPasos = v }))" />
+        <MudSwitch T="bool" Color="Color.Primary" data-test="ia-uso-fechas-notas" Label="«Buscar fechas con IA» en las notas"
+                   Value="@Ia.Actual.FechasEnNotas" ValueChanged="@(v => Ia.GuardarUsosAsync(c => c with { FechasEnNotas = v }))" />
     </div>
     <p class="ayuda">La IA solo actúa cuando tocás el botón, y solo se manda el texto que estás mejorando.</p>
 

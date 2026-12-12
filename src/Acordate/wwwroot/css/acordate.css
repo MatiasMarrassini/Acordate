@@ -175,3 +175,6 @@ html, body {
 .editor-cuerpo .ql-snow .ql-tooltip.ql-editing a.ql-action::after { content: "Guardar"; }
 .editor-cuerpo .ql-snow .ql-tooltip a.ql-remove::before { content: "Quitar"; }
 .editor-cuerpo .ql-snow .ql-tooltip a { color: var(--ac-hoy-texto); }
+
+/* Tanda C2: lo que entendió la IA en la carga rápida. */
+.vista-previa .chip.ia { background: rgba(124, 92, 255, .16); color: var(--ac-texto); }

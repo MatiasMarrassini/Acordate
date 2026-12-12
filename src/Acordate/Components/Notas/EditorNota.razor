@@ -32,7 +32,7 @@
             {
                 <p class="aviso-editor" role="alert" data-test="ia-aviso">@_avisoIa</p>
             }
-            @if (Sugerencias.Count > 0)
+            @if (Sugerencias.Count > 0 || SugerenciasIa.Count > 0 || PuedeBuscarFechas)
             {
                 <div class="sugerencias">
                     <span class="sugerencias-titulo">Agregar al calendario</span>
@@ -45,7 +45,26 @@
                             <span>@s.Carga.Titulo · @Acordate.Services.PresentacionRecordatorio.TextoFecha(s.Carga.Fecha, s.Carga.Hora, Hoy)</span>
                         </button>
                     }
+                    @for (var i = 0; i < SugerenciasIa.Count; i++)
+                    {
+                        var sugerencia = SugerenciasIa[i];
+                        <button type="button" class="sugerencia ia" data-test="sugerencia-ia-@i" title="Crear un recordatorio con «@sugerencia.TextoLinea» (lo entendió la IA)"
+                                @onclick="() => CrearDesdeSugerenciaAsync(sugerencia)">
+                            <span aria-hidden="true">✨</span>
+                            <span>@sugerencia.Carga.Titulo · @Acordate.Services.PresentacionRecordatorio.TextoFecha(sugerencia.Carga.Fecha, sugerencia.Carga.Hora, Hoy)</span>
+                        </button>
+                    }
+                    @if (PuedeBuscarFechas)
+                    {
+                        <button type="button" class="sugerencia buscar-ia" data-test="buscar-fechas-ia" disabled="@_buscandoFechas" @onclick="BuscarFechasConIaAsync">
+                            @(_buscandoFechas ? "Pensando…" : "✨ Buscar fechas con IA")
+                        </button>
+                    }
                 </div>
+                @if (_errorFechas is not null)
+                {
+                    <p class="aviso-editor" role="alert" data-test="fechas-error">@_errorFechas</p>
+                }
             }
         }
     </DialogContent>
@@ -189,6 +208,55 @@
         catch (JSException) { }
     }
 
+    // ---- «Buscar fechas con IA» (tanda C2): sugerencias extra, que valen mientras el texto no cambie. ----
+    private IReadOnlyList<SugerenciaNota> _fechasIa = [];
+    private string? _textoFechasIa;
+    private bool _buscandoFechas;
+    private string? _errorFechas;
+    private CancellationTokenSource? _ctsFechas;
+
+    private bool PuedeBuscarFechas => Ia.UsoFechasNotas && _n is not null && !string.IsNullOrWhiteSpace(_n.Cuerpo)
+        && (_textoFechasIa != _n.Cuerpo || _errorFechas is not null);
+
+    private IReadOnlyList<SugerenciaNota> SugerenciasIa
+    {
+        get
+        {
+            if (_n is null || _textoFechasIa != _n.Cuerpo) return [];
+            var propias = new HashSet<string>(Sugerencias.Select(s => s.TextoLinea), StringComparer.CurrentCultureIgnoreCase);
+            return _fechasIa.Where(s => !propias.Contains(s.TextoLinea.Trim()) && !_yaCreadas.Contains(s.TextoLinea)).ToList();
+        }
+    }
+
+    private async Task BuscarFechasConIaAsync()
+    {
+        if (_n is null || string.IsNullOrWhiteSpace(_n.Cuerpo)) return;
+        var texto = _n.Cuerpo;
+        _errorFechas = null;
+        _buscandoFechas = true;
+        _ctsFechas?.Cancel();
+        _ctsFechas = new CancellationTokenSource();
+        var ct = _ctsFechas.Token;
+        try
+        {
+            var respuesta = await Ia.CompletarAsync(Acordate.Services.Ia.RespuestasIa.InstruccionesFechas(Hoy), texto, ct);
+            if (ct.IsCancellationRequested) return;
+            _fechasIa = Acordate.Services.Ia.RespuestasIa.LeerFechas(respuesta);
+            _textoFechasIa = texto;
+            if (SugerenciasIa.Count == 0) _errorFechas = "No encontré fechas nuevas en la nota.";
+        }
+        catch (OperationCanceledException) { }
+        catch (Acordate.Services.Ia.ErrorIa e)
+        {
+            // Si se canceló (se cerró), el error tardío se descarta: nunca llega a la pantalla.
+            if (!ct.IsCancellationRequested) _errorFechas = e.Message;
+        }
+        finally
+        {
+            _buscandoFechas = false;
+        }
+    }
+
     /// <summary>El botón «Crear recordatorio» de la barra: abre el recordatorio con lo que se entienda de la línea del cursor.</summary>
     [JSInvokable]
     public async Task AlCrearRecordatorio(string linea)
@@ -278,6 +346,8 @@
     public async ValueTask DisposeAsync()
     {
         _timer?.Dispose();
+        _ctsFechas?.Cancel();
+        _ctsFechas?.Dispose();
         if (_pendiente && _n is not null)
         {
             _pendiente = false;

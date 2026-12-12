@@ -1,6 +1,9 @@
 @using System.Text.Json
 @using Acordate.Services
+@using Acordate.Services.Ia
+@implements IDisposable
 @inject RecordatoriosService Svc
+@inject IaService Ia
 @inject ConfiguracionService Cfg
 @inject TimeProvider Tiempo
 @inject Acordate.Services.Google.GoogleCalendarService Google
@@ -158,6 +161,43 @@
                                    @bind="_textoItem" @bind:event="oninput" @onkeydown="TeclaItem" />
                             <button type="button" class="opcion chico" @onclick="AgregarItem">Agregar</button>
                         </div>
+                        @if (Ia.UsoSugerirPasos)
+                        {
+                            @if (_pasosSugeridos is null)
+                            {
+                                <button type="button" class="opcion chico ia" data-test="sugerir-pasos"
+                                        disabled="@(_pensandoPasos || string.IsNullOrWhiteSpace(_r.Titulo))" @onclick="SugerirPasosAsync">
+                                    @(_pensandoPasos ? "Pensando…" : "✨ Sugerir pasos")
+                                </button>
+                            }
+                            else
+                            {
+                                <div class="pasos-sugeridos" data-test="pasos-sugeridos">
+                                    <p class="ayuda">Elegí los pasos que querés sumar:</p>
+                                    <ul>
+                                        @for (var i = 0; i < _pasosSugeridos.Count; i++)
+                                        {
+                                            var indice = i;
+                                            <li data-test="paso-sugerido-@indice">
+                                                <label>
+                                                    <input type="checkbox" checked="@_pasosSugeridos[indice].Elegido"
+                                                           @onchange="e => _pasosSugeridos[indice].Elegido = e.Value is true" />
+                                                    <span>@_pasosSugeridos[indice].Texto</span>
+                                                </label>
+                                            </li>
+                                        }
+                                    </ul>
+                                    <div class="acciones-pasos">
+                                        <button type="button" class="opcion chico" data-test="cancelar-pasos" @onclick="() => _pasosSugeridos = null">Cancelar</button>
+                                        <button type="button" class="opcion chico elegida" data-test="agregar-pasos" @onclick="AgregarPasosElegidos">Agregar los elegidos</button>
+                                    </div>
+                                </div>
+                            }
+                            @if (_errorPasos is not null)
+                            {
+                                <p class="error" role="alert" data-test="pasos-error">@_errorPasos</p>
+                            }
+                        }
                     </div>
                 </SeccionPlegable>
 
@@ -250,6 +290,62 @@
         if (_r is null || texto.Length == 0) return;
         _r.Checklist.Add(new ItemChecklist { Texto = texto });
         _textoItem = "";
+    }
+
+    // ---- «Sugerir pasos» con IA (tanda C2): una propuesta que se elige antes de sumarse; se guarda con «Guardar». ----
+    private sealed class PasoSugerido(string texto)
+    {
+        public string Texto { get; } = texto;
+        public bool Elegido { get; set; } = true;
+    }
+
+    private List<PasoSugerido>? _pasosSugeridos;
+    private bool _pensandoPasos;
+    private string? _errorPasos;
+    private CancellationTokenSource? _ctsPasos;
+
+    private async Task SugerirPasosAsync()
+    {
+        if (_r is null || string.IsNullOrWhiteSpace(_r.Titulo)) return;
+        _errorPasos = null;
+        _pensandoPasos = true;
+        _ctsPasos?.Cancel();
+        _ctsPasos = new CancellationTokenSource();
+        var ct = _ctsPasos.Token;
+        var texto = string.IsNullOrWhiteSpace(_r.Descripcion) ? _r.Titulo.Trim() : $"{_r.Titulo.Trim()}\n{_r.Descripcion.Trim()}";
+        try
+        {
+            var respuesta = await Ia.CompletarAsync(RespuestasIa.InstruccionesPasos, texto, ct);
+            if (ct.IsCancellationRequested || _r is null) return;
+            var ya = new HashSet<string>(_r.Checklist.Select(i => i.Texto.Trim()), StringComparer.CurrentCultureIgnoreCase);
+            var nuevos = RespuestasIa.LeerPasos(respuesta).Where(p => !ya.Contains(p)).Select(p => new PasoSugerido(p)).ToList();
+            if (nuevos.Count == 0) _errorPasos = RespuestasIa.Invalida;
+            else _pasosSugeridos = nuevos;
+        }
+        catch (OperationCanceledException) { }
+        catch (ErrorIa e)
+        {
+            // Si se canceló (se cerró), el error tardío se descarta: nunca llega a la pantalla.
+            if (!ct.IsCancellationRequested) _errorPasos = e.Message;
+        }
+        finally
+        {
+            _pensandoPasos = false;
+        }
+    }
+
+    private void AgregarPasosElegidos()
+    {
+        if (_r is null || _pasosSugeridos is null) return;
+        foreach (var p in _pasosSugeridos.Where(p => p.Elegido))
+            _r.Checklist.Add(new ItemChecklist { Texto = p.Texto });
+        _pasosSugeridos = null;
+    }
+
+    public void Dispose()
+    {
+        _ctsPasos?.Cancel();
+        _ctsPasos?.Dispose();
     }
 
     private void Mover(int indice, int delta)
