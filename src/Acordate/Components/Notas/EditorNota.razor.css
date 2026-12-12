@@ -15,3 +15,8 @@
 .color.ninguno::after { content: ""; position: absolute; left: 3px; right: 3px; top: 50%; border-top: 1px solid var(--ac-texto2); transform: rotate(-45deg); }
 .color[aria-pressed="true"] { outline: 2px solid var(--ac-hoy-texto); outline-offset: 1px; }
 .editor-titulo::placeholder, .editor-cuerpo::placeholder { color: inherit; opacity: .55; }
+
+/* Tanda C2: sugerencias que encontró la IA y el botón para pedirlas. */
+.sugerencia.ia { border-style: dashed; }
+.sugerencia.buscar-ia { color: var(--ac-texto2); }
+.sugerencia.buscar-ia:disabled { opacity: .6; cursor: default; }

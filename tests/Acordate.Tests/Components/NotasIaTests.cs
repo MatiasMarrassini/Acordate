@@ -232,4 +232,117 @@ public class NotasIaTests : MudBunitContext
 
         _dialogos.WaitForAssertion(() => Assert.Contains("La nota cambió", _dialogos.Find("[data-test=ia-aviso]").TextContent));
     }
+
+    // ---- Tanda C2: «Buscar fechas con IA» ----
+
+    private const string FechasIa = """[{"linea":"la semana que viene llamar a Juan","titulo":"Llamar a Juan","fecha":"2026-12-16","hora":null}]""";
+
+    private void ConectarFechas()
+    {
+        Conectar();
+        _ia.GuardarUsosAsync(c => c with { FechasEnNotas = true }).GetAwaiter().GetResult();
+        _cliente.Respuesta = FechasIa;
+    }
+
+    private void BuscarFechas()
+    {
+        _dialogos.Find("[data-test=buscar-fechas-ia]").Click();
+        _dialogos.WaitForElement("[data-test=sugerencia-ia-0]");
+    }
+
+    [Fact]
+    public void BuscarFechas_SinUso_NoHayBoton()
+    {
+        Conectar();
+        Abrir("la semana que viene llamar a Juan");
+
+        Assert.Empty(_dialogos.FindAll("[data-test=buscar-fechas-ia]"));
+    }
+
+    [Fact]
+    public void BuscarFechas_SumaSugerencias()
+    {
+        ConectarFechas();
+        Abrir("comprar pan\nla semana que viene llamar a Juan");
+
+        BuscarFechas();
+
+        Assert.Contains("Llamar a Juan", _dialogos.Find("[data-test=sugerencia-ia-0]").TextContent);
+        var (instrucciones, texto) = Assert.Single(_cliente.Llamadas);
+        Assert.Contains("2026", instrucciones);
+        Assert.Equal("comprar pan\nla semana que viene llamar a Juan", texto);
+    }
+
+    [Fact]
+    public void BuscarFechas_NoRepiteLasQueYaSugiereElInterprete()
+    {
+        ConectarFechas();
+        _cliente.Respuesta = """[{"linea":"mañana dentista","titulo":"Dentista","fecha":"2026-12-10"},{"linea":"la semana que viene llamar a Juan","titulo":"Llamar a Juan","fecha":"2026-12-16"}]""";
+        Abrir("mañana dentista\nla semana que viene llamar a Juan");
+        Assert.NotNull(_dialogos.Find("[data-test=sugerencia-0]"));
+
+        BuscarFechas();
+
+        Assert.Contains("Llamar a Juan", _dialogos.Find("[data-test=sugerencia-ia-0]").TextContent);
+        Assert.Empty(_dialogos.FindAll("[data-test=sugerencia-ia-1]"));
+    }
+
+    [Fact]
+    public void SugerenciaIa_AbreElRecordatorioConEsaFecha()
+    {
+        ConectarFechas();
+        Abrir("la semana que viene llamar a Juan");
+        BuscarFechas();
+
+        _dialogos.Find("[data-test=sugerencia-ia-0]").Click();
+
+        _dialogos.WaitForAssertion(() => Assert.Equal("Llamar a Juan", _dialogos.Find("input[data-test=titulo]").GetAttribute("value")));
+    }
+
+    [Fact]
+    public void BuscarFechas_NotaVacia_NoHayBoton()
+    {
+        ConectarFechas();
+        Abrir("   ");
+
+        Assert.Empty(_dialogos.FindAll("[data-test=buscar-fechas-ia]"));
+        Assert.Empty(_cliente.Llamadas);
+    }
+
+    [Fact]
+    public void BuscarFechas_Error_SeMuestra()
+    {
+        ConectarFechas();
+        _cliente.Error = new ErrorIa(ErrorIa.Cuota);
+        Abrir("la semana que viene llamar a Juan");
+
+        _dialogos.Find("[data-test=buscar-fechas-ia]").Click();
+
+        _dialogos.WaitForAssertion(() => Assert.Contains(ErrorIa.Cuota, _dialogos.Find("[data-test=fechas-error]").TextContent));
+    }
+
+    [Fact]
+    public void BuscarFechas_NadaNuevo_Avisa()
+    {
+        ConectarFechas();
+        _cliente.Respuesta = "[]";
+        Abrir("la semana que viene llamar a Juan");
+
+        _dialogos.Find("[data-test=buscar-fechas-ia]").Click();
+
+        _dialogos.WaitForAssertion(() => Assert.Contains("No encontré", _dialogos.Find("[data-test=fechas-error]").TextContent));
+    }
+
+    [Fact]
+    public void EditarLaNota_BorraLasSugerenciasDeIa()
+    {
+        ConectarFechas();
+        var editor = Abrir("la semana que viene llamar a Juan");
+        BuscarFechas();
+
+        editor.InvokeAsync(() => editor.Instance.AlCambiar(DocumentoNota.DesdeTextoPlano("otra cosa"), "otra cosa\n"));
+
+        _dialogos.WaitForAssertion(() => Assert.Empty(_dialogos.FindAll("[data-test=sugerencia-ia-0]")));
+        Assert.NotNull(_dialogos.Find("[data-test=buscar-fechas-ia]"));
+    }
 }
