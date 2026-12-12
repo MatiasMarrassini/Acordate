@@ -9,6 +9,10 @@
         <span class="texto">Acordate</span>
     </div>
 
+    <button type="button" class="item" data-test="buscar" title="Buscar" @onclick="() => Acordate.Components.AbrirBusqueda.MostrarAsync(Dialogos)">
+        <MudIcon Icon="@Icons.Material.Outlined.Search" />
+        <span class="texto">Buscar</span>
+    </button>
     <button type="button" class="item" data-test="nuevo" title="Nuevo" @onclick="() => Acordate.Components.Recordatorios.AbrirCargaRapida.NuevaAsync(Dialogos)">
         <MudIcon Icon="@Icons.Material.Outlined.AddCircleOutline" />
         <span class="texto">Nuevo</span>

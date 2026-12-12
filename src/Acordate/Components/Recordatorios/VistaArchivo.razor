@@ -39,8 +39,12 @@
     private IReadOnlyList<Recordatorio> _archivados = [];
     private string _busqueda = "";
 
+    /// <summary>Viene de la búsqueda global (?vista=archivo&buscar=…).</summary>
+    [Parameter] public string? BusquedaInicial { get; set; }
+
     protected override async Task OnInitializedAsync()
     {
+        _busqueda = BusquedaInicial ?? "";
         Svc.Cambio += AlCambiar;
         await CargarAsync();
     }

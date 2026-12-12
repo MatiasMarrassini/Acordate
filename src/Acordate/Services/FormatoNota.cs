@@ -25,10 +25,6 @@ public static class FormatoNota
     {
         var texto = busqueda?.Trim();
         if (string.IsNullOrEmpty(texto)) return notas.ToList();
-        return notas.Where(n => Contiene(n.Titulo, texto) || Contiene(n.Cuerpo, texto)).ToList();
+        return notas.Where(n => Texto.Contiene(n.Titulo, texto) || Texto.Contiene(n.Cuerpo, texto)).ToList();
     }
-
-    private static bool Contiene(string? donde, string texto) =>
-        !string.IsNullOrEmpty(donde) &&
-        CultureInfo.InvariantCulture.CompareInfo.IndexOf(donde, texto, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
 }

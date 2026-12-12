@@ -94,3 +94,12 @@ html, body {
 .vista-previa .chip { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: var(--ac-fondo-chip, rgba(127, 127, 127, .15)); color: var(--ac-texto2); }
 .vista-previa .chip.error { background: rgba(201, 55, 44, .15); color: #c9372c; }
 .vista-previa .ayuda { margin: 0; }
+
+/* ---- Búsqueda global (tanda A) ---- */
+.resultados { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; max-height: 60vh; overflow-y: auto; }
+.resultados .grupo { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--ac-texto2); margin: 10px 0 4px; }
+.resultados .resultado { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left;
+    background: none; border: 1px solid transparent; border-radius: 8px; padding: 6px 10px; color: var(--ac-texto); font: inherit; cursor: pointer; }
+.resultados .resultado:hover, .resultados .resultado.marcado { background: rgba(127, 127, 127, .12); border-color: var(--ac-hoy-texto); }
+.resultados .resultado .detalle { font-size: 12px; color: var(--ac-texto2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.resultados .mas { font-size: 12px; color: var(--ac-texto2); margin: 2px 10px; }

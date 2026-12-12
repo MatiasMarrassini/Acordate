@@ -1,0 +1,109 @@
+@using Acordate.Components.Notas
+@using Acordate.Components.Recordatorios
+@using Acordate.Services
+@inject RecordatoriosService Recordatorios
+@inject NotasService Notas
+@inject IDialogService Dialogos
+@inject NavigationManager Nav
+
+<MudDialog>
+    <DialogContent>
+        <input class="alta carga-rapida" type="search" data-test="texto-busqueda" placeholder="Buscar…" autofocus
+               aria-label="Buscar en recordatorios, notas y archivo"
+               @bind="_texto" @bind:event="oninput" @bind:after="Buscar" @onkeydown="TeclaAsync" />
+        <div class="resultados" role="listbox" aria-live="polite">
+            @if (string.IsNullOrWhiteSpace(_texto))
+            {
+                <p class="ayuda">Escribí para buscar en recordatorios, notas y archivo</p>
+            }
+            else if (_visibles.Count == 0)
+            {
+                <p class="ayuda">No encontré nada con «@_texto.Trim()»</p>
+            }
+            else
+            {
+                @foreach (var grupo in Grupos())
+                {
+                    <h3 class="grupo">@grupo.Nombre</h3>
+                    @foreach (var item in grupo.Items)
+                    {
+                        var indice = _visibles.IndexOf(item);
+                        <button type="button" class="resultado @(indice == _marcado ? "marcado" : "")" data-resultado role="option"
+                                aria-selected="@(indice == _marcado)" @onclick="() => AbrirAsync(item)">
+                            <span class="titulo">@item.Titulo</span>
+                            @if (!string.IsNullOrEmpty(item.Detalle))
+                            {
+                                <span class="detalle">@item.Detalle</span>
+                            }
+                        </button>
+                    }
+                    @if (grupo.Resto > 0)
+                    {
+                        <p class="mas">y @grupo.Resto más</p>
+                    }
+                }
+            }
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private const int PorGrupo = 5;
+
+    private sealed record Item(string Grupo, Guid Id, string Titulo, string? Detalle);
+    private sealed record Grupo(string Nombre, List<Item> Items, int Resto);
+
+    private string _texto = "";
+    private ResultadoBusqueda _resultado = new([], [], []);
+    private List<Item> _visibles = [];
+    private int _marcado;
+
+    private async Task Buscar()
+    {
+        _resultado = BusquedaGlobal.Buscar(_texto, await Recordatorios.ObtenerTodosAsync(), await Notas.ObtenerTodasAsync());
+        _visibles = Grupos().SelectMany(g => g.Items).ToList();
+        _marcado = 0;
+    }
+
+    private IEnumerable<Grupo> Grupos()
+    {
+        if (_resultado.Recordatorios.Count > 0)
+            yield return Armar("Recordatorios", _resultado.Recordatorios.Select(r => new Item("Recordatorios", r.Id, r.Titulo, r.Descripcion)));
+        if (_resultado.Notas.Count > 0)
+            yield return Armar("Notas", _resultado.Notas.Select(n => new Item("Notas", n.Id, string.IsNullOrWhiteSpace(n.Titulo) ? "(sin título)" : n.Titulo, Primera(n.Cuerpo))));
+        if (_resultado.Archivo.Count > 0)
+            yield return Armar("Archivo", _resultado.Archivo.Select(r => new Item("Archivo", r.Id, r.Titulo, r.Descripcion)));
+    }
+
+    private static Grupo Armar(string nombre, IEnumerable<Item> items)
+    {
+        var todos = items.ToList();
+        return new Grupo(nombre, todos.Take(PorGrupo).ToList(), Math.Max(0, todos.Count - PorGrupo));
+    }
+
+    private static string? Primera(string cuerpo) => cuerpo?.Split('\n').FirstOrDefault(l => l.Trim().Length > 0)?.Trim();
+
+    private async Task TeclaAsync(KeyboardEventArgs e)
+    {
+        if (_visibles.Count == 0) return;
+        switch (e.Key)
+        {
+            case "ArrowDown": _marcado = (_marcado + 1) % _visibles.Count; break;
+            case "ArrowUp": _marcado = (_marcado - 1 + _visibles.Count) % _visibles.Count; break;
+            case "Enter": await AbrirAsync(_visibles[_marcado]); break;
+        }
+    }
+
+    private async Task AbrirAsync(Item item)
+    {
+        MudDialog.Close();
+        switch (item.Grupo)
+        {
+            case "Recordatorios": await AbrirRecordatorio.EditarAsync(Dialogos, item.Id); break;
+            case "Notas": await AbrirNota.EditarAsync(Dialogos, item.Id); break;
+            default: Nav.NavigateTo($"recordatorios?vista=archivo&buscar={Uri.EscapeDataString(_texto.Trim())}"); break;
+        }
+    }
+}

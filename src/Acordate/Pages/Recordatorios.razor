@@ -27,7 +27,7 @@
         <ListaRutinas />
         break;
     default:
-        <VistaArchivo />
+        <VistaArchivo BusquedaInicial="@Buscar" />
         break;
 }
 
@@ -36,6 +36,7 @@
 
     [SupplyParameterFromQuery] public Guid? Abrir { get; set; }
     [SupplyParameterFromQuery] public string? Vista { get; set; }
+    [SupplyParameterFromQuery] public string? Buscar { get; set; }
 
     private string _vista = "tablero";
 

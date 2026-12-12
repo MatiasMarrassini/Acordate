@@ -24,6 +24,9 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
     public async Task<IReadOnlyList<Recordatorio>> ObtenerActivosAsync() =>
         (await repo.ObtenerTodosAsync()).Where(r => !r.Archivado).ToList();
 
+    /// <summary>Todos, archivados incluidos (lo usa la búsqueda global).</summary>
+    public Task<IReadOnlyList<Recordatorio>> ObtenerTodosAsync() => repo.ObtenerTodosAsync();
+
     public async Task<IReadOnlyList<Recordatorio>> ObtenerRutinasAsync() =>
         (await repo.ObtenerTodosAsync())
             .Where(r => r.Tipo == TipoRecordatorio.Rutina && !r.Archivado)
@@ -35,15 +38,10 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
         var texto = busqueda?.Trim();
         return (await repo.ObtenerTodosAsync())
             .Where(r => r.Archivado)
-            .Where(r => string.IsNullOrEmpty(texto) || Contiene(r, texto))
+            .Where(r => string.IsNullOrEmpty(texto) || BusquedaGlobal.Coincide(r, texto))
             .OrderByDescending(r => r.FinalizadoEn)
             .ToList();
     }
-
-    private static bool Contiene(Recordatorio r, string texto) =>
-        r.Titulo.Contains(texto, StringComparison.CurrentCultureIgnoreCase)
-        || (r.Descripcion?.Contains(texto, StringComparison.CurrentCultureIgnoreCase) ?? false)
-        || r.Historial.Any(a => a.Texto.Contains(texto, StringComparison.CurrentCultureIgnoreCase));
 
     public Task<Recordatorio?> ObtenerAsync(Guid id) => repo.ObtenerAsync(id);
 
