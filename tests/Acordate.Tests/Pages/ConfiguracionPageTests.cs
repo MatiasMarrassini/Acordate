@@ -1,4 +1,4 @@
-﻿using Acordate.Models;
+using Acordate.Models;
 using Acordate.Services;
 using Acordate.Storage;
 using Bunit;
@@ -12,10 +12,12 @@ namespace Acordate.Tests.Pages;
 public class ConfiguracionPageTests : MudBunitContext
 {
     private readonly ConfiguracionService _cfg = new(new AlmacenConfiguracionEnMemoria());
+    private readonly Acordate.Tests.Fakes.ClienteIaFalso _clienteIa = new();
 
     public ConfiguracionPageTests()
     {
         Services.AddSingleton(_cfg);
+        Services.AddSingleton<Acordate.Services.Ia.FabricaClienteIa>(_ => _clienteIa);
         _cfg.InicializarAsync().GetAwaiter().GetResult();
         Render<MudPopoverProvider>();
     }
@@ -27,7 +29,7 @@ public class ConfiguracionPageTests : MudBunitContext
 
         var claves = cut.FindAll("[data-test^=cat-]").Select(e => e.GetAttribute("data-test")).ToList();
 
-        Assert.Equal(["cat-general", "cat-pestanas", "cat-diseno", "cat-etiquetas", "cat-notificaciones", "cat-integraciones", "cat-datos"], claves);
+        Assert.Equal(["cat-general", "cat-pestanas", "cat-diseno", "cat-etiquetas", "cat-notificaciones", "cat-integraciones", "cat-ia", "cat-datos"], claves);
     }
 
     [Fact]
@@ -209,5 +211,137 @@ public class ConfiguracionPageTests : MudBunitContext
         var input = cut.Find("input[type=file]");
         Assert.DoesNotContain("oculto", input.GetAttribute("class") ?? "");
         Assert.Contains("solo-lectores", input.GetAttribute("class") ?? "");
+    }
+
+    // ---- IA (tanda C) ----
+
+    private IRenderedComponent<ConfiguracionPage> AbrirIa()
+    {
+        var cut = Render<ConfiguracionPage>();
+        cut.Find("[data-test=cat-ia]").Click();
+        return cut;
+    }
+
+    private Acordate.Services.Ia.IaService Ia => Services.GetRequiredService<Acordate.Services.Ia.IaService>();
+
+    private static void Conectar(IRenderedComponent<ConfiguracionPage> cut)
+    {
+        cut.Find("input[data-test=ia-clave]").Input("clave-1");
+        cut.Find("[data-test=ia-probar]").Click();
+    }
+
+    [Fact]
+    public void Ia_SinConexion_NoMuestraUsos()
+    {
+        var cut = AbrirIa();
+
+        foreach (var p in new[] { "gemini", "openai", "claude" }) Assert.NotNull(cut.Find($"[data-test=ia-proveedor-{p}]"));
+        Assert.NotNull(cut.Find("input[data-test=ia-clave]"));
+        Assert.NotNull(cut.Find("input[data-test=ia-modelo]"));
+        Assert.NotNull(cut.Find("[data-test=ia-probar]"));
+        Assert.Contains("planes gratuitos", cut.Find("[data-test=ia-aviso]").TextContent);
+        Assert.Empty(cut.FindAll("[data-test=ia-usos]"));
+    }
+
+    [Fact]
+    public void Ia_ArrancaConGeminiYSuModelo()
+    {
+        var cut = AbrirIa();
+
+        Assert.Equal("true", cut.Find("[data-test=ia-proveedor-gemini]").GetAttribute("aria-checked"));
+        Assert.Equal("gemini-3.5-flash-lite", cut.Find("input[data-test=ia-modelo]").GetAttribute("value"));
+    }
+
+    [Fact]
+    public void Ia_ElegirProveedor_CompletaModeloSugerido()
+    {
+        var cut = AbrirIa();
+
+        cut.Find("[data-test=ia-proveedor-claude]").Click();
+
+        Assert.Equal("claude-opus-5-5", cut.Find("input[data-test=ia-modelo]").GetAttribute("value"));
+    }
+
+    [Fact]
+    public void Ia_ModeloEscritoAMano_NoSePisaAlVolverAElegirElMismo()
+    {
+        var cut = AbrirIa();
+        cut.Find("[data-test=ia-proveedor-claude]").Click();
+        cut.Find("input[data-test=ia-modelo]").Input("claude-sonnet-5-5");
+
+        cut.Find("[data-test=ia-proveedor-claude]").Click();
+
+        Assert.Equal("claude-sonnet-5-5", cut.Find("input[data-test=ia-modelo]").GetAttribute("value"));
+    }
+
+    [Fact]
+    public void Ia_ProbarBien_MuestraConectadoYUsos()
+    {
+        var cut = AbrirIa();
+
+        Conectar(cut);
+
+        cut.WaitForAssertion(() => Assert.Contains("Conectado", cut.Find("[data-test=ia-estado]").TextContent));
+        Assert.NotNull(cut.Find("[data-test=ia-usos]"));
+        Assert.True(Ia.UsoMejorarNotas);
+        Assert.Equal("clave-1", Ia.Actual!.Clave);
+    }
+
+    [Fact]
+    public void Ia_ApagarUso_LoGuarda()
+    {
+        var cut = AbrirIa();
+        Conectar(cut);
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-test=ia-usos]")));
+
+        cut.Find("input[data-test=ia-uso-mejorar-notas]").Change(false);
+
+        cut.WaitForAssertion(() => Assert.False(Ia.UsoMejorarNotas));
+    }
+
+    [Fact]
+    public void Ia_ProbarMal_MuestraError()
+    {
+        _clienteIa.Error = new Acordate.Services.Ia.ErrorIa(Acordate.Services.Ia.ErrorIa.ClaveInvalida);
+        var cut = AbrirIa();
+
+        Conectar(cut);
+
+        cut.WaitForAssertion(() => Assert.Contains("La clave no es válida", cut.Find("[data-test=ia-error]").TextContent));
+        Assert.Empty(cut.FindAll("[data-test=ia-usos]"));
+        Assert.False(Ia.Conectada);
+    }
+
+    [Fact]
+    public void Ia_SinClave_NoDejaProbar()
+    {
+        var cut = AbrirIa();
+
+        Assert.True(cut.Find("[data-test=ia-probar]").HasAttribute("disabled"));
+    }
+
+    [Fact]
+    public void Ia_Desconectar_VuelveAlInicio()
+    {
+        var cut = AbrirIa();
+        Conectar(cut);
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-test=ia-desconectar]")));
+
+        cut.Find("[data-test=ia-desconectar]").Click();
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-test=ia-usos]")));
+        Assert.Equal("", cut.Find("input[data-test=ia-clave]").GetAttribute("value") ?? "");
+        Assert.False(Ia.Conectada);
+    }
+
+    [Fact]
+    public void Ia_ClaveOculta_YMostrar()
+    {
+        var cut = AbrirIa();
+        Assert.Equal("password", cut.Find("input[data-test=ia-clave]").GetAttribute("type"));
+
+        cut.Find("[data-test=ia-mostrar-clave]").Click();
+
+        Assert.Equal("text", cut.Find("input[data-test=ia-clave]").GetAttribute("type"));
     }
 }

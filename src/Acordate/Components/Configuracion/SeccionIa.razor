@@ -1,0 +1,122 @@
+@using Acordate.Models
+@using Acordate.Services.Ia
+@implements IDisposable
+@inject IaService Ia
+
+<h2 class="seccion-titulo">IA</h2>
+
+@if (Ia.Conectada)
+{
+    <p class="estado" data-test="ia-estado">✓ Conectado · @Nombre(Ia.Actual!.Proveedor) · @Ia.Actual.Modelo</p>
+
+    <p class="etiqueta">Usos</p>
+    <div class="usos" data-test="ia-usos">
+        <MudSwitch T="bool" Color="Color.Primary" data-test="ia-uso-mejorar-notas" Label="«Mejorar con IA» en las notas"
+                   Value="@Ia.Actual.MejorarNotas" ValueChanged="@(v => Ia.GuardarUsosAsync(v))" />
+    </div>
+    <p class="ayuda">La IA solo actúa cuando tocás el botón, y solo se manda el texto que estás mejorando.</p>
+
+    <button type="button" class="opcion chico desconectar" data-test="ia-desconectar" @onclick="DesconectarAsync">Desconectar</button>
+}
+else
+{
+    <p class="etiqueta">Proveedor</p>
+    <div class="opciones" role="radiogroup" aria-label="Proveedor de IA">
+        @foreach (var (p, clave, texto) in Proveedores)
+        {
+            <button type="button" role="radio" aria-checked="@(_proveedor == p ? "true" : "false")" data-test="ia-proveedor-@clave"
+                    class="opcion @(_proveedor == p ? "elegida" : "")" @onclick="() => Elegir(p)">
+                <span>@texto</span>
+            </button>
+        }
+    </div>
+
+    <label class="etiqueta" for="ia-clave">Clave</label>
+    <div class="fila">
+        <input id="ia-clave" class="campo" type="@(_mostrarClave ? "text" : "password")" data-test="ia-clave" autocomplete="off"
+               spellcheck="false" value="@_clave" @oninput="e => _clave = e.Value?.ToString() ?? string.Empty" />
+        <button type="button" class="opcion chico" data-test="ia-mostrar-clave" @onclick="() => _mostrarClave = !_mostrarClave">
+            @(_mostrarClave ? "Ocultar" : "Mostrar")
+        </button>
+    </div>
+    <p class="ayuda enlace"><a href="@EnlaceClave(_proveedor)" target="_blank" rel="noopener">Cómo conseguirla ↗</a></p>
+
+    <label class="etiqueta" for="ia-modelo">Modelo</label>
+    <input id="ia-modelo" class="campo" data-test="ia-modelo" spellcheck="false" value="@_modelo"
+           @oninput="e => _modelo = e.Value?.ToString() ?? string.Empty" />
+
+    <p class="aviso" data-test="ia-aviso">
+        En los planes gratuitos, el proveedor puede usar lo que le mandás para mejorar sus productos.
+        Conviene restringir la clave a la API y a las direcciones de la app (localhost y la de GitHub Pages).
+        La clave queda solo en este navegador y no va en el backup.
+    </p>
+
+    <button type="button" class="opcion" data-test="ia-probar" disabled="@(_probando || string.IsNullOrWhiteSpace(_clave) || string.IsNullOrWhiteSpace(_modelo))"
+            @onclick="ProbarAsync">@(_probando ? "Probando…" : "Probar conexión")</button>
+    @if (_error is not null)
+    {
+        <p class="error" role="alert" data-test="ia-error">@_error</p>
+    }
+}
+
+@code {
+    private static readonly (ProveedorIa P, string Clave, string Texto)[] Proveedores =
+    [
+        (ProveedorIa.Gemini, "gemini", "Gemini"),
+        (ProveedorIa.OpenAi, "openai", "OpenAI"),
+        (ProveedorIa.Claude, "claude", "Claude"),
+    ];
+
+    private ProveedorIa _proveedor = ProveedorIa.Gemini;
+    private string _clave = "";
+    private string _modelo = IaService.ModeloSugerido(ProveedorIa.Gemini);
+    private bool _mostrarClave;
+    private bool _probando;
+    private string? _error;
+
+    protected override void OnInitialized() => Ia.Cambio += AlCambiar;
+
+    private void AlCambiar() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Ia.Cambio -= AlCambiar;
+
+    private static string Nombre(ProveedorIa p) => Proveedores.First(x => x.P == p).Texto;
+
+    private static string EnlaceClave(ProveedorIa p) => p switch
+    {
+        ProveedorIa.Claude => "https://console.anthropic.com/settings/keys",
+        ProveedorIa.OpenAi => "https://platform.openai.com/api-keys",
+        _ => "https://aistudio.google.com/apikey",
+    };
+
+    private void Elegir(ProveedorIa p)
+    {
+        if (p == _proveedor) return;
+        _proveedor = p;
+        _modelo = IaService.ModeloSugerido(p);
+        _error = null;
+    }
+
+    private async Task ProbarAsync()
+    {
+        _probando = true;
+        _error = null;
+        try
+        {
+            _error = await Ia.ProbarYGuardarAsync(new ConexionIa { Proveedor = _proveedor, Clave = _clave, Modelo = _modelo });
+        }
+        finally
+        {
+            _probando = false;
+        }
+        if (_error is null) _clave = "";
+    }
+
+    private async Task DesconectarAsync()
+    {
+        await Ia.DesconectarAsync();
+        _clave = "";
+        _mostrarClave = false;
+        _error = null;
+    }
+}
