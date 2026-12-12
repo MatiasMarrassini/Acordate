@@ -220,4 +220,156 @@ public class NotificacionesServiceTests
         Assert.Equal("📅 Acordate: Dentista", n.Titulo);
         Assert.Null(n.AbrirId);
     }
+
+    // ---- Posponer (tanda A) ----
+
+    /// <summary>Un aviso del Banco a las 8:30 ya mostrado; devuelve el servicio y el recordatorio.</summary>
+    private async Task<(NotificacionesService Svc, Recordatorio R)> AvisoMostradoAsync()
+    {
+        var r = await Importante("Banco", 8, 30);
+        var svc = Nuevo();
+        IrA(8, 0);
+        await svc.ChequearAsync();
+        IrA(8, 31);
+        await svc.ChequearAsync();
+        Assert.Single(svc.EnPantalla);
+        _notificador.Mostradas.Clear();
+        return (svc, r);
+    }
+
+    [Fact]
+    public async Task Posponer10Minutos_VuelveAAvisar()
+    {
+        var (svc, _) = await AvisoMostradoAsync();
+
+        await svc.PosponerAsync(svc.EnPantalla[0].Clave, Posponer.Minutos10);
+        Assert.Empty(svc.EnPantalla);
+
+        IrA(8, 40);
+        await svc.ChequearAsync();
+        Assert.Empty(_notificador.Mostradas);
+
+        IrA(8, 41);
+        await svc.ChequearAsync();
+        Assert.Contains("Banco", Assert.Single(_notificador.Mostradas).Titulo);
+        Assert.Single(svc.EnPantalla);
+    }
+
+    [Fact]
+    public async Task PosponerManana_UsaLaHoraDeTodoElDia()
+    {
+        var (svc, _) = await AvisoMostradoAsync();
+        IrA(20, 0);
+
+        await svc.PosponerAsync(svc.EnPantalla[0].Clave, Posponer.Manana);
+
+        Assert.Equal(new DateTime(2026, 12, 10, 9, 0, 0), Assert.Single((await _almacen.CargarAsync()).Pospuestos).Momento);
+    }
+
+    [Fact]
+    public async Task Posponer_NoCambiaElRecordatorio()
+    {
+        var (svc, r) = await AvisoMostradoAsync();
+
+        await svc.PosponerAsync(svc.EnPantalla[0].Clave, Posponer.Hora1);
+
+        var guardado = await _repo.ObtenerAsync(r.Id);
+        Assert.Equal(((DateOnly?)Hoy, (TimeOnly?)new TimeOnly(8, 30)), (guardado!.Fecha, guardado.Hora));
+    }
+
+    [Fact]
+    public async Task Pospuesto_SobreviveARecargar()
+    {
+        var (svc, _) = await AvisoMostradoAsync();
+        await svc.PosponerAsync(svc.EnPantalla[0].Clave, Posponer.Minutos10);
+
+        var otro = Nuevo();
+        IrA(8, 42);
+        await otro.ChequearAsync();
+
+        Assert.Contains("Banco", Assert.Single(_notificador.Mostradas).Titulo);
+    }
+
+    [Fact]
+    public async Task Pospuesto_RecordatorioFinalizado_NoAvisa()
+    {
+        var (svc, r) = await AvisoMostradoAsync();
+        await svc.PosponerAsync(svc.EnPantalla[0].Clave, Posponer.Minutos10);
+        r.Estado = EstadoTablero.Finalizado;
+        await _repo.GuardarAsync(r);
+
+        IrA(8, 45);
+        await svc.ChequearAsync();
+
+        Assert.Empty(_notificador.Mostradas);
+        Assert.Empty((await _almacen.CargarAsync()).Pospuestos);
+    }
+
+    [Fact]
+    public async Task Pospuesto_RecordatorioBorrado_NoAvisa()
+    {
+        var (svc, r) = await AvisoMostradoAsync();
+        await svc.PosponerAsync(svc.EnPantalla[0].Clave, Posponer.Minutos10);
+        await _repo.BorrarAsync(r.Id);
+
+        IrA(8, 45);
+        await svc.ChequearAsync();
+
+        Assert.Empty(_notificador.Mostradas);
+    }
+
+    [Fact]
+    public async Task Pospuesto_VencidoConLaAppCerrada_VaAlResumen()
+    {
+        var (svc, _) = await AvisoMostradoAsync();
+        await svc.PosponerAsync(svc.EnPantalla[0].Clave, Posponer.Minutos10);
+
+        IrA(11, 31);
+        await svc.ChequearAsync();
+
+        Assert.Equal("Acordate: te perdiste 1 aviso", Assert.Single(_notificador.Mostradas).Titulo);
+    }
+
+    [Fact]
+    public async Task PosponerDosVeces_AvisaDosVeces()
+    {
+        var (svc, _) = await AvisoMostradoAsync();
+        await svc.PosponerAsync(svc.EnPantalla[0].Clave, Posponer.Minutos10);
+        IrA(8, 41);
+        await svc.ChequearAsync();
+
+        await svc.PosponerAsync(svc.EnPantalla[0].Clave, Posponer.Minutos10);
+        IrA(8, 52);
+        await svc.ChequearAsync();
+
+        Assert.Equal(2, _notificador.Mostradas.Count);
+        Assert.Single(svc.EnPantalla);
+    }
+
+    [Fact]
+    public async Task PosponerEventoDeGoogle_VuelveAAvisar()
+    {
+        await _cfg.ActualizarAsync(c => c with { AvisarEventosGoogle = true });
+        IrA(14, 45);
+        var svc = await ConEventoDeGoogleAsync();
+        await svc.ChequearAsync();
+        IrA(14, 51);
+        await svc.ChequearAsync();
+        _notificador.Mostradas.Clear();
+
+        await svc.PosponerAsync(svc.EnPantalla[0].Clave, Posponer.Hora1);
+        IrA(15, 52);
+        await svc.ChequearAsync();
+
+        Assert.Equal("📅 Acordate: Dentista", Assert.Single(_notificador.Mostradas).Titulo);
+    }
+
+    [Fact]
+    public async Task Posponer_ClaveDesconocida_NoHaceNada()
+    {
+        var (svc, _) = await AvisoMostradoAsync();
+        await svc.PosponerAsync("no-existe", Posponer.Minutos10);
+        Assert.Single(svc.EnPantalla);
+        Assert.Empty((await _almacen.CargarAsync()).Pospuestos);
+    }
 }

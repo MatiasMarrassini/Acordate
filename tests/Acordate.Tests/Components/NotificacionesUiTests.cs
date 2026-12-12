@@ -31,9 +31,11 @@ public class NotificacionesUiTests : MudBunitContext
         Services.AddSingleton(_notificaciones);
         Services.AddSingleton(new GoogleCalendarService(new ClienteGoogleFalso(_tiempo, configurado: false), new RepositorioEnMemoria<EventoExterno>(), cfg, _tiempo));
         Services.AddSingleton(new RecordatoriosService(_repo, cfg, _tiempo));
-        Render<MudPopoverProvider>();
+        _popovers = Render<MudPopoverProvider>();
         Render<MudDialogProvider>();
     }
+
+    private readonly IRenderedComponent<MudPopoverProvider> _popovers;
 
     [Fact]
     public void Seccion_PermisoPendiente_MuestraBotonActivar()
@@ -108,5 +110,23 @@ public class NotificacionesUiTests : MudBunitContext
         cut.Find("[data-test=descartar-todos]").Click();
 
         cut.WaitForAssertion(() => Assert.Equal("", cut.Markup.Trim()));
+    }
+
+    [Fact]
+    public async Task Panel_Posponer_SacaElAviso()
+    {
+        await _notificaciones.ChequearAsync();   // 08:00
+        var r = RecordatorioFactory.Crear(TipoRecordatorio.Importante, "Comida perro", new DateTime(2026, 12, 1));
+        r.Fecha = new DateOnly(2026, 12, 9);
+        r.Hora = new TimeOnly(9, 0);
+        await _repo.GuardarAsync(r);
+        _tiempo.SetUtcNow(new DateTimeOffset(2026, 12, 9, 9, 1, 0, TimeSpan.Zero));
+        await _notificaciones.ChequearAsync();
+        var cut = Render<PanelAvisos>();
+
+        cut.Find("[data-test=posponer] button").Click();
+        _popovers.WaitForElement("[data-test=posponer-10]").Click();
+
+        cut.WaitForAssertion(() => Assert.Empty(_notificaciones.EnPantalla));
     }
 }
