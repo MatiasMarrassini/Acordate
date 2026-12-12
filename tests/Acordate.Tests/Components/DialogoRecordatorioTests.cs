@@ -185,6 +185,7 @@ public class DialogoRecordatorioTests : MudBunitContext
         provider.WaitForElement("input[data-test=titulo]");
 
         Assert.Null(SwitchGoogle(provider));
+        Assert.NotNull(provider.Find("[data-test=seccion-avisos]"));   // el resumen de Avisos tampoco nombra a Google
         Assert.DoesNotContain("Google", provider.Markup);
         await ((IAsyncLifetime)otro).DisposeAsync();
     }
@@ -227,5 +228,95 @@ public class DialogoRecordatorioTests : MudBunitContext
         r.GoogleEventId = "ev1";
         var con = Render<CardRecordatorio>(p => p.Add(c => c.Recordatorio, r).Add(c => c.Hoy, new DateOnly(2026, 12, 9)));
         Assert.Single(con.FindAll("[data-test=en-google]"));
+    }
+
+    // ---- Diálogo con secciones plegables ----
+
+    private string Resumen(string clave) =>
+        _provider.Find($"[data-test=seccion-{clave}] .resumen").TextContent.Trim();
+
+    private bool Abierta(string clave) =>
+        _provider.Find($"[data-test=seccion-{clave}]").GetAttribute("aria-expanded") == "true";
+
+    [Fact]
+    public void Nuevo_SoloTituloDescripcionEImportanciaALaVista()
+    {
+        _ = AbrirNuevo(TipoRecordatorio.Importante);
+
+        var claves = _provider.FindAll("[data-test^=seccion-]").Select(e => e.GetAttribute("data-test")).ToList();
+        Assert.Equal(["seccion-cuando", "seccion-repeticion", "seccion-avisos", "seccion-tipo"], claves);
+        Assert.All(claves, c => Assert.False(Abierta(c!["seccion-".Length..])));
+        // Fuera de las secciones: título, descripción e importancia.
+        var visibles = _provider.FindAll(".detalle > *:not(.seccion-plegable) [data-test]")
+            .Select(e => e.GetAttribute("data-test")!).Where(d => !d.StartsWith("seccion-")).ToList();
+        Assert.Contains("titulo", visibles);
+        Assert.Contains("descripcion", visibles);
+        Assert.Contains("importancia-Urgente", visibles);
+        Assert.DoesNotContain(visibles, d => d.StartsWith("tipo-") || d.StartsWith("repeticion-") || d is "fecha" or "hora" or "notificar");
+    }
+
+    [Fact]
+    public async Task Editar_SeccionesCerradasConResumen()
+    {
+        var r = RecordatorioFactory.Crear(TipoRecordatorio.Importante, "Banco", Ahora);
+        r.Fecha = new DateOnly(2026, 12, 10);
+        r.Hora = new TimeOnly(9, 0);
+        r.Repeticion = new Repeticion(FrecuenciaRepeticion.Semanal, [DayOfWeek.Monday]);
+        r.Notificar = true;
+        r.AvisoAnticipado = AvisoAnticipado.Hora1;
+        r.EnviarAGoogle = false;
+        r.Historial = [new Avance { Fecha = Ahora, Texto = "Llamé" }, new Avance { Fecha = Ahora, Texto = "Fui" }];
+        await _repo.GuardarAsync(r);
+
+        _ = AbrirEdicion(r.Id);
+
+        Assert.False(Abierta("historial"));
+        Assert.Equal("Mañana · 09:00", Resumen("cuando"));
+        Assert.Equal("Los lunes", Resumen("repeticion"));
+        Assert.Equal("1 hora antes", Resumen("avisos"));
+        Assert.Equal("Importante", Resumen("tipo"));
+        Assert.Equal("2 avances", Resumen("historial"));
+    }
+
+    [Fact]
+    public void CambiarHora_ActualizaElResumen()
+    {
+        _ = AbrirNuevo(TipoRecordatorio.General);
+        Click("seccion-cuando");
+
+        _provider.Find("input[data-test=hora], [data-test=hora] input").Change("18:30");
+
+        _provider.WaitForAssertion(() => Assert.Equal("A las 18:30", Resumen("cuando")));
+        Assert.True(Abierta("cuando"));
+    }
+
+    [Fact]
+    public void Guardar_RutinaSinHora_AbreCuandoConElError()
+    {
+        _ = AbrirNuevo(TipoRecordatorio.Rutina);
+        _provider.Find("input[data-test=titulo]").Change("Regar");
+
+        Click("guardar");
+
+        _provider.WaitForAssertion(() => Assert.True(Abierta("cuando")));
+        Assert.Contains("Las rutinas necesitan una hora", _provider.Markup);
+    }
+
+    [Fact]
+    public void Guardar_SemanalSinDias_AbreRepeticion()
+    {
+        _ = AbrirNuevo(TipoRecordatorio.General);
+        _provider.Find("input[data-test=titulo]").Change("Gimnasio");
+        Click("seccion-repeticion");
+        Click("repeticion-Semanal");
+        foreach (var d in _provider.FindAll("[data-test^=dia-].elegida").Select(e => e.GetAttribute("data-test")).ToList())
+            Click(d!);
+        Click("seccion-repeticion");   // la cierra
+        Assert.False(Abierta("repeticion"));
+
+        Click("guardar");
+
+        _provider.WaitForAssertion(() => Assert.True(Abierta("repeticion")));
+        Assert.Contains("Elegí al menos un día", _provider.Markup);
     }
 }

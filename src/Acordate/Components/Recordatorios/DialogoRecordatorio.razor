@@ -22,17 +22,6 @@
                               @bind-Value="_r.Descripcion" />
 
                 <div>
-                    <p class="etiqueta">Tipo</p>
-                    <div class="opciones" role="radiogroup" aria-label="Tipo">
-                        @foreach (var tipo in Enum.GetValues<TipoRecordatorio>())
-                        {
-                            <button type="button" class="opcion @(_r.Tipo == tipo ? "elegida" : "")" role="radio" aria-checked="@(_r.Tipo == tipo)"
-                                    data-test="tipo-@tipo" @onclick="() => CambiarTipo(tipo)">@tipo</button>
-                        }
-                    </div>
-                </div>
-
-                <div>
                     <p class="etiqueta">Importancia</p>
                     <div class="opciones" role="radiogroup" aria-label="Importancia">
                         @foreach (var imp in Enum.GetValues<Importancia>())
@@ -46,6 +35,7 @@
                     </div>
                 </div>
 
+                <SeccionPlegable Titulo="Cuándo" Clave="cuando" Resumen="@ResumenCuando" @bind-Abierta="_abiertaCuando">
                 <div class="fila">
                     <MudDatePicker Label="Fecha" Variant="Variant.Outlined" Editable="true" Placeholder="dd/mm/aaaa" data-test="fecha" DateFormat="dd/MM/yyyy"
                                    Date="@_r.Fecha?.ToDateTime(TimeOnly.MinValue)"
@@ -69,9 +59,10 @@
                 {
                     <p class="error">Las rutinas necesitan una hora</p>
                 }
+                </SeccionPlegable>
 
+                <SeccionPlegable Titulo="Repetición" Clave="repeticion" Resumen="@ResumenRepeticion" @bind-Abierta="_abiertaRepeticion">
                 <div>
-                    <p class="etiqueta">Repetición</p>
                     <div class="opciones" role="radiogroup" aria-label="Repetición">
                         @foreach (var (clave, texto) in OpcionesRepeticion)
                         {
@@ -96,7 +87,9 @@
                         <p class="error">Elegí al menos un día</p>
                     }
                 </div>
+                </SeccionPlegable>
 
+                <SeccionPlegable Titulo="Avisos" Clave="avisos" Resumen="@ResumenAvisos" @bind-Abierta="_abiertaAvisos">
                 <div class="fila">
                     <MudSwitch T="bool" @bind-Value="_r.Notificar" Label="Avisarme" Color="Color.Primary" data-test="notificar" />
                     @if (_r.Notificar)
@@ -112,20 +105,31 @@
                 </div>
 
                 @* Solo con Google conectado (o que pide reconectar): sin la integración hecha, la opción no aparece. *@
-                @if (Google.Estado is Acordate.Services.Google.EstadoGoogle.Conectado
-                         or Acordate.Services.Google.EstadoGoogle.Reconectar
-                         or Acordate.Services.Google.EstadoGoogle.Error)
+                @if (MostrarGoogle)
                 {
                     <div>
                         <MudSwitch T="bool" @bind-Value="_r.EnviarAGoogle" Label="Enviar a Google Calendar" Color="Color.Primary" data-test="google" />
                         <p class="ayuda">Se agrega al calendario «Acordate» de tu Google. Se mandan los que tienen fecha y las rutinas, aunque no la tengan.</p>
                     </div>
                 }
+                </SeccionPlegable>
+
+                <SeccionPlegable Titulo="Tipo" Clave="tipo" Resumen="@ResumenTipo" @bind-Abierta="_abiertaTipo">
+                <div>
+                    <div class="opciones" role="radiogroup" aria-label="Tipo">
+                        @foreach (var tipo in Enum.GetValues<TipoRecordatorio>())
+                        {
+                            <button type="button" class="opcion @(_r.Tipo == tipo ? "elegida" : "")" role="radio" aria-checked="@(_r.Tipo == tipo)"
+                                    data-test="tipo-@tipo" @onclick="() => CambiarTipo(tipo)">@tipo</button>
+                        }
+                    </div>
+                </div>
+                </SeccionPlegable>
 
                 @if (Id is not null)
                 {
-                    <div class="historial">
-                        <p class="etiqueta">Historial de avances</p>
+                    <SeccionPlegable Titulo="Historial de avances" Clave="historial" Resumen="@ResumenHistorial" @bind-Abierta="_abiertaHistorial">
+                        <div class="historial">
                         <div class="nuevo-avance">
                             <input data-test="avance" placeholder="Agregar avance" @bind="_textoAvance" @bind:event="oninput"
                                    @onkeydown="TeclaAvanceAsync" />
@@ -138,6 +142,7 @@
                             }
                         </ul>
                     </div>
+                    </SeccionPlegable>
                 }
             </div>
         }
@@ -176,6 +181,17 @@
 
     private Recordatorio? _r;
     private bool _errorTitulo, _errorHora, _errorDias;
+    // Secciones plegables: arrancan cerradas cada vez que se abre el diálogo.
+    private bool _abiertaCuando, _abiertaRepeticion, _abiertaAvisos, _abiertaTipo, _abiertaHistorial;
+
+    private bool MostrarGoogle => Google.Estado is Acordate.Services.Google.EstadoGoogle.Conectado
+        or Acordate.Services.Google.EstadoGoogle.Reconectar or Acordate.Services.Google.EstadoGoogle.Error;
+
+    private string ResumenCuando => PresentacionRecordatorio.ResumenCuando(_r!.Fecha, _r.Hora, DateOnly.FromDateTime(Ahora));
+    private string ResumenRepeticion => PresentacionRecordatorio.TextoRepeticion(_r!.Repeticion);
+    private string ResumenAvisos => PresentacionRecordatorio.ResumenAvisos(_r!.Notificar, _r.AvisoAnticipado, MostrarGoogle && _r.EnviarAGoogle);
+    private string ResumenTipo => _r!.Tipo.ToString();
+    private string ResumenHistorial => _r!.Historial.Count switch { 0 => "Sin avances", 1 => "1 avance", var n => $"{n} avances" };
     private string _textoAvance = "";
 
     private DateTime Ahora => Tiempo.GetLocalNow().DateTime;
@@ -285,6 +301,9 @@
         _errorTitulo = string.IsNullOrWhiteSpace(_r.Titulo);
         _errorHora = _r.Tipo == TipoRecordatorio.Rutina && _r.Hora is null;
         _errorDias = _r.Repeticion is { Frecuencia: FrecuenciaRepeticion.Semanal, Dias: null or { Count: 0 } };
+        // Un error dentro de una sección cerrada: se abre para que se vea.
+        if (_errorHora) _abiertaCuando = true;
+        if (_errorDias) _abiertaRepeticion = true;
         if (_errorTitulo || _errorHora || _errorDias) return;
 
         _r.Titulo = _r.Titulo.Trim();
