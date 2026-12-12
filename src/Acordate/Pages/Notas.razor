@@ -3,6 +3,7 @@
 @using Acordate.Services
 @implements IDisposable
 @inject NotasService Svc
+@inject EtiquetasService Etiquetas
 @inject IDialogService Dialogos
 
 <PageTitle>Notas · Acordate</PageTitle>
@@ -12,7 +13,8 @@
     <div class="controles">
         <input type="search" class="buscar" data-test="buscar-notas" placeholder="Buscar en las notas…" aria-label="Buscar en las notas"
                @bind="_busqueda" @bind:event="oninput" />
-        <button type="button" class="vb nueva" data-test="nueva-nota" @onclick="() => AbrirNota.NuevaAsync(Dialogos)">+ Nueva nota</button>
+        <FiltroEtiqueta @bind-Valor="_filtro" />
+        <button type="button" class="vb nueva" data-test="nueva-nota" @onclick="() => AbrirNota.NuevaAsync(Dialogos, etiquetas: FiltroEtiqueta.Aplicable(Etiquetas, _filtro) is { } id ? [id] : null)">+ Nueva nota</button>
     </div>
 </header>
 
@@ -48,7 +50,11 @@ else
     private IReadOnlyList<Nota> _notas = [];
     private string? _busqueda;
 
-    private IReadOnlyList<Nota> Visibles => FormatoNota.Filtrar(_notas, _busqueda);
+    private Guid? _filtro;
+
+    private IReadOnlyList<Nota> Visibles =>
+        FormatoNota.Filtrar(_notas, _busqueda)
+            .Where(n => FiltroEtiqueta.Aplicable(Etiquetas, _filtro) is not { } id || n.Etiquetas.Contains(id)).ToList();
 
     private RenderFragment Grilla(IEnumerable<Nota> notas) =>
         @<section class="grilla">

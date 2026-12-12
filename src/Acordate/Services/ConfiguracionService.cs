@@ -13,14 +13,29 @@ public sealed class ConfiguracionService(IAlmacenConfiguracion almacen)
     public async Task InicializarAsync() =>
         Actual = await almacen.CargarAsync() ?? new Configuracion();
 
-    public Task ActualizarAsync(Func<Configuracion, Configuracion> cambio) =>
-        ReemplazarAsync(cambio(Actual));
+    // Un guardado por vez: si no, dos cambios simultáneos (la sincronización con Google y un tag nuevo)
+    // partirían de la misma configuración y el último pisaría al otro.
+    private readonly SemaphoreSlim _escritura = new(1, 1);
 
-    public async Task ReemplazarAsync(Configuracion nueva)
+    /// <summary>El cambio se aplica a la configuración vigente en el momento de guardar.</summary>
+    public Task ActualizarAsync(Func<Configuracion, Configuracion> cambio) => GuardarAsync(cambio);
+
+    public Task ReemplazarAsync(Configuracion nueva) => GuardarAsync(_ => nueva);
+
+    private async Task GuardarAsync(Func<Configuracion, Configuracion> cambio)
     {
-        // Primero guardar: si falla, la app sigue mostrando lo que realmente está guardado.
-        await almacen.GuardarAsync(nueva);
-        Actual = nueva;
+        await _escritura.WaitAsync();
+        try
+        {
+            var nueva = cambio(Actual);
+            // Primero guardar: si falla, la app sigue mostrando lo que realmente está guardado.
+            await almacen.GuardarAsync(nueva);
+            Actual = nueva;
+        }
+        finally
+        {
+            _escritura.Release();
+        }
         Cambio?.Invoke();
     }
 }

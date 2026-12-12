@@ -2,6 +2,7 @@
 @using Acordate.Components.Recordatorios
 @inject IDialogService Dialogos
 @inject NavigationManager Nav
+@inject EtiquetasService Etiquetas
 @implements IDisposable
 
 <PageTitle>Recordatorios · Acordate</PageTitle>
@@ -15,16 +16,20 @@
                     data-test="vista-@vista" @onclick="() => _vista = vista">@texto</button>
         }
     </div>
+    @if (_vista != "archivo")
+    {
+        <FiltroEtiqueta @bind-Valor="_filtro" />
+    }
     <button class="nuevo" data-test="nuevo" @onclick="NuevoAsync">+ Nuevo recordatorio</button>
 </div>
 
 @switch (_vista)
 {
     case "tablero":
-        <Tablero AlAbrir="EditarAsync" />
+        <Tablero AlAbrir="EditarAsync" Etiqueta="Filtro" />
         break;
     case "rutinas":
-        <ListaRutinas />
+        <ListaRutinas Etiqueta="Filtro" />
         break;
     default:
         <VistaArchivo BusquedaInicial="@Buscar" />
@@ -40,7 +45,13 @@
 
     private string _vista = "tablero";
 
-    private Task NuevoAsync() => AbrirRecordatorio.NuevoAsync(Dialogos, TipoRecordatorio.Importante);
+    // El filtro por tag no se guarda entre visitas.
+    private Guid? _filtro;
+    private Guid? Filtro => FiltroEtiqueta.Aplicable(Etiquetas, _filtro);
+
+    // Con un filtro puesto, lo nuevo lleva ese tag: si no, desaparecería apenas creado.
+    private Task NuevoAsync() => AbrirRecordatorio.NuevoAsync(Dialogos, TipoRecordatorio.Importante,
+        etiquetas: Filtro is { } id ? [id] : null);
 
     private Task EditarAsync(Guid id) => AbrirRecordatorio.EditarAsync(Dialogos, id);
 

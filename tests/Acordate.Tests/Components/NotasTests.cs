@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
 using Acordate.Components.Notas;
 using Acordate.Models;
@@ -281,5 +282,54 @@ public class NotasTests : MudBunitContext
         En("listo").Click();
         SinDialogo();
         Assert.Equal("- Libro\n- Viaje", Assert.Single(Repo()).Cuerpo);
+    }
+
+    // ---- Tags ----
+
+    [Fact]
+    public async Task Nota_GuardaEtiquetas()
+    {
+        var n = Guardar("Capítulo 3");
+        AbrirExistente(n.Id);
+        _dialogos.WaitForElement("[data-test=agregar-etiqueta]").Click();
+        var campo = _dialogos.Find("input[data-test=nueva-etiqueta]");
+        campo.Input("Facultad");
+        campo.KeyDown(new KeyboardEventArgs { Key = "Enter" });
+        _dialogos.WaitForElement("[data-test=chip-Facultad]");
+
+        _dialogos.Find("[data-test=listo]").Click();
+
+        var facu = Services.GetRequiredService<EtiquetasService>().Buscar("facultad");
+        _dialogos.WaitForAssertion(() => Assert.Equal([facu!.Id], _repo.ObtenerAsync(n.Id).Result!.Etiquetas));
+        await Task.CompletedTask;
+    }
+
+    [Fact]
+    public void Notas_FiltroEtiqueta()
+    {
+        var facu = Services.GetRequiredService<EtiquetasService>().ObtenerOCrearAsync("Facultad").GetAwaiter().GetResult()!;
+        var cap = Guardar("Capítulo 3");
+        cap.Etiquetas = [facu.Id];
+        _repo.GuardarAsync(cap).GetAwaiter().GetResult();
+        Guardar("Recetas");
+        var cut = Pagina();
+
+        cut.Find("select[data-test=filtro-etiqueta]").Change(facu.Id.ToString());
+
+        cut.WaitForAssertion(() => Assert.DoesNotContain("Recetas", cut.Markup));
+        Assert.Contains("Capítulo 3", cut.Markup);
+    }
+
+    [Fact]
+    public void Notas_ConFiltro_LaNuevaLlevaElTag()
+    {
+        var facu = Services.GetRequiredService<EtiquetasService>().ObtenerOCrearAsync("Facultad").GetAwaiter().GetResult()!;
+        Guardar("Capítulo 3");
+        var cut = Pagina();
+        cut.Find("select[data-test=filtro-etiqueta]").Change(facu.Id.ToString());
+
+        cut.Find("[data-test=nueva-nota]").Click();
+
+        _dialogos.WaitForElement("[data-test=chip-Facultad]");
     }
 }

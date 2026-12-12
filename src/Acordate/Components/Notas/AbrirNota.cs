@@ -14,8 +14,12 @@ public static class AbrirNota
         BackdropClick = true,
     };
 
-    public static Task NuevaAsync(IDialogService d, string? titulo = null) =>
-        MostrarAsync(d, "Nueva nota", new DialogParameters<EditorNota> { { x => x.TituloInicial, titulo } });
+    public static Task NuevaAsync(IDialogService d, string? titulo = null, IReadOnlyList<Guid>? etiquetas = null) =>
+        MostrarAsync(d, "Nueva nota", new DialogParameters<EditorNota>
+        {
+            { x => x.TituloInicial, titulo },
+            { x => x.EtiquetasIniciales, etiquetas },
+        });
 
     public static Task EditarAsync(IDialogService d, Guid id) =>
         MostrarAsync(d, "Nota", new DialogParameters<EditorNota> { { x => x.Id, id } });

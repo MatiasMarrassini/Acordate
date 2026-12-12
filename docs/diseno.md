@@ -85,7 +85,7 @@ Acordate es un **HUB personal** de recordatorios, notas y calendario que vive en
 - (propuesta) El estado (fijada o no) se recuerda.
 - Contenido, de arriba hacia abajo:
   - Logo y nombre **Acordate**.
-  - Inicio, Calendario, Recordatorios, Notas.
+  - Inicio, Calendario, Recordatorios, Notas, Etiquetas (teclas `1` a `5`).
   - *(espacio)*
   - Fijar/Desfijar.
   - **Tuerca → Configuración (Matías)**.
@@ -175,6 +175,17 @@ El tipo **solo completa valores por defecto**. Todos los campos se pueden cambia
   - Se guardan solas.
 - Las notas son independientes de los recordatorios. El historial de avances de una card no es una nota.
 
+## 10 bis. Etiquetas (tags)
+
+Agrupan por tema recordatorios y notas ([diseño](superpowers/specs/2026-12-11-acordate-tags-design.md)). Ejemplo: «Facultad» en la nota «estudiar capítulo 3», en el recordatorio «examen» y en la rutina «clases».
+
+- Un tag es un nombre (1 a 30 caracteres, sin distinguir mayúsculas ni tildes) y un color de una paleta de 8. Se crea solo la primera vez que se usa, con el color menos usado. Un ítem puede tener varios.
+- **Se ponen** con «+ Etiqueta» en el diálogo de recordatorio (debajo de Importancia) y en la nota (debajo del título), o con `#facultad` en la carga rápida y en «+ Agregar» del tablero. En el campo, Enter usa el nombre exacto o la primera sugerencia; un nombre nuevo parecido a otro se crea con «Crear «…»».
+- **Se ven** como chips de color en las cards y en las tarjetas de notas (hasta 3 y «+N»). Tocar uno abre la pestaña Etiquetas con ese tag.
+- **Filtro** «Todas las etiquetas / un tag» en Recordatorios (tablero y rutinas) y en Notas. No se recuerda entre visitas. Con un filtro puesto, «+ Agregar» le pone ese tag a la card nueva.
+- **Pestaña Etiquetas:** los tags con su cantidad (recordatorios activos y notas) y, al elegir uno, su calendario (2 semanas o mes, rutinas incluidas), sus recordatorios activos y sus notas.
+- La lista vive en la Configuración (`Etiquetas`: id, nombre, color) y entra en el backup; recordatorios y notas guardan ids. Un id que ya no existe se ignora. Los eventos de Google no llevan tags.
+
 ## 11. Integraciones
 
 ### 11.1 Viabilidad analizada
@@ -254,6 +265,7 @@ Se abre con la **tuerca** de la barra lateral (Matías). Lista de categorías a 
 | **General** | Nombre para el saludo; formato de hora (24 h por defecto); primer día de la semana (lunes); días hasta archivar lo finalizado (7); hora de aviso de los recordatorios "todo el día" (9:00) |
 | **Pestañas** | Vista por defecto del Inicio (2 semanas / Mes). *(Mostrar/ocultar y reordenar pestañas: después de la v1)* |
 | **Diseño** | Tema: claro / oscuro / según el sistema. *(Personalización, a futuro)* |
+| **Etiquetas** | Lista de tags con su color y cuántos ítems los usan: cambiar el color, renombrar (no se acepta un nombre que ya existe) y borrar (con confirmación; se saca de todos los recordatorios y notas) |
 | **Notificaciones** | Estado del permiso + botón para pedirlo; "Probar notificación"; aviso anticipado por defecto; guía para configurar "Nunca suspender este sitio" en Edge |
 | **Integraciones** | Google Calendar: conectar/desconectar, elegir calendarios a traer, "Sincronizar ahora", estado de la última sincronización, cantidad de cambios que faltan mandar |
 | **Datos** | Exportar/importar JSON (backup completo de recordatorios, notas y configuración; al importar se olvidan los datos de sincronización con Google y la próxima sincronización vuelve a enlazar los eventos); ir al Archivo; borrar todo (con confirmación) |

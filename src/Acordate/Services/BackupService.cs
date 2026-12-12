@@ -53,6 +53,7 @@ public sealed class BackupService(
         {
             if (!ids.Add(r.Id) || r.Id == Guid.Empty) { r.Id = Guid.NewGuid(); ids.Add(r.Id); }
             r.Historial ??= [];
+            r.Etiquetas ??= [];
             r.DiasCompletados ??= [];
             r.Titulo ??= "";
             // Los datos de Google de un backup pueden estar viejos: se olvidan y la próxima sincronización los vuelve a enlazar.
@@ -68,13 +69,14 @@ public sealed class BackupService(
             if (!ids.Add(n.Id) || n.Id == Guid.Empty) { n.Id = Guid.NewGuid(); ids.Add(n.Id); }
             n.Titulo ??= "";
             n.Cuerpo ??= "";
+            n.Etiquetas ??= [];
         }
 
         return (backup with
         {
             Recordatorios = nuevosRecordatorios,
             Notas = nuevasNotas,
-            Configuracion = (backup.Configuracion ?? new Configuracion()) with { CalendarioAcordateId = null, SyncTokenAcordate = null, EventosGoogleABorrar = [] },
+            Configuracion = (backup.Configuracion ?? new Configuracion()) with { CalendarioAcordateId = null, SyncTokenAcordate = null, EventosGoogleABorrar = [], Etiquetas = (backup.Configuracion?.Etiquetas ?? []).Where(e => e is not null && !string.IsNullOrWhiteSpace(e.Nombre)).ToList() },
         }, null);
     }
 

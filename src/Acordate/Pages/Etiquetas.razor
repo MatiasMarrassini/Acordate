@@ -1,0 +1,159 @@
+@page "/etiquetas"
+@using Acordate.Components.Calendario
+@using Acordate.Components.Notas
+@using Acordate.Components.Recordatorios
+@implements IDisposable
+@inject EtiquetasService Tags
+@inject RecordatoriosService Recordatorios
+@inject NotasService Notas
+@inject ConfiguracionService Cfg
+@inject IDialogService Dialogos
+@inject NavigationManager Nav
+@inject TimeProvider Tiempo
+
+<PageTitle>Etiquetas · Acordate</PageTitle>
+
+@* Todo lo de un tag junto, como un Inicio filtrado (diseño de tags). *@
+<header class="encabezado">
+    <h1>Etiquetas</h1>
+    @if (Elegida is not null)
+    {
+        <div class="selector" role="group" aria-label="Vista del calendario">
+            <button type="button" class="vb @(_vista == VistaInicio.DosSemanas ? "on" : "")" data-test="ver-dos-semanas"
+                    aria-pressed="@(_vista == VistaInicio.DosSemanas ? "true" : "false")" @onclick="() => _vista = VistaInicio.DosSemanas">2 semanas</button>
+            <button type="button" class="vb @(_vista == VistaInicio.Mes ? "on" : "")" data-test="ver-mes"
+                    aria-pressed="@(_vista == VistaInicio.Mes ? "true" : "false")" @onclick="() => _vista = VistaInicio.Mes">Mes</button>
+        </div>
+    }
+</header>
+
+@if (Tags.Todas.Count == 0)
+{
+    <div class="ac-panel vacio">
+        Todavía no tenés etiquetas. Ponele una a un recordatorio o a una nota con «+ Etiqueta», o escribí por ejemplo «#facultad» en la carga rápida.
+    </div>
+}
+else
+{
+    <nav class="lista" aria-label="Etiquetas">
+        @foreach (var e in Tags.Todas)
+        {
+            var id = e.Id;
+            var elegida = Elegida?.Id == id;
+            <button type="button" class="tag @(elegida ? "elegida" : "")" data-test="elegir-@e.Nombre" style="--tag: var(--ac-tag-@e.Color)"
+                    aria-pressed="@(elegida ? "true" : "false")" @onclick="@(() => Nav.NavigateTo($"etiquetas?id={id}"))">
+                <span class="punto"></span>
+                <span class="nombre">@e.Nombre</span>
+                <span class="cantidad" title="Recordatorios y notas con esta etiqueta">@Cantidad(id)</span>
+            </button>
+        }
+    </nav>
+
+    @if (Elegida is { } tag)
+    {
+        var recordatorios = DelTag;
+        var notas = _notas.Where(n => n.Etiquetas.Contains(tag.Id)).OrderByDescending(n => n.Fijada).ThenByDescending(n => n.ActualizadoEn).ToList();
+
+        <section class="ac-panel calendario" data-test="seccion-calendario">
+            <GrillaMes Rango="AgendaInicio.Rango(_vista, Hoy, Cfg.Actual.PrimerDiaSemana)" Hoy="Hoy" PrimerDia="Cfg.Actual.PrimerDiaSemana"
+                       Recordatorios="recordatorios" IncluirRutinas="true" AlAbrir="AbrirAsync"
+                       AlVerMas="@(dia => Nav.NavigateTo($"calendario?vista=semana&dia={dia:yyyy-MM-dd}"))" />
+        </section>
+
+        <section class="seccion" data-test="seccion-recordatorios">
+            <h2>Recordatorios</h2>
+            @if (recordatorios.Count == 0)
+            {
+                <p class="vacio">No hay recordatorios con «@tag.Nombre».</p>
+            }
+            else
+            {
+                <div class="cards">
+                    @foreach (var r in recordatorios)
+                    {
+                        var id = r.Id;
+                        <CardRecordatorio @key="id" Recordatorio="r" Hoy="Hoy" AlClick="() => AbrirAsync(id)" />
+                    }
+                </div>
+            }
+        </section>
+
+        <section class="seccion" data-test="seccion-notas">
+            <h2>Notas</h2>
+            @if (notas.Count == 0)
+            {
+                <p class="vacio">No hay notas con «@tag.Nombre».</p>
+            }
+            else
+            {
+                <div class="grilla">
+                    @foreach (var n in notas)
+                    {
+                        var nota = n;
+                        <TarjetaNota @key="nota.Id" Nota="nota"
+                                     AlAbrir="() => AbrirNota.EditarAsync(Dialogos, nota.Id)"
+                                     AlFijar="() => Notas.FijarAsync(nota.Id, !nota.Fijada)"
+                                     AlTildar="l => Notas.AlternarTildeAsync(nota.Id, l)" />
+                    }
+                </div>
+            }
+        </section>
+    }
+    else
+    {
+        <div class="ac-panel vacio">Elegí una etiqueta para ver su calendario, sus recordatorios y sus notas.</div>
+    }
+}
+
+@code {
+    [SupplyParameterFromQuery] public Guid? Id { get; set; }
+
+    private VistaInicio _vista;
+    private IReadOnlyList<Recordatorio> _activos = [];
+    private IReadOnlyList<Nota> _notas = [];
+
+    private DateOnly Hoy => DateOnly.FromDateTime(Tiempo.GetLocalNow().DateTime);
+
+    // Un id que no existe (tag borrado) muestra la lista para elegir otro.
+    private Etiqueta? Elegida => Id is { } id ? Tags.Obtener(id) : null;
+
+    // Lo activo (no archivado), con fecha primero.
+    private IReadOnlyList<Recordatorio> DelTag => Elegida is { } tag
+        ? _activos.Where(r => r.Etiquetas.Contains(tag.Id))
+            .OrderBy(r => r.Fecha is null).ThenBy(r => r.Fecha).ThenBy(r => r.Hora).ThenBy(r => r.Titulo).ToList()
+        : [];
+
+    private int Cantidad(Guid id) => _activos.Count(r => r.Etiquetas.Contains(id)) + _notas.Count(n => n.Etiquetas.Contains(id));
+
+    protected override async Task OnInitializedAsync()
+    {
+        _vista = Cfg.Actual.VistaInicio;
+        Recordatorios.Cambio += Recargar;
+        Notas.Cambio += Recargar;
+        Tags.Cambio += Refrescar;
+        await CargarAsync();
+    }
+
+    private async Task CargarAsync()
+    {
+        _activos = await Recordatorios.ObtenerActivosAsync();
+        _notas = await Notas.ObtenerTodasAsync();
+    }
+
+    private Task AbrirAsync(Guid id) => AbrirRecordatorio.EditarAsync(Dialogos, id);
+
+    private void Refrescar() => InvokeAsync(StateHasChanged);
+
+    private void Recargar() => InvokeAsync(async () =>
+    {
+        await CargarAsync();
+        StateHasChanged();
+    });
+
+    public void Dispose()
+    {
+        Recordatorios.Cambio -= Recargar;
+        Notas.Cambio -= Recargar;
+        Tags.Cambio -= Refrescar;
+    }
+}

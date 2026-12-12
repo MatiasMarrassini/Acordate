@@ -30,6 +30,7 @@
         AccionAtajo.IrCalendario => Ir("calendario"),
         AccionAtajo.IrRecordatorios => Ir("recordatorios"),
         AccionAtajo.IrNotas => Ir("notas"),
+        AccionAtajo.IrEtiquetas => Ir("etiquetas"),
         AccionAtajo.Ayuda => Dialogos.ShowAsync<AyudaAtajos>("Atajos de teclado",
             new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true, CloseOnEscapeKey = true, CloseButton = true }),
         _ => Task.CompletedTask,

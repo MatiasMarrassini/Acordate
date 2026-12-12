@@ -49,6 +49,14 @@ public class AtajosTecladoTests : MudBunitContext
     }
 
     [Fact]
+    public async Task Presionar5_VaAEtiquetas()
+    {
+        _ = Presionar("5");
+        await Task.Yield();
+        Assert.EndsWith("etiquetas", Nav.Uri);
+    }
+
+    [Fact]
     public async Task Presionar3_VaARecordatorios()
     {
         _ = Presionar("3");

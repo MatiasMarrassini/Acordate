@@ -1,0 +1,94 @@
+@inherits SeccionBase
+@inject EtiquetasService Tags
+@inject IDialogService Dialogos
+
+<h2>Etiquetas</h2>
+<p class="ayuda">Agrupan recordatorios y notas de un mismo tema. Se crean solas la primera vez que las usás («+ Etiqueta» o «#facultad» en la carga rápida).</p>
+
+@if (Tags.Todas.Count == 0)
+{
+    <p class="vacio">Todavía no tenés etiquetas.</p>
+}
+else
+{
+    @if (_error is not null)
+    {
+        <p class="error" data-test="error-etiqueta" role="alert">@_error</p>
+    }
+    <ul class="lista">
+        @foreach (var e in Tags.Todas)
+        {
+            var id = e.Id;
+            <li class="fila" style="--tag: var(--ac-tag-@e.Color)">
+                <span class="punto" aria-hidden="true"></span>
+                <input @key="@($"{id}-{_version}")" class="nombre" data-test="nombre-@e.Nombre" value="@e.Nombre"
+                       maxlength="@EtiquetasService.LargoMaximo" aria-label="Nombre de la etiqueta @e.Nombre"
+                       @onchange="ev => RenombrarAsync(id, ev)" />
+                <span class="usos">@TextoUsos(id)</span>
+                <div class="colores" role="radiogroup" aria-label="Color de @e.Nombre">
+                    @foreach (var color in EtiquetasService.Paleta)
+                    {
+                        var c = color;
+                        <button type="button" class="color @(e.Color == c ? "elegido" : "")" role="radio" aria-checked="@(e.Color == c ? "true" : "false")"
+                                aria-label="@c" title="@c" data-test="color-@e.Nombre-@c" style="background: var(--ac-tag-@c)"
+                                @onclick="() => Tags.CambiarColorAsync(id, c)"></button>
+                    }
+                </div>
+                <button type="button" class="borrar" data-test="borrar-@e.Nombre" title="Borrar la etiqueta" aria-label="Borrar la etiqueta @e.Nombre"
+                        @onclick="() => BorrarAsync(id)">
+                    <MudIcon Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" />
+                </button>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    private Dictionary<Guid, int> _usos = [];
+    private string? _error;
+    private int _version;
+
+    protected override async Task OnInitializedAsync() => await ContarAsync();
+
+    private async Task ContarAsync()
+    {
+        var usos = new Dictionary<Guid, int>();
+        foreach (var e in Tags.Todas) usos[e.Id] = await Tags.ContarUsosAsync(e.Id);
+        _usos = usos;
+    }
+
+    private string TextoUsos(Guid id) => _usos.GetValueOrDefault(id) switch
+    {
+        0 => "Sin usar",
+        1 => "1 uso",
+        var n => $"{n} usos",
+    };
+
+    private async Task RenombrarAsync(Guid id, ChangeEventArgs ev)
+    {
+        _error = null;
+        var nombre = ev.Value?.ToString() ?? "";
+        if (await Tags.RenombrarAsync(id, nombre)) return;
+
+        // No se aceptó: vuelve el nombre que tenía (se recrea el campo con el valor guardado).
+        _error = string.IsNullOrWhiteSpace(nombre)
+            ? "El nombre no puede quedar vacío."
+            : $"Ya hay una etiqueta «{Tags.Buscar(nombre)?.Nombre ?? nombre.Trim()}».";
+        _version++;
+    }
+
+    private async Task BorrarAsync(Guid id)
+    {
+        if (Tags.Obtener(id) is not { } etiqueta) return;
+        var usos = _usos.GetValueOrDefault(id);
+        var detalle = usos == 0 ? "No la usa ningún recordatorio ni nota."
+            : usos == 1 ? "Se va a sacar del recordatorio o la nota que la tiene."
+            : $"Se va a sacar de los {usos} recordatorios y notas que la tienen.";
+        var confirmado = await Dialogos.ShowMessageBoxAsync($"Borrar la etiqueta «{etiqueta.Nombre}»",
+            $"{detalle} Los recordatorios y las notas no se borran.", yesText: "Borrar", cancelText: "Cancelar");
+        if (confirmado != true) return;
+
+        await Tags.BorrarAsync(id);
+        await ContarAsync();
+    }
+}

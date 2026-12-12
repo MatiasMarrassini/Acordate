@@ -24,7 +24,7 @@ public class SidebarTests : MudBunitContext
         var cut = Render<Sidebar>();
 
         var titulos = cut.FindAll("a.item[data-seccion]").Select(a => a.TextContent.Trim()).ToList();
-        Assert.Equal(["Inicio", "Calendario", "Recordatorios", "Notas"], titulos);
+        Assert.Equal(["Inicio", "Calendario", "Recordatorios", "Notas", "Etiquetas"], titulos);
         Assert.Equal(NavItems.Principales.Select(n => n.Titulo), titulos);
         Assert.Equal("configuracion", cut.Find("[data-test=configuracion]").GetAttribute("href"));
     }

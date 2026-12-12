@@ -60,7 +60,8 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
     }
 
     /// <summary>Crea un recordatorio a partir de la carga rápida (tanda A): los valores del tipo, pisados por lo entendido.</summary>
-    public async Task<Recordatorio> CrearDesdeCargaAsync(CargaRapida carga, EstadoTablero columna = EstadoTablero.Pendiente)
+    public async Task<Recordatorio> CrearDesdeCargaAsync(CargaRapida carga, EstadoTablero columna = EstadoTablero.Pendiente,
+        IReadOnlyList<Guid>? etiquetas = null)
     {
         var titulo = carga.Titulo?.Trim() ?? "";
         if (titulo.Length == 0) throw new ArgumentException("El título no puede estar vacío.", nameof(carga));
@@ -71,6 +72,7 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
         if (carga.Hora is { } hora) nuevo.Hora = hora;
         if (carga.Repeticion is { } repeticion) nuevo.Repeticion = repeticion;
         if (carga.Importancia is { } importancia) nuevo.Importancia = importancia;
+        nuevo.Etiquetas = etiquetas?.Distinct().ToList() ?? [];
         if (nuevo.Tipo != TipoRecordatorio.Rutina)
         {
             nuevo.Estado = columna;
@@ -100,7 +102,25 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
             // Una rutina que pasa al tablero entra al final de su columna.
             editado.Orden = await SiguienteOrdenAsync(editado.Estado);
         }
+
+        // (Solo se puede comparar si es otra copia: el diálogo edita una; lo guardado en IndexedDB es otra.)
+        if (anterior is not null && !ReferenceEquals(anterior, editado) && SoloCambiaronLasEtiquetas(anterior, editado))
+        {
+            // Los tags no viajan a Google: no cuenta como cambio (si no, pisaría lo que se haya movido en Google).
+            editado.ActualizadoEn = anterior.ActualizadoEn;
+            await repo.GuardarAsync(editado);
+            Cambio?.Invoke();
+            return;
+        }
         await GuardarYAvisarAsync(editado);
+    }
+
+    private static bool SoloCambiaronLasEtiquetas(Recordatorio anterior, Recordatorio editado)
+    {
+        var sinTags = System.Text.Json.JsonSerializer.Deserialize<Recordatorio>(System.Text.Json.JsonSerializer.Serialize(editado))!;
+        sinTags.Etiquetas = anterior.Etiquetas;
+        sinTags.ActualizadoEn = anterior.ActualizadoEn;
+        return System.Text.Json.JsonSerializer.Serialize(sinTags) == System.Text.Json.JsonSerializer.Serialize(anterior);
     }
 
     /// <summary>
@@ -121,6 +141,15 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
 
     /// <summary>Avisa a las vistas que cambió el día (lo usa el reloj a medianoche).</summary>
     public void AvisarCambioDeDia() => Cambio?.Invoke();
+
+    /// <summary>Saca un tag de todos los recordatorios (al borrarlo). No es un cambio para Google: los tags no viajan.</summary>
+    public async Task QuitarEtiquetaAsync(Guid etiqueta)
+    {
+        var cambio = false;
+        foreach (var r in await repo.ObtenerTodosAsync())
+            if (r.Etiquetas.Remove(etiqueta)) { await repo.GuardarAsync(r); cambio = true; }
+        if (cambio) Cambio?.Invoke();
+    }
 
     public async Task AgregarAvanceAsync(Guid id, string texto)
     {

@@ -28,6 +28,7 @@ public class RutinasYArchivoTests : MudBunitContext
         Services.AddSingleton<TimeProvider>(tiempo);
         Services.AddSingleton(cfg);
         Services.AddSingleton(new RecordatoriosService(_repo, cfg, tiempo));
+        Services.AddSingleton(new NotasService(new RepositorioEnMemoria<Nota>(), tiempo));
         Services.AddSingleton(new GoogleCalendarService(new ClienteGoogleFalso(tiempo, configurado: false), new RepositorioEnMemoria<EventoExterno>(), cfg, tiempo));
         Render<MudPopoverProvider>();
         _dialogos = Render<MudDialogProvider>();
@@ -150,5 +151,54 @@ public class RutinasYArchivoTests : MudBunitContext
         var cut = Render<RecordatoriosPage>();
 
         Assert.NotNull(cut.Find("input[data-test=buscar-archivo]"));
+    }
+
+    // ---- Filtro por etiqueta ----
+
+    [Fact]
+    public void Recordatorios_FiltroEtiqueta_FiltraTableroYRutinas()
+    {
+        var facu = Services.GetRequiredService<EtiquetasService>().ObtenerOCrearAsync("Facultad").GetAwaiter().GetResult()!;
+        var examen = RecordatorioFactory.Crear(TipoRecordatorio.General, "Examen", Ahora);
+        examen.Etiquetas = [facu.Id];
+        _repo.GuardarAsync(examen).GetAwaiter().GetResult();
+        _repo.GuardarAsync(RecordatorioFactory.Crear(TipoRecordatorio.General, "Banco", Ahora)).GetAwaiter().GetResult();
+        var clases = Rutina("Clases", new Repeticion(FrecuenciaRepeticion.Diaria));
+        clases.Etiquetas = [facu.Id];
+        _repo.GuardarAsync(clases).GetAwaiter().GetResult();
+        Rutina("Regar", new Repeticion(FrecuenciaRepeticion.Diaria));
+        var cut = Render<RecordatoriosPage>();
+        Assert.Contains("Banco", cut.Markup);
+
+        cut.Find("select[data-test=filtro-etiqueta]").Change(facu.Id.ToString());
+
+        cut.WaitForAssertion(() => Assert.DoesNotContain("Banco", cut.Markup));
+        Assert.Contains("Examen", cut.Markup);
+        cut.Find("[data-test=vista-rutinas]").Click();
+        Assert.Contains("Clases", cut.Markup);
+        Assert.DoesNotContain("Regar", cut.Markup);
+
+        cut.Find("select[data-test=filtro-etiqueta]").Change("");
+        Assert.Contains("Regar", cut.Markup);
+    }
+
+    [Fact]
+    public void Recordatorios_SinEtiquetas_NoMuestraElFiltro()
+    {
+        var cut = Render<RecordatoriosPage>();
+
+        Assert.Empty(cut.FindAll("select[data-test=filtro-etiqueta]"));
+    }
+
+    [Fact]
+    public void Recordatorios_ConFiltro_ElNuevoLlevaElTag()
+    {
+        var facu = Services.GetRequiredService<EtiquetasService>().ObtenerOCrearAsync("Facultad").GetAwaiter().GetResult()!;
+        var cut = Render<RecordatoriosPage>();
+        cut.Find("select[data-test=filtro-etiqueta]").Change(facu.Id.ToString());
+
+        cut.Find("[data-test=nuevo]").Click();
+
+        _dialogos.WaitForElement("[data-test=chip-Facultad]");
     }
 }

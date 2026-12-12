@@ -319,4 +319,37 @@ public class DialogoRecordatorioTests : MudBunitContext
         _provider.WaitForAssertion(() => Assert.True(Abierta("repeticion")));
         Assert.Contains("Elegí al menos un día", _provider.Markup);
     }
+
+    // ---- Tags ----
+
+    [Fact]
+    public async Task Dialogo_GuardaEtiquetas()
+    {
+        var tarea = AbrirNuevo(TipoRecordatorio.General);
+        _provider.Find("input[data-test=titulo]").Change("Examen");
+        Click("agregar-etiqueta");
+        var campo = _provider.Find("input[data-test=nueva-etiqueta]");
+        campo.Input("Facultad");
+        campo.KeyDown(new KeyboardEventArgs { Key = "Enter" });
+        _provider.WaitForElement("[data-test=chip-Facultad]");
+
+        Click("guardar");
+
+        Assert.True(await tarea);
+        var etiqueta = Assert.Single(_cfg.Actual.Etiquetas);
+        Assert.Equal([etiqueta.Id], Assert.Single(await _repo.ObtenerTodosAsync()).Etiquetas);
+    }
+
+    [Fact]
+    public async Task Dialogo_EtiquetasIniciales()
+    {
+        var facu = await Services.GetRequiredService<EtiquetasService>().ObtenerOCrearAsync("Facultad");
+        var tarea = _provider.InvokeAsync(() => AbrirRecordatorio.NuevoAsync(Dialogos, TipoRecordatorio.General, titulo: "Examen", etiquetas: [facu!.Id]));
+        _provider.WaitForElement("[data-test=chip-Facultad]");
+
+        Click("guardar");
+
+        Assert.True(await tarea);
+        Assert.Equal([facu.Id], Assert.Single(await _repo.ObtenerTodosAsync()).Etiquetas);
+    }
 }

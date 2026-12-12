@@ -4,6 +4,7 @@
     <div class="barra-importancia" style="background:@PresentacionRecordatorio.VariableColor(Recordatorio.Importancia)"
          title="Importancia @PresentacionRecordatorio.TextoImportancia(Recordatorio.Importancia)"></div>
     <div class="card-titulo">@Recordatorio.Titulo</div>
+    <ChipsEtiquetas Ids="Recordatorio.Etiquetas" />
     @if (TieneMetadatos)
     {
         <div class="meta">

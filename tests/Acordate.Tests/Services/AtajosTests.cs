@@ -15,6 +15,7 @@ public class AtajosTests
     [InlineData("2", AccionAtajo.IrCalendario)]
     [InlineData("3", AccionAtajo.IrRecordatorios)]
     [InlineData("4", AccionAtajo.IrNotas)]
+    [InlineData("5", AccionAtajo.IrEtiquetas)]
     [InlineData("?", AccionAtajo.Ayuda)]
     public void Para_TeclasConocidas(string tecla, AccionAtajo accion) => Assert.Equal(accion, Atajos.Para(T(tecla)));
 
@@ -38,5 +39,5 @@ public class AtajosTests
 
     [Fact]
     public void Lista_TieneUnaEntradaPorAtajo() =>
-        Assert.Equal(["N", "/", "1", "2", "3", "4", "?", "Esc"], Atajos.Lista.Select(a => a.Tecla));
+        Assert.Equal(["N", "/", "1", "2", "3", "4", "5", "?", "Esc"], Atajos.Lista.Select(a => a.Tecla));
 }

@@ -213,4 +213,31 @@ public class InterpreteRapidoTests
     [InlineData("todos los días regar", false)]
     public void DiaExplicito(string texto, bool esperado) =>
         Assert.Equal(esperado, InterpreteRapido.Interpretar(texto, Hoy, new TimeOnly(10, 0)).DiaExplicito);
+
+    // ---- Tags: «#facultad» ----
+
+    [Theory]
+    [InlineData("#facultad examen", "facultad", "Examen")]
+    [InlineData("examen #Facu #2do-año", "Facu|2do-año", "Examen")]
+    [InlineData("#Casa limpiar #casa", "Casa", "Limpiar")]
+    [InlineData("precio #2", "", "Precio #2")]
+    [InlineData("curso de C# online", "", "Curso de C# online")]
+    [InlineData("a#b", "", "A#b")]
+    [InlineData("# suelto", "", "# suelto")]
+    public void Etiquetas_SoloPalabrasConNumeral(string texto, string etiquetas, string titulo)
+    {
+        var c = InterpreteRapido.Interpretar(texto, Hoy);
+
+        Assert.Equal(etiquetas.Length == 0 ? [] : etiquetas.Split('|'), c.Etiquetas);
+        Assert.Equal(titulo, c.Titulo);
+    }
+
+    [Fact]
+    public void Etiquetas_ConFecha()
+    {
+        var c = InterpreteRapido.Interpretar("#facultad examen el viernes", Hoy);
+
+        Assert.Equal(["facultad"], c.Etiquetas);
+        Assert.Equal(("Examen", (DateOnly?)new DateOnly(2026, 12, 11)), (c.Titulo, c.Fecha));
+    }
 }

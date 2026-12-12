@@ -1,0 +1,33 @@
+@implements IDisposable
+@inject EtiquetasService Svc
+@inject NavigationManager Nav
+
+@* Los tags de una card o una nota: hasta Maximo chips y «+N». Tocar uno abre la pestaña Etiquetas. *@
+@if (Existentes.Count > 0)
+{
+    <div class="etiquetas">
+        @foreach (var e in Existentes.Take(Maximo))
+        {
+            var id = e.Id;
+            <ChipEtiqueta Etiqueta="e" AlTocar="@(() => Nav.NavigateTo($"etiquetas?id={id}"))" />
+        }
+        @if (Existentes.Count > Maximo)
+        {
+            <span class="mas" data-test="mas-etiquetas" title="@string.Join(", ", Existentes.Skip(Maximo).Select(e => e.Nombre))">+@(Existentes.Count - Maximo)</span>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<Guid> Ids { get; set; } = [];
+    [Parameter] public int Maximo { get; set; } = 3;
+
+    // Un id que ya no existe (tag borrado, backup viejo) no se muestra.
+    private IReadOnlyList<Etiqueta> Existentes => Ids.Distinct().Select(Svc.Obtener).OfType<Etiqueta>().ToList();
+
+    protected override void OnInitialized() => Svc.Cambio += Refrescar;
+
+    private void Refrescar() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Svc.Cambio -= Refrescar;
+}

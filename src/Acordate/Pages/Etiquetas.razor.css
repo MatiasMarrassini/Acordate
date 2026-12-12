@@ -1,0 +1,49 @@
+.encabezado {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+.encabezado h1 { color: #fff; font-size: 26px; font-weight: 600; margin: 0; }
+.selector { display: flex; gap: 6px; }
+.vb {
+    font: inherit;
+    font-size: 13px;
+    padding: 5px 12px;
+    border-radius: 6px;
+    border: none;
+    background: rgba(255, 255, 255, .18);
+    color: #fff;
+    cursor: pointer;
+}
+.vb.on { background: #fff; color: var(--ac-hoy-texto); font-weight: 600; }
+
+.lista { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font: inherit;
+    font-size: 14px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background: var(--ac-panel);
+    color: var(--ac-texto);
+    cursor: pointer;
+}
+.tag:hover { border-color: color-mix(in srgb, var(--tag) 60%, transparent); }
+.tag.elegida { border-color: var(--tag); background: var(--ac-card); font-weight: 600; }
+.punto { width: 10px; height: 10px; border-radius: 50%; background: var(--tag); flex: none; }
+.cantidad { font-size: 12px; color: var(--ac-texto2); font-weight: 400; }
+
+.calendario { margin-bottom: 16px; }
+.seccion { margin-bottom: 16px; }
+.seccion h2 { color: #fff; font-size: 18px; font-weight: 600; margin: 0 0 8px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+.grilla { columns: 240px; column-gap: 12px; }
+.grilla ::deep .nota { break-inside: avoid; margin-bottom: 12px; }
+.vacio { color: var(--ac-texto2); }
+.seccion .vacio { color: rgba(255, 255, 255, .8); margin: 0; }

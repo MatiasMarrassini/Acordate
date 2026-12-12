@@ -1,0 +1,34 @@
+@implements IDisposable
+@inject EtiquetasService Svc
+
+@* «Todas» o un tag. Solo aparece si hay tags. *@
+@if (Svc.Todas.Count > 0)
+{
+    <select class="ac-filtro" data-test="filtro-etiqueta" aria-label="Filtrar por etiqueta" title="Filtrar por etiqueta"
+            value="@(Vigente?.ToString() ?? "")" @onchange="CambiarAsync">
+        <option value="">Todas las etiquetas</option>
+        @foreach (var e in Svc.Todas)
+        {
+            <option value="@e.Id">@e.Nombre</option>
+        }
+    </select>
+}
+
+@code {
+    [Parameter] public Guid? Valor { get; set; }
+    [Parameter] public EventCallback<Guid?> ValorChanged { get; set; }
+
+    /// <summary>El filtro que de verdad se aplica: un tag que se borró deja de filtrar.</summary>
+    public static Guid? Aplicable(EtiquetasService svc, Guid? valor) => valor is { } id && svc.Obtener(id) is not null ? id : null;
+
+    private Guid? Vigente => Aplicable(Svc, Valor);
+
+    private Task CambiarAsync(ChangeEventArgs e) =>
+        ValorChanged.InvokeAsync(Guid.TryParse(e.Value?.ToString(), out var id) ? id : null);
+
+    protected override void OnInitialized() => Svc.Cambio += Refrescar;
+
+    private void Refrescar() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Svc.Cambio -= Refrescar;
+}
