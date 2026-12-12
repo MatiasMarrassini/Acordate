@@ -87,7 +87,6 @@ Acordate es un **HUB personal** de recordatorios, notas y calendario que vive en
   - Logo y nombre **Acordate**.
   - Inicio, Calendario, Recordatorios, Notas, Etiquetas (teclas `1` a `5`).
   - *(espacio)*
-  - Fijar/Desfijar.
   - **Tuerca → Configuración (Matías)**.
 - No hay barra superior. Cada página tiene su propio encabezado.
 

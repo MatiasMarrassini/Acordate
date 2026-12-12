@@ -29,17 +29,14 @@ public class SidebarTests : MudBunitContext
         Assert.Equal("configuracion", cut.Find("[data-test=configuracion]").GetAttribute("href"));
     }
 
+    // Cómo se ve la barra se elige en Configuración → Diseño: la barra ya no tiene su propio alfiler (Matías).
     [Fact]
-    public async Task ClickEnFijar_GuardaLaPreferenciaYAgregaClaseFijada()
+    public async Task NoTieneBotonDeFijar()
     {
         await _cfg.InicializarAsync();
         var cut = Render<Sidebar>();
 
-        await cut.Find("[data-test=fijar]").ClickAsync(new());
-
-        Assert.True(_cfg.Actual.BarraLateralFijada);
-        Assert.Contains("fijada", cut.Find("nav.sidebar").ClassList);
-        Assert.Contains("Desfijar", cut.Find("[data-test=fijar]").TextContent);
+        Assert.Empty(cut.FindAll("[data-test=fijar]"));
     }
 
     [Fact]
@@ -51,7 +48,6 @@ public class SidebarTests : MudBunitContext
         var cut = Render<Sidebar>();
 
         Assert.Contains("fijada", cut.Find("nav.sidebar").ClassList);
-        Assert.Contains("Desfijar", cut.Find("[data-test=fijar]").TextContent);
     }
 
     [Fact]
@@ -77,18 +73,5 @@ public class SidebarTests : MudBunitContext
         Assert.DoesNotContain("fijada", cut.Find("nav.sidebar").ClassList);
         // Sin texto visible, cada ícono dice qué es al pasar el mouse.
         Assert.Equal("Configuración", cut.Find("[data-test=configuracion]").GetAttribute("title"));
-    }
-
-    [Fact]
-    public async Task Minimizada_ClickEnFijar_QuedaFijadaYDejaDeEstarMinimizada()
-    {
-        await _cfg.InicializarAsync();
-        await _cfg.ActualizarAsync(c => c with { BarraLateralMinimizada = true });
-        var cut = Render<Sidebar>();
-
-        await cut.Find("[data-test=fijar]").ClickAsync(new());
-
-        Assert.Equal((true, false), (_cfg.Actual.BarraLateralFijada, _cfg.Actual.BarraLateralMinimizada));
-        Assert.DoesNotContain("minimizada", cut.Find("nav.sidebar").ClassList);
     }
 }
