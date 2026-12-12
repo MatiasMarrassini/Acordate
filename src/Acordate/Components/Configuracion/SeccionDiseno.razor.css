@@ -5,6 +5,8 @@
 .muestra:focus-visible { outline: 2px solid var(--ac-hoy-texto); outline-offset: 2px; }
 .imagen-fondo { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
 .imagen-fondo label { cursor: pointer; }
-::deep .oculto { display: none; }
+/* Oculto a la vista pero alcanzable con Tab (display:none lo sacaría del teclado). */
+::deep .solo-lectores { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.imagen-fondo label:focus-within { outline: 2px solid var(--ac-hoy-texto); outline-offset: 2px; }
 .error { color: var(--ac-imp-urgente, #d32f2f); font-size: 13px; }
 .opciones + .etiqueta { margin-top: 20px; }

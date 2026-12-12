@@ -198,4 +198,16 @@ public class ConfiguracionPageTests : MudBunitContext
 
         Assert.DoesNotContain("Más adelante vas a poder elegir fondos", cut.Markup);
     }
+
+    // El selector de imagen tiene que poder alcanzarse con Tab: nada de display:none.
+    [Fact]
+    public void ImagenPropia_SeAlcanzaConTeclado()
+    {
+        var cut = Render<ConfiguracionPage>();
+        cut.Find("[data-test=cat-diseno]").Click();
+
+        var input = cut.Find("input[type=file]");
+        Assert.DoesNotContain("oculto", input.GetAttribute("class") ?? "");
+        Assert.Contains("solo-lectores", input.GetAttribute("class") ?? "");
+    }
 }

@@ -538,4 +538,20 @@ public class DialogoRecordatorioTests : MudBunitContext
 
         _provider.WaitForAssertion(() => Assert.Empty(_repo.ObtenerAsync(r.Id).Result!.Checklist));
     }
+
+    // Lo escrito en «Agregar un paso» sin apretar Enter también se guarda.
+    [Fact]
+    public async Task Checklist_PasoSinAgregar_SeGuardaIgual()
+    {
+        _ = AbrirNuevo(TipoRecordatorio.Importante);
+        _provider.Find("input[data-test=titulo]").Change("Cumple");
+        Click("seccion-checklist");
+        _provider.Find("input[data-test=nuevo-item]").Input("Comprar la torta");
+
+        Click("guardar");
+
+        _provider.WaitForAssertion(() =>
+            Assert.Equal(["Comprar la torta"], _repo.ObtenerTodosAsync().Result.Single().Checklist.Select(i => i.Texto)));
+        await Task.CompletedTask;
+    }
 }

@@ -390,6 +390,7 @@
         if (_errorTitulo || _errorHora || _errorDias || _errorFin || horaInvalida) return;
 
         _r.Titulo = _r.Titulo.Trim();
+        AgregarItem();   // lo escrito en «Agregar un paso» sin apretar Enter
         // Pasos vacíos no se guardan.
         _r.Checklist.RemoveAll(i => string.IsNullOrWhiteSpace(i.Texto));
         foreach (var i in _r.Checklist) i.Texto = i.Texto.Trim();

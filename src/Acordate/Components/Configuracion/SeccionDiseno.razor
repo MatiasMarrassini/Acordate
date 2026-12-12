@@ -35,7 +35,7 @@
     <label class="opcion chico">
         <MudIcon Icon="@Icons.Material.Outlined.Image" Size="Size.Small" />
         <span>@(Actual.FondoImagen is null ? "Usar una imagen propia" : "Cambiar la imagen")</span>
-        <InputFile OnChange="ElegirImagenAsync" accept="image/*" class="oculto" data-test="imagen-fondo" />
+        <InputFile OnChange="ElegirImagenAsync" accept="image/*" class="solo-lectores" data-test="imagen-fondo" />
     </label>
     @if (Actual.FondoImagen is not null)
     {

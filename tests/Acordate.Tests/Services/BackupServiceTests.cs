@@ -145,4 +145,23 @@ public class BackupServiceTests
         Assert.Equal(((string?)null, (string?)null), (_cfg.Actual.CalendarioAcordateId, _cfg.Actual.SyncTokenAcordate));
         Assert.Empty(_cfg.Actual.EventosGoogleABorrar);
     }
+
+    // Un backup editado a mano con una checklist rota no tiene que romper las pantallas (tanda D).
+    [Theory]
+    [InlineData("null")]
+    [InlineData("[null,{\"texto\":null},{\"id\":\"11111111-1111-1111-1111-111111111111\",\"texto\":\"a\"},{\"id\":\"11111111-1111-1111-1111-111111111111\",\"texto\":\"b\"}]")]
+    public async Task Importar_ChecklistRota_SeNormaliza(string checklist)
+    {
+        var id = Guid.NewGuid();
+        var json = $$"""
+            {"version":1,"exportadoEn":"2026-12-09T00:00:00","recordatorios":[{"id":"{{id}}","titulo":"x","checklist":{{checklist}}}]}
+            """;
+
+        Assert.True((await _backup.ImportarAsync(json)).Exito);
+
+        var r = (await _recordatorios.ObtenerAsync(id))!;
+        Assert.NotNull(r.Checklist);
+        Assert.All(r.Checklist, i => Assert.NotNull(i.Texto));
+        Assert.Equal(r.Checklist.Count, r.Checklist.Select(i => i.Id).Distinct().Count());
+    }
 }

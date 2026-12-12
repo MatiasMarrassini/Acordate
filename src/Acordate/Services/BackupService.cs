@@ -55,6 +55,14 @@ public sealed class BackupService(
             r.Historial ??= [];
             r.Etiquetas ??= [];
             r.DiasCompletados ??= [];
+            // Checklist editada a mano: sin nulos, con texto y sin ids repetidos (romperían el @key).
+            var idsItems = new HashSet<Guid>();
+            r.Checklist = (r.Checklist ?? []).Where(i => i is not null).ToList();
+            foreach (var i in r.Checklist)
+            {
+                i.Texto ??= "";
+                if (!idsItems.Add(i.Id) || i.Id == Guid.Empty) { i.Id = Guid.NewGuid(); idsItems.Add(i.Id); }
+            }
             r.Titulo ??= "";
             // Los datos de Google de un backup pueden estar viejos: se olvidan y la próxima sincronización los vuelve a enlazar.
             r.GoogleEventId = null;
