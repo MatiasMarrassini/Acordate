@@ -20,7 +20,7 @@ public class EtiquetasServiceTests
         _cfg.InicializarAsync().GetAwaiter().GetResult();
         _svcR = new RecordatoriosService(_recordatorios, _cfg, _tiempo);
         _svcN = new NotasService(_notas, _tiempo);
-        _svc = new EtiquetasService(_cfg, _recordatorios, _notas, _svcR, _svcN);
+        _svc = new EtiquetasService(_cfg, _svcR, _svcN);
     }
 
     [Fact]

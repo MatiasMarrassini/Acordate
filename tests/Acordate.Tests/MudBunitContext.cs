@@ -1,4 +1,6 @@
+using Acordate.Services;
 using Bunit;
+using Microsoft.Extensions.DependencyInjection;
 using MudBlazor.Services;
 
 namespace Acordate.Tests;
@@ -10,6 +12,9 @@ public abstract class MudBunitContext : BunitContext, IAsyncLifetime
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddMudServices();
+        // Los tags se arman con lo que cada test registró; solo se crean si un componente los pide.
+        Services.AddSingleton(sp => new EtiquetasService(
+            sp.GetRequiredService<ConfiguracionService>(), sp.GetRequiredService<RecordatoriosService>(), sp.GetRequiredService<NotasService>()));
     }
 
     Task IAsyncLifetime.InitializeAsync() => Task.CompletedTask;

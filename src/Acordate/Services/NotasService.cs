@@ -17,8 +17,14 @@ public sealed class NotasService(IRepositorio<Nota> repo, TimeProvider tiempo)
 
     public Task<Nota?> ObtenerAsync(Guid id) => repo.ObtenerAsync(id);
 
-    /// <summary>Para quien cambió notas por su cuenta (por ejemplo, al borrar un tag).</summary>
-    public void AvisarCambio() => Cambio?.Invoke();
+    /// <summary>Saca un tag de todas las notas (al borrarlo). No toca la fecha de edición.</summary>
+    public async Task QuitarEtiquetaAsync(Guid etiqueta)
+    {
+        var cambio = false;
+        foreach (var n in await repo.ObtenerTodosAsync())
+            if (n.Etiquetas.Remove(etiqueta)) { await repo.GuardarAsync(n); cambio = true; }
+        if (cambio) Cambio?.Invoke();
+    }
 
     /// <summary>Una nota en memoria; no se guarda hasta que tenga texto.</summary>
     public Nota Nueva()

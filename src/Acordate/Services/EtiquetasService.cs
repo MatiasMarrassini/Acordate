@@ -1,6 +1,5 @@
 using System.Globalization;
 using Acordate.Models;
-using Acordate.Storage;
 
 namespace Acordate.Services;
 
@@ -8,12 +7,7 @@ namespace Acordate.Services;
 /// Los tags (diseño de tags). La lista vive en la Configuración; recordatorios y notas guardan ids, así renombrar
 /// o cambiar el color es un solo cambio. Los nombres no distinguen mayúsculas ni tildes.
 /// </summary>
-public sealed class EtiquetasService(
-    ConfiguracionService cfg,
-    IRepositorio<Recordatorio> recordatorios,
-    IRepositorio<Nota> notas,
-    RecordatoriosService svcRecordatorios,
-    NotasService svcNotas)
+public sealed class EtiquetasService(ConfiguracionService cfg, RecordatoriosService recordatorios, NotasService notas)
 {
     public const int LargoMaximo = 30;
     public static IReadOnlyList<string> Paleta { get; } = ["rojo", "naranja", "amarillo", "verde", "turquesa", "azul", "violeta", "gris"];
@@ -75,19 +69,16 @@ public sealed class EtiquetasService(
     /// <summary>Borra el tag y lo saca de todos los recordatorios y notas.</summary>
     public async Task BorrarAsync(Guid id)
     {
-        foreach (var r in await recordatorios.ObtenerTodosAsync())
-            if (r.Etiquetas.Remove(id)) await recordatorios.GuardarAsync(r);
-        foreach (var n in await notas.ObtenerTodosAsync())
-            if (n.Etiquetas.Remove(id)) await notas.GuardarAsync(n);
+        // Primero el tag (así nadie lo vuelve a mostrar) y después los ítems.
         await cfg.ActualizarAsync(c => c with { Etiquetas = c.Etiquetas.Where(e => e.Id != id).ToList() });
-        svcRecordatorios.AvisarCambio();
-        svcNotas.AvisarCambio();
+        await recordatorios.QuitarEtiquetaAsync(id);
+        await notas.QuitarEtiquetaAsync(id);
     }
 
     /// <summary>Recordatorios (también archivados) y notas que lo usan.</summary>
     public async Task<int> ContarUsosAsync(Guid id) =>
         (await recordatorios.ObtenerTodosAsync()).Count(r => r.Etiquetas.Contains(id))
-        + (await notas.ObtenerTodosAsync()).Count(n => n.Etiquetas.Contains(id));
+        + (await notas.ObtenerTodasAsync()).Count(n => n.Etiquetas.Contains(id));
 
     private Task Reemplazar(Guid id, Func<Etiqueta, Etiqueta> cambio) =>
         cfg.ActualizarAsync(c => c with { Etiquetas = c.Etiquetas.Select(e => e.Id == id ? cambio(e) : e).ToList() });
