@@ -3,6 +3,8 @@
 Lista de mejoras acordada con Matías el 2026-12-11. Cada tanda se diseña y se planifica por separado antes de construirla.
 La conexión real con Google y el deploy a GitHub Pages (fase 7) quedan para el final.
 
+**Orden (Matías, 2026-12-11):** tanda A ✅ → diálogo simple ✅ → tanda B ✅ → **tags** → tanda D → tanda C (IA) → al final.
+
 ## Tanda A — uso diario (diseño: `superpowers/specs/2026-12-11-acordate-tanda-a-design.md`, plan: `superpowers/plans/2026-12-11-acordate-tanda-a.md`)
 
 1. **Carga rápida con lenguaje natural**, sin IA: escribir «mañana 9 pagar la tarjeta» y que complete fecha y hora.
@@ -35,9 +37,9 @@ Idea de Matías: la IA es una opción que **no aparece en ningún lado hasta con
 
 - Checklist (subtareas) dentro de una card.
 - Rutinas con racha («7 días seguidos») y un historial simple.
-- **Diálogo de recordatorio más simple** (idea de Matías, 2026-12-11): hoy muestra todo de golpe (tipo, importancia, fecha, hora, repetición, aviso, Google). Que por defecto se vea solo **título, descripción e importancia**, y el resto en secciones plegables («Cuándo», «Repetición», «Avisos», «Google»), cerradas al abrir.
+- ✅ **Diálogo de recordatorio más simple** (hecho, [diseño](superpowers/specs/2026-12-11-acordate-dialogo-simple-design.md)) (idea de Matías, 2026-12-11): hoy muestra todo de golpe (tipo, importancia, fecha, hora, repetición, aviso, Google). Que por defecto se vea solo **título, descripción e importancia**, y el resto en secciones plegables («Cuándo», «Repetición», «Avisos», «Google»), cerradas al abrir.
   - A pensar: si una sección tiene algo cargado (por ejemplo una fecha), mostrar un resumen en su encabezado («Cuándo: mañana 9:00») o abrirla sola; y si el tipo se elige o se deduce (Rutina si hay repetición).
-- **Tags (etiquetas)** para notas, recordatorios y eventos del calendario (idea de Matías, 2026-12-11). Ej.: el tag «Facultad» en la nota «estudiar capítulo 3», en el recordatorio «examen» y en la rutina «clases».
+- **Tags (etiquetas)** — van antes que el resto de la tanda D — para notas, recordatorios y eventos del calendario (idea de Matías, 2026-12-11). Ej.: el tag «Facultad» en la nota «estudiar capítulo 3», en el recordatorio «examen» y en la rutina «clases».
   - Filtrar por tag en cada pestaña.
   - Una **pestaña nueva de tags**: elegís o buscás un tag y ves todo lo de ese tag como un Inicio filtrado: arriba el calendario con sus eventos, después los recordatorios y después las notas.
   - A pensar en el diseño: color por tag, cómo se ponen rápido (por ejemplo `#facultad` en la carga rápida) y si los eventos traídos de Google pueden llevar tags (son de solo lectura en Google, pero el tag viviría en Acordate).
