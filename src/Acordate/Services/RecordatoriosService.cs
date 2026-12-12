@@ -61,6 +61,27 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
         return nuevo;
     }
 
+    /// <summary>Crea un recordatorio a partir de la carga rápida (tanda A): los valores del tipo, pisados por lo entendido.</summary>
+    public async Task<Recordatorio> CrearDesdeCargaAsync(CargaRapida carga, EstadoTablero columna = EstadoTablero.Pendiente)
+    {
+        var titulo = carga.Titulo?.Trim() ?? "";
+        if (titulo.Length == 0) throw new ArgumentException("El título no puede estar vacío.", nameof(carga));
+
+        var nuevo = RecordatorioFactory.Crear(carga.Tipo, titulo, Ahora);
+        nuevo.AvisoAnticipado = cfg.Actual.AvisoPorDefecto;
+        if (carga.Fecha is { } fecha) nuevo.Fecha = fecha;
+        if (carga.Hora is { } hora) nuevo.Hora = hora;
+        if (carga.Repeticion is { } repeticion) nuevo.Repeticion = repeticion;
+        if (carga.Importancia is { } importancia) nuevo.Importancia = importancia;
+        if (nuevo.Tipo != TipoRecordatorio.Rutina)
+        {
+            nuevo.Estado = columna;
+            nuevo.Orden = await SiguienteOrdenAsync(columna);
+        }
+        await GuardarYAvisarAsync(nuevo);
+        return nuevo;
+    }
+
     public async Task CrearAsync(Recordatorio nuevo)
     {
         if (nuevo.Tipo != TipoRecordatorio.Rutina) nuevo.Orden = await SiguienteOrdenAsync(nuevo.Estado);

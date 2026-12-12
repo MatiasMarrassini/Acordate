@@ -86,3 +86,11 @@ html, body {
 .proximamente { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 40px 0; color: var(--ac-texto2); }
 .oculto { display: none; }
 .opcion.peligro { color: var(--ac-imp-urgente); border-color: var(--ac-imp-urgente); }
+
+/* ---- Carga rápida (tanda A) ---- */
+.carga-rapida { width: 100%; font-size: 16px; }
+.vista-previa { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 28px; margin-top: 10px; }
+.vista-previa .titulo { font-weight: 600; margin-right: 4px; }
+.vista-previa .chip { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: var(--ac-fondo-chip, rgba(127, 127, 127, .15)); color: var(--ac-texto2); }
+.vista-previa .chip.error { background: rgba(201, 55, 44, .15); color: #c9372c; }
+.vista-previa .ayuda { margin: 0; }

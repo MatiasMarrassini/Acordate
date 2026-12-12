@@ -1,12 +1,18 @@
 @using Acordate.Services
 @implements IDisposable
 @inject ConfiguracionService Cfg
+@inject IDialogService Dialogos
 
 <nav class="sidebar @(Fijada ? "fijada" : "")" aria-label="Navegación principal">
     <div class="marca">
         <MudIcon Icon="@Icons.Material.Outlined.NotificationsActive" />
         <span class="texto">Acordate</span>
     </div>
+
+    <button type="button" class="item" data-test="nuevo" title="Nuevo" @onclick="() => Acordate.Components.Recordatorios.AbrirCargaRapida.NuevaAsync(Dialogos)">
+        <MudIcon Icon="@Icons.Material.Outlined.AddCircleOutline" />
+        <span class="texto">Nuevo</span>
+    </button>
 
     @foreach (var item in NavItems.Principales)
     {

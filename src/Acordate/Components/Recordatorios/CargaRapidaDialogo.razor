@@ -1,0 +1,90 @@
+@using Acordate.Models
+@using Acordate.Services
+@inject RecordatoriosService Svc
+@inject IDialogService Dialogos
+@inject TimeProvider Tiempo
+
+<MudDialog>
+    <DialogContent>
+        <input class="alta carga-rapida" data-test="texto-rapido" placeholder="Ej.: mañana 9 pagar la tarjeta" autofocus
+               aria-label="Qué querés recordar" @bind="_texto" @bind:event="oninput" @onkeydown="TeclaAsync" />
+        <div class="vista-previa" data-test="vista-previa" aria-live="polite">
+            @if (string.IsNullOrWhiteSpace(_texto))
+            {
+                <span class="ayuda">Escribilo como lo dirías: «viernes 18 turno médico», «todos los lunes 8 sacar la basura».</span>
+            }
+            else if (Carga.Titulo.Length == 0)
+            {
+                <span class="chip error">Falta el título</span>
+            }
+            else
+            {
+                <span class="titulo">@Carga.Titulo</span>
+                <span class="chip">@TextoTipo(Carga.Tipo)</span>
+                @if (Carga.Fecha is not null || Carga.Hora is not null)
+                {
+                    <span class="chip">@PresentacionRecordatorio.TextoFecha(Carga.Fecha, Carga.Hora, Hoy)</span>
+                }
+                @if (Carga.Repeticion is { } rep)
+                {
+                    <span class="chip">@TextoRepeticion(rep)</span>
+                }
+                @if (Carga.Importancia is { } imp)
+                {
+                    <span class="chip">@PresentacionRecordatorio.TextoImportancia(imp)</span>
+                }
+            }
+        </div>
+    </DialogContent>
+    <DialogActions>
+        <MudButton data-test="mas-opciones" OnClick="MasOpcionesAsync">Más opciones</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" data-test="crear-rapido" OnClick="CrearAsync">Crear</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private string _texto = "";
+
+    private DateOnly Hoy => DateOnly.FromDateTime(Tiempo.GetLocalNow().DateTime);
+
+    private CargaRapida Carga => InterpreteRapido.Interpretar(_texto, Hoy);
+
+    private async Task TeclaAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await CrearAsync();
+    }
+
+    private async Task CrearAsync()
+    {
+        var carga = Carga;
+        if (carga.Titulo.Length == 0) return;
+        await Svc.CrearDesdeCargaAsync(carga);
+        MudDialog.Close(DialogResult.Ok(true));
+    }
+
+    private async Task MasOpcionesAsync()
+    {
+        var c = Carga;
+        MudDialog.Cancel();
+        await Acordate.Components.Recordatorios.AbrirRecordatorio.NuevoAsync(Dialogos, c.Tipo, c.Fecha, c.Hora,
+            c.Titulo.Length > 0 ? c.Titulo : null, c.Repeticion, c.Importancia);
+    }
+
+    private static string TextoTipo(TipoRecordatorio t) => t switch
+    {
+        TipoRecordatorio.Rutina => "Rutina",
+        TipoRecordatorio.Importante => "Importante",
+        _ => "General",
+    };
+
+    private static string TextoRepeticion(Repeticion r) => r.Frecuencia switch
+    {
+        FrecuenciaRepeticion.Diaria => "Todos los días",
+        FrecuenciaRepeticion.Semanal when r.Dias is { Count: > 0 } dias =>
+            "Los " + string.Join(", ", dias.Select(d => System.Globalization.CultureInfo.GetCultureInfo("es-AR").DateTimeFormat.GetDayName(d))),
+        FrecuenciaRepeticion.Semanal => "Todas las semanas",
+        _ => r.DiaDelMes is { } d ? $"Todos los meses, el {d}" : "Todos los meses",
+    };
+}

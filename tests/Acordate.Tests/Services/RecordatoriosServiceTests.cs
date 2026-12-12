@@ -351,4 +351,43 @@ public class RecordatoriosServiceTests
         Assert.Equal(["ev1"], _cfg.Actual.EventosGoogleABorrar);
         Assert.Null(await _repo.ObtenerAsync(r.Id));
     }
+
+    // ---- Carga rápida (tanda A) ----
+
+    [Fact]
+    public async Task CrearDesdeCarga_AplicaLoEntendido()
+    {
+        await _svc.CrearDesdeCargaAsync(new CargaRapida("Banco", TipoRecordatorio.Importante, new DateOnly(2026, 12, 10), new TimeOnly(9, 0), null, Importancia.Urgente));
+
+        var r = Assert.Single(await _repo.ObtenerTodosAsync());
+        Assert.Equal(("Banco", (DateOnly?)new DateOnly(2026, 12, 10), (TimeOnly?)new TimeOnly(9, 0), Importancia.Urgente, true),
+            (r.Titulo, r.Fecha, r.Hora, r.Importancia, r.Notificar));
+    }
+
+    [Fact]
+    public async Task CrearDesdeCarga_Rutina_SinColumna()
+    {
+        await _svc.CrearDesdeCargaAsync(new CargaRapida("Perro", TipoRecordatorio.Rutina, null, new TimeOnly(8, 0), new Repeticion(FrecuenciaRepeticion.Diaria), null));
+
+        var r = Assert.Single(await _repo.ObtenerTodosAsync());
+        Assert.Equal((TipoRecordatorio.Rutina, FrecuenciaRepeticion.Diaria, (TimeOnly?)new TimeOnly(8, 0)), (r.Tipo, r.Repeticion!.Frecuencia, r.Hora));
+    }
+
+    [Fact]
+    public async Task CrearDesdeCarga_TituloVacio_Falla()
+    {
+        await Assert.ThrowsAsync<ArgumentException>(() => _svc.CrearDesdeCargaAsync(new CargaRapida("", TipoRecordatorio.General, null, null, null, null)));
+        Assert.Empty(await _repo.ObtenerTodosAsync());
+    }
+
+    [Fact]
+    public async Task CrearDesdeCarga_EnColumna_QuedaAlFinal()
+    {
+        var existente = await Card("a", EstadoTablero.EnCurso, 0);
+
+        var nuevo = await _svc.CrearDesdeCargaAsync(new CargaRapida("b", TipoRecordatorio.General, null, null, null, null), EstadoTablero.EnCurso);
+
+        Assert.Equal(EstadoTablero.EnCurso, nuevo.Estado);
+        Assert.True(nuevo.Orden > existente.Orden);
+    }
 }
