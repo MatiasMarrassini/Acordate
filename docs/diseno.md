@@ -275,7 +275,7 @@ Se abre con la **tuerca** de la barra lateral (Matías). Lista de categorías a 
 |---|---|
 | **General** | Nombre para el saludo; formato de hora (24 h por defecto); primer día de la semana (lunes); días hasta archivar lo finalizado (7); hora de aviso de los recordatorios "todo el día" (9:00) |
 | **Pestañas** | Vista por defecto del Inicio (2 semanas / Mes). *(Mostrar/ocultar y reordenar pestañas: después de la v1)* |
-| **Diseño** | Tema: claro / oscuro / según el sistema. **Fondo** (tanda D): uno de la paleta para cada modo (lisos y degradés) o una imagen propia, que se achica a 1920 px y entra en el backup. Barra lateral. |
+| **Diseño** | Tema: claro / oscuro / según el sistema. **Fondo** (tanda D): uno de la paleta para cada modo (lisos y degradés); se muestra solo la paleta del modo que se está viendo. O una imagen propia, que se achica a 1920 px y entra en el backup (con imagen, las muestras quedan atenuadas). Barra lateral. |
 | **Etiquetas** | Lista de tags con su color y cuántos ítems los usan: cambiar el color, renombrar (no se acepta un nombre que ya existe) y borrar (con confirmación; se saca de todos los recordatorios y notas) |
 | **Notificaciones** | Estado del permiso + botón para pedirlo; "Probar notificación"; aviso anticipado por defecto; guía para configurar "Nunca suspender este sitio" en Edge |
 | **Integraciones** | Google Calendar: conectar/desconectar, elegir calendarios a traer, "Sincronizar ahora", estado de la última sincronización, cantidad de cambios que faltan mandar |
