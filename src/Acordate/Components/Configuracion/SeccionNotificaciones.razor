@@ -37,10 +37,14 @@
     </div>
 
     <div>
-        <button type="button" class="opcion" data-test="probar" @onclick="() => Notificaciones.ProbarAsync()">
+        <button type="button" class="opcion" data-test="probar" @onclick="ProbarAsync">
             <MudIcon Icon="@Icons.Material.Outlined.Campaign" />
             <span>Probar notificación</span>
         </button>
+        @if (_resultadoPrueba is not null)
+        {
+            <p class="ayuda" role="status" data-test="probar-resultado">@_resultadoPrueba</p>
+        }
     </div>
 
     <MudSelect T="AvisoAnticipado" Label="Aviso anticipado por defecto" Variant="Variant.Outlined" data-test="aviso-defecto"
@@ -72,4 +76,23 @@
     protected override async Task OnInitializedAsync() => _permiso = await Notificador.PermisoAsync();
 
     private async Task PedirPermisoAsync() => _permiso = await Notificador.PedirPermisoAsync();
+
+    private string? _resultadoPrueba;
+
+    // La prueba nunca queda muda: sin permiso lo pide; bloqueada, lo explica; mandada, dice qué revisar si no aparece.
+    private async Task ProbarAsync()
+    {
+        _permiso ??= await Notificador.PermisoAsync();
+        if (_permiso == PermisoNotificaciones.Pendiente) _permiso = await Notificador.PedirPermisoAsync();
+        _resultadoPrueba = _permiso switch
+        {
+            PermisoNotificaciones.Concedido => null,
+            PermisoNotificaciones.Denegado or PermisoNotificaciones.Pendiente =>
+                "No se puede mostrar: las notificaciones están bloqueadas para este sitio. Habilitalas desde el candado de la barra de direcciones.",
+            _ => "Este navegador no soporta notificaciones.",
+        };
+        if (_resultadoPrueba is not null) return;
+        await Notificaciones.ProbarAsync();
+        _resultadoPrueba = "Listo, se mandó. Si no la ves, revisá que Windows tenga activadas las notificaciones de Edge (Configuración → Sistema → Notificaciones) y que no esté prendido «No molestar».";
+    }
 }

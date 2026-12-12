@@ -165,5 +165,6 @@ public sealed class NotificacionesService(
     }
 
     public Task ProbarAsync() =>
-        notificador.MostrarAsync("Acordate: notificación de prueba", "Si ves esto, los avisos funcionan.", "prueba", null);
+        // Un tag nuevo cada vez: con el mismo, el navegador reemplaza la anterior sin volver a mostrarla.
+        notificador.MostrarAsync("Acordate: notificación de prueba", "Si ves esto, los avisos funcionan.", $"prueba-{Guid.NewGuid():N}", null);
 }
