@@ -8,7 +8,7 @@
 
 <MudDialog>
     <DialogContent>
-        <input class="alta carga-rapida" type="search" data-test="texto-busqueda" placeholder="Buscar…" autofocus
+        <input class="alta carga-rapida" type="search" data-test="texto-busqueda" placeholder="Buscar…" @ref="_campo"
                aria-label="Buscar en recordatorios, notas y archivo"
                @bind="_texto" @bind:event="oninput" @bind:after="Buscar" @onkeydown="TeclaAsync" />
         <div class="resultados" role="listbox" aria-live="polite">
@@ -49,6 +49,14 @@
 
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    // En un MudDialog, autofocus no alcanza: el diálogo toma el foco al abrirse. Se lo pasamos al campo.
+    private ElementReference _campo;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await _campo.FocusAsync();
+    }
 
     private const int PorGrupo = 5;
 

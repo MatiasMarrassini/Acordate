@@ -2,7 +2,7 @@ using MudBlazor;
 
 namespace Acordate.Layout;
 
-public sealed record NavItem(string Titulo, string Icono, string Ruta);
+public sealed record NavItem(string Titulo, string Icono, string Ruta, string Tecla);
 
 public static class NavItems
 {
@@ -10,9 +10,9 @@ public static class NavItems
 
     public static IReadOnlyList<NavItem> Principales { get; } =
     [
-        new("Inicio", Icons.Material.Outlined.Home, ""),
-        new("Calendario", Icons.Material.Outlined.CalendarMonth, "calendario"),
-        new("Recordatorios", Icons.Material.Outlined.ViewKanban, "recordatorios"),
-        new("Notas", Icons.Material.Outlined.StickyNote2, "notas"),
+        new("Inicio", Icons.Material.Outlined.Home, "", "1"),
+        new("Calendario", Icons.Material.Outlined.CalendarMonth, "calendario", "2"),
+        new("Recordatorios", Icons.Material.Outlined.ViewKanban, "recordatorios", "3"),
+        new("Notas", Icons.Material.Outlined.StickyNote2, "notas", "4"),
     ];
 }

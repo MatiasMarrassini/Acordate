@@ -1,0 +1,57 @@
+@using Acordate.Components.Recordatorios
+@using Acordate.Services
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+@inject IDialogService Dialogos
+
+@code {
+    private IJSObjectReference? _modulo;
+    private DotNetObjectReference<AtajosTeclado>? _referencia;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            _modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./js/acordate-atajos.js");
+            _referencia = DotNetObjectReference.Create(this);
+            if (_modulo is not null) await _modulo.InvokeVoidAsync("suscribir", _referencia);
+        }
+        catch (JSDisconnectedException) { }
+    }
+
+    [JSInvokable]
+    public Task AlPresionarAsync(TeclaPresionada t) => Atajos.Para(t) switch
+    {
+        AccionAtajo.Nuevo => AbrirCargaRapida.NuevaAsync(Dialogos),
+        AccionAtajo.Buscar => AbrirBusqueda.MostrarAsync(Dialogos),
+        AccionAtajo.IrInicio => Ir(""),
+        AccionAtajo.IrCalendario => Ir("calendario"),
+        AccionAtajo.IrRecordatorios => Ir("recordatorios"),
+        AccionAtajo.IrNotas => Ir("notas"),
+        AccionAtajo.Ayuda => Dialogos.ShowAsync<AyudaAtajos>("Atajos de teclado",
+            new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true, CloseOnEscapeKey = true, CloseButton = true }),
+        _ => Task.CompletedTask,
+    };
+
+    private Task Ir(string ruta)
+    {
+        Nav.NavigateTo(ruta);
+        return Task.CompletedTask;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_modulo is not null)
+            {
+                await _modulo.InvokeVoidAsync("desuscribir");
+                await _modulo.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException) { }
+        _referencia?.Dispose();
+    }
+}

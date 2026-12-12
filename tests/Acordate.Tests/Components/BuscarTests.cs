@@ -119,4 +119,20 @@ public class BuscarTests : MudBunitContext
         cut.WaitForAssertion(() => Assert.Equal("banco", cut.Find("[data-test=buscar-archivo]").GetAttribute("value")));
         Assert.DoesNotContain("Otro", cut.Markup);
     }
+
+    [Fact]
+    public void Dialogo_AlAbrir_PoneElFocoEnElTexto()
+    {
+        _ = _provider.InvokeAsync(() => AbrirBusqueda.MostrarAsync(Services.GetRequiredService<IDialogService>()));
+        _provider.WaitForElement("input[data-test=texto-busqueda]");
+        _provider.WaitForAssertion(() => VerificarFocoEn("input[data-test=texto-busqueda]"));
+    }
+
+    /// <summary>El campo recibió FocusAsync: compara el ElementReference que se pasó con el del input.</summary>
+    private void VerificarFocoEn(string selector)
+    {
+        var id = _provider.Find(selector).GetAttribute("blazor:elementReference");
+        Assert.False(string.IsNullOrEmpty(id), "el input no tiene @ref");
+        Assert.Contains(JSInterop.Invocations, i => i.Arguments.FirstOrDefault() is Microsoft.AspNetCore.Components.ElementReference r && r.Id == id);
+    }
 }

@@ -82,4 +82,19 @@ public class CargaRapidaTests : MudBunitContext
         barra.Find("[data-test=nuevo]").Click();
         _provider.WaitForElement("input[data-test=texto-rapido]");
     }
+
+    [Fact]
+    public void Dialogo_AlAbrir_PoneElFocoEnElTexto()
+    {
+        Abrir();
+        _provider.WaitForAssertion(() => VerificarFocoEn("input[data-test=texto-rapido]"));
+    }
+
+    /// <summary>El campo recibió FocusAsync: compara el ElementReference que se pasó con el del input.</summary>
+    private void VerificarFocoEn(string selector)
+    {
+        var id = _provider.Find(selector).GetAttribute("blazor:elementReference");
+        Assert.False(string.IsNullOrEmpty(id), "el input no tiene @ref");
+        Assert.Contains(JSInterop.Invocations, i => i.Arguments.FirstOrDefault() is Microsoft.AspNetCore.Components.ElementReference r && r.Id == id);
+    }
 }

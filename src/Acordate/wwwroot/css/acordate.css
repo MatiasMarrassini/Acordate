@@ -103,3 +103,9 @@ html, body {
 .resultados .resultado:hover, .resultados .resultado.marcado { background: rgba(127, 127, 127, .12); border-color: var(--ac-hoy-texto); }
 .resultados .resultado .detalle { font-size: 12px; color: var(--ac-texto2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .resultados .mas { font-size: 12px; color: var(--ac-texto2); margin: 2px 10px; }
+
+/* ---- Atajos de teclado (tanda A) ---- */
+.tabla-atajos { border-collapse: collapse; width: 100%; }
+.tabla-atajos td { padding: 6px 8px; color: var(--ac-texto); }
+.tabla-atajos kbd { display: inline-block; min-width: 26px; text-align: center; padding: 2px 6px; border-radius: 6px;
+    border: 1px solid var(--ac-texto2); font: 12px/1.4 ui-monospace, monospace; color: var(--ac-texto); }

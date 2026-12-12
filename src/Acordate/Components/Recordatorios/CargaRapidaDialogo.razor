@@ -6,7 +6,7 @@
 
 <MudDialog>
     <DialogContent>
-        <input class="alta carga-rapida" data-test="texto-rapido" placeholder="Ej.: mañana 9 pagar la tarjeta" autofocus
+        <input class="alta carga-rapida" data-test="texto-rapido" placeholder="Ej.: mañana 9 pagar la tarjeta" @ref="_campo"
                aria-label="Qué querés recordar" @bind="_texto" @bind:event="oninput" @onkeydown="TeclaAsync" />
         <div class="vista-previa" data-test="vista-previa" aria-live="polite">
             @if (string.IsNullOrWhiteSpace(_texto))
@@ -44,6 +44,14 @@
 
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    // En un MudDialog, autofocus no alcanza: el diálogo toma el foco al abrirse. Se lo pasamos al campo.
+    private ElementReference _campo;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await _campo.FocusAsync();
+    }
 
     private string _texto = "";
 

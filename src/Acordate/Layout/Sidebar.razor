@@ -9,18 +9,18 @@
         <span class="texto">Acordate</span>
     </div>
 
-    <button type="button" class="item" data-test="buscar" title="Buscar" @onclick="() => Acordate.Components.AbrirBusqueda.MostrarAsync(Dialogos)">
+    <button type="button" class="item" data-test="buscar" title="Buscar (/)" @onclick="() => Acordate.Components.AbrirBusqueda.MostrarAsync(Dialogos)">
         <MudIcon Icon="@Icons.Material.Outlined.Search" />
         <span class="texto">Buscar</span>
     </button>
-    <button type="button" class="item" data-test="nuevo" title="Nuevo" @onclick="() => Acordate.Components.Recordatorios.AbrirCargaRapida.NuevaAsync(Dialogos)">
+    <button type="button" class="item" data-test="nuevo" title="Nuevo (N)" @onclick="() => Acordate.Components.Recordatorios.AbrirCargaRapida.NuevaAsync(Dialogos)">
         <MudIcon Icon="@Icons.Material.Outlined.AddCircleOutline" />
         <span class="texto">Nuevo</span>
     </button>
 
     @foreach (var item in NavItems.Principales)
     {
-        <NavLink class="item" href="@item.Ruta" data-seccion="@item.Ruta"
+        <NavLink class="item" href="@item.Ruta" data-seccion="@item.Ruta" title="@($"{item.Titulo} ({item.Tecla})")"
                  Match="@(item.Ruta == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)">
             <MudIcon Icon="@item.Icono" />
             <span class="texto">@item.Titulo</span>
