@@ -4,6 +4,7 @@
 @inject NotasService Svc
 @inject TimeProvider Tiempo
 @inject IDialogService Dialogos
+@inject IJSRuntime JS
 
 <MudDialog>
     <DialogContent>
@@ -11,9 +12,9 @@
         {
             <input class="editor-titulo" data-test="titulo-nota" placeholder="Título" value="@_n.Titulo"
                    @oninput="e => Escribir(t => _n.Titulo = t, e)" />
-            <textarea class="editor-cuerpo" data-test="cuerpo-nota" rows="6"
-                      placeholder="Escribí una nota… (las líneas con - son viñetas)" value="@_n.Cuerpo"
-                      @oninput="e => Escribir(t => _n.Cuerpo = t, e)"></textarea>
+            <div class="editor-cuerpo" data-test="cuerpo-nota">
+                <div @ref="_editor"></div>
+            </div>
         }
     </DialogContent>
     <DialogActions>
@@ -52,6 +53,10 @@
     private bool _existe;
     private bool _pendiente;
     private ITimer? _timer;
+    private ElementReference _editor;
+    private IJSObjectReference? _modulo;
+    private DotNetObjectReference<EditorNota>? _yo;
+    private bool _editorCreado;
 
     protected override async Task OnInitializedAsync()
     {
@@ -75,9 +80,43 @@
     // El editor trabaja sobre una copia: el repo en memoria comparte instancias, IndexedDB no.
     private static Nota? Copia(Nota? n) => n is null ? null : JsonSerializer.Deserialize<Nota>(JsonSerializer.Serialize(n));
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_editorCreado || _n is null) return;
+        _editorCreado = true;
+        try
+        {
+            _yo = DotNetObjectReference.Create(this);
+            _modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./js/acordate-editor.js");
+            // Una nota vieja (sin formato) se abre convertida: sus líneas con «-» pasan a viñetas.
+            await _modulo.InvokeVoidAsync("crear", _editor, _n.Formato ?? DocumentoNota.DesdeTextoPlano(_n.Cuerpo), _yo);
+        }
+        catch (JSDisconnectedException) { }
+    }
+
+    /// <summary>Quill avisa cada cambio con el documento nuevo y su texto plano.</summary>
+    [JSInvokable]
+    public Task AlCambiar(string formato, string texto)
+    {
+        if (_n is null) return Task.CompletedTask;
+        _n.Formato = formato;
+        _n.Cuerpo = texto.TrimEnd('\n');
+        Programar();
+        return Task.CompletedTask;
+    }
+
+    /// <summary>El botón «Crear recordatorio» de la barra (tanda B, tarea 4).</summary>
+    [JSInvokable]
+    public Task AlCrearRecordatorio(string linea) => Task.CompletedTask;
+
     private void Escribir(Action<string> asignar, ChangeEventArgs e)
     {
         asignar(e.Value?.ToString() ?? "");
+        Programar();
+    }
+
+    private void Programar()
+    {
         _pendiente = true;
         _timer?.Dispose();
         _timer = Tiempo.CreateTimer(_ => InvokeAsync(GuardarPendienteAsync), null, Pausa, Timeout.InfiniteTimeSpan);
@@ -141,5 +180,15 @@
             _pendiente = false;
             await Svc.GuardarAsync(Copia(_n)!);
         }
+        try
+        {
+            if (_modulo is not null)
+            {
+                await _modulo.InvokeVoidAsync("destruir", _editor);
+                await _modulo.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException) { }
+        _yo?.Dispose();
     }
 }

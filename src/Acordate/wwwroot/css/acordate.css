@@ -116,3 +116,31 @@ html, body {
 .tabla-atajos td { padding: 6px 8px; color: var(--ac-texto); }
 .tabla-atajos kbd { display: inline-block; min-width: 26px; text-align: center; padding: 2px 6px; border-radius: 6px;
     border: 1px solid var(--ac-texto2); font: 12px/1.4 ui-monospace, monospace; color: var(--ac-texto); }
+
+/* ---- Editor de notas (Quill, tanda B): lo arma JS, por eso va acá y no en el CSS del componente ---- */
+.editor-cuerpo .ql-toolbar.ql-snow { border: none; border-bottom: 1px solid var(--ac-linea); padding: 4px 0 6px; font-family: inherit; }
+.editor-cuerpo .ql-toolbar.ql-snow .ql-formats { margin-right: 10px; }
+.editor-cuerpo .ql-snow .ql-stroke { stroke: var(--ac-texto2); }
+.editor-cuerpo .ql-snow .ql-fill { fill: var(--ac-texto2); }
+.editor-cuerpo .ql-snow button { color: var(--ac-texto2); border-radius: 6px; }
+.editor-cuerpo .ql-snow button:hover { background: var(--ac-linea); }
+.editor-cuerpo .ql-snow button:hover .ql-stroke, .editor-cuerpo .ql-snow button.ql-active .ql-stroke { stroke: var(--ac-hoy-texto); }
+.editor-cuerpo .ql-snow button:hover .ql-fill, .editor-cuerpo .ql-snow button.ql-active .ql-fill { fill: var(--ac-hoy-texto); }
+.editor-cuerpo .ql-snow button:hover, .editor-cuerpo .ql-snow button.ql-active { color: var(--ac-hoy-texto); }
+.editor-cuerpo .ql-container.ql-snow { border: none; font-family: inherit; font-size: 15px; }
+.editor-cuerpo .ql-editor { padding: 10px 0 4px; min-height: 140px; max-height: 55vh; overflow-y: auto; color: var(--ac-texto); line-height: 1.45; }
+.editor-cuerpo .ql-editor.ql-blank::before { left: 0; right: 0; color: var(--ac-texto2); font-style: normal; }
+.editor-cuerpo .ql-editor h1 { font-size: 22px; font-weight: 700; margin: 4px 0; }
+.editor-cuerpo .ql-editor h2 { font-size: 18px; font-weight: 600; margin: 4px 0; }
+.editor-cuerpo .ql-editor a { color: var(--ac-hoy-texto); }
+.editor-cuerpo .ql-editor li[data-list="checked"] { color: var(--ac-texto2); text-decoration: line-through; }
+.editor-cuerpo .ql-editor li[data-list="checked"] > .ql-ui, .editor-cuerpo .ql-editor li[data-list="unchecked"] > .ql-ui { color: var(--ac-texto2); }
+.editor-cuerpo .ql-snow .ql-tooltip { background: var(--ac-card); color: var(--ac-texto); border: 1px solid var(--ac-linea);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, .25); border-radius: 8px; z-index: 10; }
+.editor-cuerpo .ql-snow .ql-tooltip input[type=text] { background: transparent; color: var(--ac-texto); border: 1px solid var(--ac-linea); border-radius: 6px; }
+.editor-cuerpo .ql-snow .ql-tooltip::before { content: "Ir a:"; }
+.editor-cuerpo .ql-snow .ql-tooltip[data-mode=link]::before { content: "Enlace:"; }
+.editor-cuerpo .ql-snow .ql-tooltip a.ql-action::after { content: "Editar"; }
+.editor-cuerpo .ql-snow .ql-tooltip.ql-editing a.ql-action::after { content: "Guardar"; }
+.editor-cuerpo .ql-snow .ql-tooltip a.ql-remove::before { content: "Quitar"; }
+.editor-cuerpo .ql-snow .ql-tooltip a { color: var(--ac-hoy-texto); }
