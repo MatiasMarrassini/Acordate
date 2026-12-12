@@ -182,7 +182,7 @@ public class InicioTests : MudBunitContext
         cut.WaitForElement($"[data-evento='{r.Id}']").Click();
 
         _dialogos.WaitForAssertion(() =>
-            Assert.Equal("Turno médico", _dialogos.Find("input[data-test=titulo]").GetAttribute("value")));
+            Assert.Equal("Turno médico", _dialogos.Find("[data-test=ver-recordatorio] .titulo").TextContent.Trim()));
     }
 
     [Fact]

@@ -49,7 +49,7 @@ public class DialogoRecordatorioTests : MudBunitContext
 
     private Task<bool> AbrirEdicion(Guid id)
     {
-        var tarea = _provider.InvokeAsync(() => AbrirRecordatorio.EditarAsync(Dialogos, id));
+        var tarea = _provider.InvokeAsync(() => AbrirRecordatorio.EditarDirectoAsync(Dialogos, id));
         _provider.WaitForElement("input[data-test=titulo]");
         return tarea;
     }

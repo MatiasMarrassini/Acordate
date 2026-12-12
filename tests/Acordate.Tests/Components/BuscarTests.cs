@@ -72,7 +72,7 @@ public class BuscarTests : MudBunitContext
 
         input.KeyDown(new KeyboardEventArgs { Key = "Enter" });
 
-        _provider.WaitForAssertion(() => Assert.Equal("Banco", _provider.Find("input[data-test=titulo]").GetAttribute("value")));
+        _provider.WaitForAssertion(() => Assert.Contains("Banco", _provider.Find("[data-test=ver-recordatorio] .titulo").TextContent));
     }
 
     [Fact]

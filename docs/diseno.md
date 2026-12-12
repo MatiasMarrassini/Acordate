@@ -127,7 +127,7 @@ El tipo **solo completa valores por defecto**. Todos los campos se pueden cambia
 - `Titulo` (obligatorio) y `Descripcion` (opcional).
 - `Tipo`: Rutina / General / Importante.
 - `Importancia` (Matías pidió un selector). (propuesta) 4 niveles: **Baja** (verde), **Media** (amarillo), **Alta** (naranja), **Urgente** (rojo).
-- `Fecha` y `Hora` opcionales. Sin hora = "todo el día".
+- `Fecha` y `Hora` opcionales. Sin hora = "todo el día". `HoraFin` opcional («Hasta», mismo día, solo con hora). En el diálogo, «Todo el día» es un switch: apagado muestra **Desde** y **Hasta** ([diseño](superpowers/specs/2026-12-12-acordate-ver-editar-design.md)). Las horas se escriben con máscara: «2359» → 23:59, «930» → 09:30.
 - `Repeticion` opcional:
   - (propuesta) diaria; semanal, eligiendo los días; o mensual, el mismo día del mes.
   - Las rutinas siempre tienen repetición.
@@ -145,7 +145,7 @@ El tipo **solo completa valores por defecto**. Todos los campos se pueden cambia
 - (propuesta) La pestaña tiene un selector arriba: **Tablero | Rutinas | Archivo**.
 - Cada card tiene un **historial de avances** (Matías). Ejemplo: "Se realizó la compra, la comida debería llegar el martes".
 - (propuesta) Al pasar una card a "En curso" se le puede cambiar la fecha desde su detalle (por ejemplo, "martes: verificar que llegó") y vuelve a avisar en esa fecha. Soltarla en la columna no abre ningún paso extra.
-- "+ Agregar" al pie de cada columna crea una card rápida (solo título). Click en la card → diálogo de detalle completo.
+- "+ Agregar" al pie de cada columna crea una card rápida (solo título). Click en una card (o en cualquier recordatorio existente, desde cualquier pestaña) → **vista de lectura**: título, importancia, descripción, cuándo, avisos, tags e historial (con «Agregar avance»). Desde ahí: **Editar** (abre el formulario y al terminar vuelve a la vista), **Borrar** (con confirmación; si está en Google, también se borra allá) y Cerrar. Uno nuevo se abre directo en el formulario.
 - **Finalizado → Archivo:** las cards quedan visibles en Finalizado durante **7 días** (configurable) y después se archivan solas (Matías: "minimizarse o borrarse en algunos días"). (propuesta) Se archivan en lugar de borrarse. En el Archivo se pueden buscar, restaurar o borrar definitivamente a mano, con confirmación.
 
 ### 8.4 Notificaciones
@@ -204,7 +204,7 @@ Agrupan por tema recordatorios y notas ([diseño](superpowers/specs/2026-12-11-a
   - Por defecto: **sí** en Importantes, **no** en Rutinas y no aplica a los Generales sin fecha.
   - Las repeticiones se mandan como eventos recurrentes (RRULE).
   - Los avisos de Google del evento quedan desactivados (`reminders.useDefault = false`, sin avisos propios), para no duplicar notificaciones en el celular.
-  - Los eventos con hora duran 30 minutos. Los de todo el día ocupan el día entero.
+  - Los eventos con hora terminan en «Hasta» si hay; si no, duran 30 minutos. Los de todo el día ocupan el día entero. Un fin cambiado en Google vuelve como «Hasta» (salvo que sea exactamente la media hora o caiga otro día).
 - **Qué se trae:** los eventos de los calendarios que el usuario elija en Configuración → Integraciones. Se muestran en el Inicio y en el Calendario con el color de su calendario de origen.
 - **Otros calendarios de Google = solo lectura (Matías).** Acordate solo crea, edita y borra eventos en su propio calendario "Acordate". Los eventos de los demás calendarios se ven, pero no se pueden editar ni arrastrar. Permisos OAuth: `calendar.readonly` para leer y listar los demás calendarios, y `calendar.app.created` para crear y gestionar el calendario propio.
 - **Eventos traídos = modelo aparte (decisión del implementador, revisable):**

@@ -27,8 +27,26 @@ public static class AbrirRecordatorio
             { x => x.EtiquetasIniciales, etiquetas },
         });
 
-    public static Task<bool> EditarAsync(IDialogService d, Guid id) =>
-        MostrarAsync(d, "Recordatorio", new DialogParameters<DialogoRecordatorio> { { x => x.Id, id } });
+    /// <summary>
+    /// Abre un recordatorio existente para leerlo. «Editar» abre el formulario y, al guardar o cancelar, vuelve a la vista.
+    /// Devuelve true si se editó o se borró.
+    /// </summary>
+    public static async Task<bool> EditarAsync(IDialogService d, Guid id)
+    {
+        var cambio = false;
+        while (true)
+        {
+            var vista = await d.ShowAsync<VerRecordatorio>("Recordatorio", new DialogParameters<VerRecordatorio> { { x => x.Id, id } }, Opciones);
+            var resultado = await vista.Result;
+            if (resultado is not { Canceled: false } ok) return cambio;
+            if (ok.Data as string != "editar") return true;   // borrado
+            cambio |= await EditarDirectoAsync(d, id);
+        }
+    }
+
+    /// <summary>El formulario de edición, sin pasar por la vista.</summary>
+    public static Task<bool> EditarDirectoAsync(IDialogService d, Guid id) =>
+        MostrarAsync(d, "Editar recordatorio", new DialogParameters<DialogoRecordatorio> { { x => x.Id, id } });
 
     private static async Task<bool> MostrarAsync(IDialogService d, string titulo, DialogParameters<DialogoRecordatorio> parametros)
     {

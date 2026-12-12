@@ -1,0 +1,179 @@
+using Acordate.Components.Recordatorios;
+using Acordate.Models;
+using Acordate.Services;
+using Acordate.Services.Google;
+using Acordate.Storage;
+using Acordate.Tests.Fakes;
+using Acordate.Tests.Services;
+using Bunit;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+using MudBlazor;
+
+namespace Acordate.Tests.Components;
+
+public class VerRecordatorioTests : MudBunitContext
+{
+    private static readonly DateTime Ahora = new(2026, 12, 9, 10, 0, 0);
+    private readonly RepositorioEnMemoria<Recordatorio> _repo = new();
+    private readonly ConfiguracionService _cfg = new(new AlmacenConfiguracionEnMemoria());
+    private readonly FakeTimeProvider _tiempo = new(new DateTimeOffset(Ahora, TimeSpan.Zero));
+    private readonly IRenderedComponent<MudDialogProvider> _provider;
+
+    public VerRecordatorioTests()
+    {
+        _cfg.InicializarAsync().GetAwaiter().GetResult();
+        Services.AddSingleton<TimeProvider>(_tiempo);
+        Services.AddSingleton(_cfg);
+        Services.AddSingleton(new RecordatoriosService(_repo, _cfg, _tiempo));
+        Services.AddSingleton(new GoogleCalendarService(new ClienteGoogleFalso(_tiempo), new RepositorioEnMemoria<EventoExterno>(), _cfg, _tiempo));
+        Render<MudPopoverProvider>();
+        _provider = Render<MudDialogProvider>();
+    }
+
+    private IDialogService Dialogos => Services.GetRequiredService<IDialogService>();
+
+    private async Task<Recordatorio> Guardado(string? descripcion = "En Villa Martelli", string? google = null)
+    {
+        var r = RecordatorioFactory.Crear(TipoRecordatorio.Importante, "Fiesta Lula", Ahora);
+        r.Descripcion = descripcion;
+        r.Fecha = new DateOnly(2026, 12, 17);
+        r.Hora = new TimeOnly(18, 0);
+        r.HoraFin = new TimeOnly(20, 0);
+        r.Notificar = true;
+        r.AvisoAnticipado = AvisoAnticipado.Dia1;
+        r.GoogleEventId = google;
+        await _repo.GuardarAsync(r);
+        return r;
+    }
+
+    private Task<bool> Abrir(Guid id)
+    {
+        var tarea = _provider.InvokeAsync(() => AbrirRecordatorio.EditarAsync(Dialogos, id));
+        _provider.WaitForElement("[data-test=ver-recordatorio]");
+        return tarea;
+    }
+
+    private void Click(string dataTest) => _provider.Find($"[data-test={dataTest}]").Click();
+
+    // El del cartel de confirmación es el último: la vista también tiene un botón «Borrar».
+    private void ClickBoton(string texto) =>
+        _provider.FindAll("button").Last(b => b.TextContent.Trim() == texto).Click();
+
+    [Fact]
+    public async Task Ver_MuestraTituloDescripcionYResumen()
+    {
+        var r = await Guardado();
+
+        _ = Abrir(r.Id);
+
+        var markup = _provider.Find("[data-test=ver-recordatorio]").TextContent;
+        Assert.Contains("Fiesta Lula", markup);
+        Assert.Contains("En Villa Martelli", markup);
+        Assert.Contains("18:00 – 20:00", markup);
+        Assert.Contains("1 día antes", markup);
+        Assert.Contains("Importante", markup);
+        Assert.Empty(_provider.FindAll("[data-test=guardar]"));
+    }
+
+    [Fact]
+    public async Task Ver_SinDescripcion_NoMuestraElBloque()
+    {
+        var r = await Guardado(descripcion: null);
+
+        _ = Abrir(r.Id);
+
+        Assert.Empty(_provider.FindAll("[data-test=ver-descripcion]"));
+    }
+
+    [Fact]
+    public async Task Ver_AgregarAvance()
+    {
+        var r = await Guardado();
+        _ = Abrir(r.Id);
+
+        _provider.Find("input[data-test=nuevo-avance]").Input("Compré el regalo");
+        Click("agregar-avance");
+
+        _provider.WaitForAssertion(() => Assert.Contains("Compré el regalo", _provider.Find("[data-test=historial]").TextContent));
+        Assert.Single((await _repo.ObtenerAsync(r.Id))!.Historial);
+    }
+
+    [Fact]
+    public async Task Ver_Editar_AbreElFormularioYVuelve()
+    {
+        var r = await Guardado();
+        _ = Abrir(r.Id);
+
+        Click("editar");
+        _provider.WaitForElement("input[data-test=titulo]");
+        _provider.Find("input[data-test=titulo]").Change("Fiesta de Lula");
+        Click("guardar");
+
+        _provider.WaitForAssertion(() => Assert.Contains("Fiesta de Lula", _provider.Find("[data-test=ver-recordatorio]").TextContent));
+        Assert.Equal("Fiesta de Lula", (await _repo.ObtenerAsync(r.Id))!.Titulo);
+    }
+
+    [Fact]
+    public async Task Ver_Borrar_PideConfirmacionYBorra()
+    {
+        var r = await Guardado();
+        var tarea = Abrir(r.Id);
+
+        Click("borrar");
+        _provider.WaitForAssertion(() => Assert.Contains("¿Borrar «Fiesta Lula»?", _provider.Markup));
+        ClickBoton("Cancelar");
+        Assert.NotNull(await _repo.ObtenerAsync(r.Id));
+
+        Click("borrar");
+        _provider.WaitForAssertion(() => Assert.Contains("¿Borrar «Fiesta Lula»?", _provider.Markup));
+        ClickBoton("Borrar");
+
+        Assert.True(await tarea);
+        Assert.Null(await _repo.ObtenerAsync(r.Id));
+        Assert.Empty(_provider.FindAll("[data-test=ver-recordatorio]"));
+    }
+
+    [Fact]
+    public async Task Ver_Borrar_ConGoogle_LoAnota()
+    {
+        var r = await Guardado(google: "ev1");
+        _ = Abrir(r.Id);
+
+        Click("borrar");
+        _provider.WaitForAssertion(() => Assert.Contains("También se borra de Google Calendar.", _provider.Markup));
+        ClickBoton("Borrar");
+
+        _provider.WaitForAssertion(() => Assert.Contains("ev1", _cfg.Actual.EventosGoogleABorrar));
+    }
+
+    [Fact]
+    public async Task Ver_NoExiste_SeCierra()
+    {
+        var tarea = _provider.InvokeAsync(() => AbrirRecordatorio.EditarAsync(Dialogos, Guid.NewGuid()));
+
+        Assert.False(await tarea);
+        Assert.Empty(_provider.FindAll("[data-test=ver-recordatorio]"));
+    }
+
+    [Fact]
+    public void Nuevo_AbreDirectoElFormulario()
+    {
+        _ = _provider.InvokeAsync(() => AbrirRecordatorio.NuevoAsync(Dialogos, TipoRecordatorio.Importante));
+
+        _provider.WaitForElement("input[data-test=titulo]");
+        Assert.Empty(_provider.FindAll("[data-test=ver-recordatorio]"));
+    }
+
+    [Fact]
+    public async Task Ver_SinGoogleConectado_NoDiceGoogle()
+    {
+        var r = await Guardado();
+        r.EnviarAGoogle = true;
+        await _repo.GuardarAsync(r);
+
+        _ = Abrir(r.Id);
+
+        Assert.DoesNotContain("Google", _provider.Find("[data-test=ver-recordatorio]").TextContent);
+    }
+}
