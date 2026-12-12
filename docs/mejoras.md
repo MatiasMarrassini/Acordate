@@ -33,6 +33,8 @@ Idea de Matías: la IA es una opción que **no aparece en ningún lado hasta con
 
 - Checklist (subtareas) dentro de una card.
 - Rutinas con racha («7 días seguidos») y un historial simple.
+- **Diálogo de recordatorio más simple** (idea de Matías, 2026-12-11): hoy muestra todo de golpe (tipo, importancia, fecha, hora, repetición, aviso, Google). Que por defecto se vea solo **título, descripción e importancia**, y el resto en secciones plegables («Cuándo», «Repetición», «Avisos», «Google»), cerradas al abrir.
+  - A pensar: si una sección tiene algo cargado (por ejemplo una fecha), mostrar un resumen en su encabezado («Cuándo: mañana 9:00») o abrirla sola; y si el tipo se elige o se deduce (Rutina si hay repetición).
 - **Tags (etiquetas)** para notas, recordatorios y eventos del calendario (idea de Matías, 2026-12-11). Ej.: el tag «Facultad» en la nota «estudiar capítulo 3», en el recordatorio «examen» y en la rutina «clases».
   - Filtrar por tag en cada pestaña.
   - Una **pestaña nueva de tags**: elegís o buscás un tag y ves todo lo de ese tag como un Inicio filtrado: arriba el calendario con sus eventos, después los recordatorios y después las notas.
