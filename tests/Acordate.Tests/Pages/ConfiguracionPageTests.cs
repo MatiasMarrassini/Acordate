@@ -21,13 +21,13 @@ public class ConfiguracionPageTests : MudBunitContext
     }
 
     [Fact]
-    public void MuestraLasSeisCategoriasEnOrden()
+    public void MuestraLasSieteCategoriasEnOrden()
     {
         var cut = Render<ConfiguracionPage>();
 
         var claves = cut.FindAll("[data-test^=cat-]").Select(e => e.GetAttribute("data-test")).ToList();
 
-        Assert.Equal(["cat-general", "cat-pestanas", "cat-diseno", "cat-notificaciones", "cat-integraciones", "cat-datos"], claves);
+        Assert.Equal(["cat-general", "cat-pestanas", "cat-diseno", "cat-etiquetas", "cat-notificaciones", "cat-integraciones", "cat-datos"], claves);
     }
 
     [Fact]
@@ -82,5 +82,80 @@ public class ConfiguracionPageTests : MudBunitContext
         cut.Find($"[data-test={opcion}]").Click();
 
         Assert.Equal((fijada, minimizada), (_cfg.Actual.BarraLateralFijada, _cfg.Actual.BarraLateralMinimizada));
+    }
+
+    // ---- Etiquetas ----
+
+    private EtiquetasService Etiquetas => Services.GetRequiredService<EtiquetasService>();
+
+    private IRenderedComponent<ConfiguracionPage> AbrirEtiquetas()
+    {
+        var cut = Render<ConfiguracionPage>();
+        cut.Find("[data-test=cat-etiquetas]").Click();
+        return cut;
+    }
+
+    [Fact]
+    public void Etiquetas_SinEtiquetas_Explica()
+    {
+        var cut = AbrirEtiquetas();
+
+        Assert.Contains("Todavía no tenés etiquetas", cut.Markup);
+    }
+
+    [Fact]
+    public async Task Etiquetas_CambiarColor()
+    {
+        var facu = await Etiquetas.ObtenerOCrearAsync("Facultad");
+        var cut = AbrirEtiquetas();
+
+        cut.Find("[data-test=color-Facultad-azul]").Click();
+
+        Assert.Equal("azul", Etiquetas.Obtener(facu!.Id)!.Color);
+    }
+
+    [Fact]
+    public async Task Etiquetas_Renombrar()
+    {
+        var facu = await Etiquetas.ObtenerOCrearAsync("Facultad");
+        var cut = AbrirEtiquetas();
+
+        cut.Find("input[data-test=nombre-Facultad]").Change("Facu");
+
+        Assert.Equal("Facu", Etiquetas.Obtener(facu!.Id)!.Nombre);
+    }
+
+    [Fact]
+    public async Task Etiquetas_RenombrarRepetido_MuestraError()
+    {
+        await Etiquetas.ObtenerOCrearAsync("Facultad");
+        var casa = await Etiquetas.ObtenerOCrearAsync("Casa");
+        var cut = AbrirEtiquetas();
+
+        cut.Find("input[data-test=nombre-Casa]").Change("facultad");
+
+        Assert.Equal("Casa", Etiquetas.Obtener(casa!.Id)!.Nombre);
+        Assert.Contains("Ya hay una etiqueta", cut.Find("[data-test=error-etiqueta]").TextContent);
+        Assert.Equal("Casa", cut.Find("input[data-test=nombre-Casa]").GetAttribute("value"));
+    }
+
+    [Fact]
+    public async Task Etiquetas_Borrar_PideConfirmacion()
+    {
+        var dialogos = Render<MudDialogProvider>();
+        var facu = await Etiquetas.ObtenerOCrearAsync("Facultad");
+        var cut = AbrirEtiquetas();
+
+        cut.Find("[data-test=borrar-Facultad]").Click();
+        dialogos.WaitForAssertion(() => Assert.Contains("Borrar la etiqueta", dialogos.Markup));
+        dialogos.FindAll("button").First(b => b.TextContent.Trim() == "Cancelar").Click();
+        Assert.NotNull(Etiquetas.Obtener(facu!.Id));
+
+        cut.Find("[data-test=borrar-Facultad]").Click();
+        dialogos.WaitForAssertion(() => Assert.Contains("Borrar la etiqueta", dialogos.Markup));
+        dialogos.FindAll("button").First(b => b.TextContent.Trim() == "Borrar").Click();
+
+        cut.WaitForAssertion(() => Assert.Null(Etiquetas.Obtener(facu.Id)));
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-test=borrar-Facultad]")));
     }
 }
