@@ -11,19 +11,45 @@
         <div class="nota-titulo">@Nota.Titulo</div>
     }
     <div class="nota-cuerpo">
-        @foreach (var linea in FormatoNota.Lineas(Nota.Cuerpo))
+        @{ var numero = 0; var i = 0; }
+        @foreach (var linea in DocumentoNota.Leer(Nota))
         {
-            if (linea.EsVineta)
+            var indice = i++;
+            numero = linea.Tipo == TipoLinea.Numerada ? numero + 1 : 0;
+            switch (linea.Tipo)
             {
-                <div class="vineta">@linea.Texto</div>
-            }
-            else if (string.IsNullOrWhiteSpace(linea.Texto))
-            {
-                <div class="vacia"></div>
-            }
-            else
-            {
-                <div>@linea.Texto</div>
+                case TipoLinea.Titulo:
+                    <div class="linea-titulo">@Tramos(linea)</div>
+                    break;
+                case TipoLinea.Subtitulo:
+                    <div class="linea-subtitulo">@Tramos(linea)</div>
+                    break;
+                case TipoLinea.Vineta:
+                    <div class="vineta">@Tramos(linea)</div>
+                    break;
+                case TipoLinea.Numerada:
+                    <div class="numerada" data-n="@numero">@Tramos(linea)</div>
+                    break;
+                case TipoLinea.Tildable:
+                    <div class="tildable @(linea.Tildada ? "tildada" : "")">
+                        <button type="button" class="tilde" role="checkbox" aria-checked="@(linea.Tildada ? "true" : "false")"
+                                aria-label="@linea.Texto" data-test="tilde-@indice"
+                                @onclick="() => AlTildar.InvokeAsync(indice)" @onclick:stopPropagation="true">
+                            <MudIcon Icon="@(linea.Tildada ? Icons.Material.Filled.CheckBox : Icons.Material.Outlined.CheckBoxOutlineBlank)" Size="Size.Small" />
+                        </button>
+                        <span>@Tramos(linea)</span>
+                    </div>
+                    break;
+                default:
+                    if (linea.Tramos.Count == 0)
+                    {
+                        <div class="vacia"></div>
+                    }
+                    else
+                    {
+                        <div>@Tramos(linea)</div>
+                    }
+                    break;
             }
         }
     </div>
@@ -33,6 +59,34 @@
     [Parameter, EditorRequired] public Nota Nota { get; set; } = default!;
     [Parameter] public EventCallback AlAbrir { get; set; }
     [Parameter] public EventCallback AlFijar { get; set; }
+    [Parameter] public EventCallback<int> AlTildar { get; set; }
+
+    // El texto de la nota nunca va como HTML: cada tramo se arma con elementos y el texto escapado.
+    private static RenderFragment Tramos(LineaNota linea) => b =>
+    {
+        foreach (var t in linea.Tramos)
+        {
+            var etiquetas = new List<string>();
+            if (t.Enlace is not null) etiquetas.Add("a");
+            if (t.Negrita) etiquetas.Add("strong");
+            if (t.Cursiva) etiquetas.Add("em");
+            if (t.Subrayado) etiquetas.Add("u");
+            if (t.Tachado) etiquetas.Add("s");
+            foreach (var e in etiquetas)
+            {
+                b.OpenElement(0, e);
+                if (e == "a")
+                {
+                    b.AddAttribute(1, "href", t.Enlace);
+                    b.AddAttribute(2, "target", "_blank");
+                    b.AddAttribute(3, "rel", "noopener noreferrer");
+                    b.AddEventStopPropagationAttribute(4, "onclick", true);
+                }
+            }
+            b.AddContent(5, t.Texto);
+            foreach (var _ in etiquetas) b.CloseElement();
+        }
+    };
 
     private string ClaseColor => Nota.Color is { } c && NotasService.Colores.Contains(c) ? $"color-{c}" : "";
 }

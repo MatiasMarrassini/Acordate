@@ -98,4 +98,35 @@ public class NotasServiceTests
         await Guardada("C", new DateTime(2026, 12, 5));
         Assert.Equal(["A", "C", "B"], (await _svc.ObtenerTodasAsync()).Select(n => n.Titulo));
     }
+
+    [Fact]
+    public async Task TildarDesdeTarjeta_GuardaYReordenaNada()
+    {
+        var antes = new DateTime(2026, 12, 1, 9, 0, 0);
+        var n = await Guardada("Compras", antes);
+        n.Formato = """{"ops":[{"insert":"Leche"},{"insert":"\n","attributes":{"list":"unchecked"}}]}""";
+        n.Cuerpo = "Leche";
+        await _repo.GuardarAsync(n);
+        _avisos = 0;
+
+        await _svc.AlternarTildeAsync(n.Id, 0);
+
+        var guardada = (await _repo.ObtenerAsync(n.Id))!;
+        Assert.True(DocumentoNota.Leer(guardada)[0].Tildada);
+        Assert.Equal(antes, guardada.ActualizadoEn);   // tildar no la sube en la grilla
+        Assert.Equal("Leche", guardada.Cuerpo);
+        Assert.Equal(1, _avisos);
+    }
+
+    [Fact]
+    public async Task Tildar_NotaVieja_NoHaceNada()
+    {
+        var n = await Guardada("Vieja", new DateTime(2026, 12, 1));
+        n.Cuerpo = "- Pan";
+        await _repo.GuardarAsync(n);
+
+        await _svc.AlternarTildeAsync(n.Id, 0);
+
+        Assert.Null((await _repo.ObtenerAsync(n.Id))!.Formato);
+    }
 }

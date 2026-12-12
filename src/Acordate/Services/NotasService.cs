@@ -52,6 +52,17 @@ public sealed class NotasService(IRepositorio<Nota> repo, TimeProvider tiempo)
         Cambio?.Invoke();
     }
 
+    /// <summary>Tilda o destilda un ítem desde la tarjeta. Como fijar, no cuenta como edición (no reordena).</summary>
+    public async Task AlternarTildeAsync(Guid id, int linea)
+    {
+        if (await repo.ObtenerAsync(id) is not { Formato: { } formato } n) return;
+        var nuevo = DocumentoNota.AlternarTilde(formato, linea);
+        if (nuevo == formato) return;
+        n.Formato = nuevo;
+        await repo.GuardarAsync(n);
+        Cambio?.Invoke();
+    }
+
     /// <summary>Fijar y el color no cuentan como edición: no tocan ActualizadoEn.</summary>
     private async Task ModificarAsync(Guid id, Action<Nota> cambio)
     {

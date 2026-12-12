@@ -57,7 +57,8 @@ else
                 var nota = n;
                 <TarjetaNota @key="nota.Id" Nota="nota"
                              AlAbrir="() => AbrirNota.EditarAsync(Dialogos, nota.Id)"
-                             AlFijar="() => Svc.FijarAsync(nota.Id, !nota.Fijada)" />
+                             AlFijar="() => Svc.FijarAsync(nota.Id, !nota.Fijada)"
+                             AlTildar="l => Svc.AlternarTildeAsync(nota.Id, l)" />
             }
         </section>;
 

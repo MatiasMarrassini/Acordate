@@ -200,4 +200,17 @@ public class InterpreteRapidoTests
         var c = InterpreteRapido.Interpretar("pagar el 10% de la deuda", Hoy);
         Assert.Equal(("Pagar el 10% de la deuda", (DateOnly?)null), (c.Titulo, c.Fecha));
     }
+
+    // ---- Tanda B: ¿se nombró un día? (para sugerir desde las notas) ----
+
+    [Theory]
+    [InlineData("mañana pagar", true)]
+    [InlineData("viernes 18 turno", true)]
+    [InlineData("20/12 luz", true)]
+    [InlineData("el 15 cumple de Ana", true)]
+    [InlineData("a las 9 llamar", false)]
+    [InlineData("comprar pan", false)]
+    [InlineData("todos los días regar", false)]
+    public void DiaExplicito(string texto, bool esperado) =>
+        Assert.Equal(esperado, InterpreteRapido.Interpretar(texto, Hoy, new TimeOnly(10, 0)).DiaExplicito);
 }

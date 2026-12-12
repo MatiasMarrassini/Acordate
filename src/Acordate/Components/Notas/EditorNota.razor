@@ -4,6 +4,7 @@
 @inject NotasService Svc
 @inject TimeProvider Tiempo
 @inject IDialogService Dialogos
+@inject IJSRuntime JS
 
 <MudDialog>
     <DialogContent>
@@ -11,9 +12,31 @@
         {
             <input class="editor-titulo" data-test="titulo-nota" placeholder="Título" value="@_n.Titulo"
                    @oninput="e => Escribir(t => _n.Titulo = t, e)" />
-            <textarea class="editor-cuerpo" data-test="cuerpo-nota" rows="6"
-                      placeholder="Escribí una nota… (las líneas con - son viñetas)" value="@_n.Cuerpo"
-                      @oninput="e => Escribir(t => _n.Cuerpo = t, e)"></textarea>
+            <div class="editor-cuerpo" data-test="cuerpo-nota">
+                <div @ref="_editor" hidden="@_sinEditor"></div>
+                @if (_sinEditor)
+                {
+                    @* Si Quill no carga, la nota se sigue pudiendo escribir como texto (pierde el formato que tenía). *@
+                    <p class="aviso-editor">No se pudo cargar el editor con formato. Podés seguir escribiendo como texto.</p>
+                    <textarea class="cuerpo-plano" data-test="cuerpo-plano" rows="6" value="@_n.Cuerpo"
+                              @oninput="e => Escribir(t => { _n.Cuerpo = t; _n.Formato = null; }, e)"></textarea>
+                }
+            </div>
+            @if (Sugerencias.Count > 0)
+            {
+                <div class="sugerencias">
+                    <span class="sugerencias-titulo">Agregar al calendario</span>
+                    @foreach (var s in Sugerencias)
+                    {
+                        var sugerencia = s;
+                        <button type="button" class="sugerencia" data-test="sugerencia-@s.Linea" title="Crear un recordatorio con «@s.TextoLinea»"
+                                @onclick="() => CrearDesdeSugerenciaAsync(sugerencia)">
+                            <MudIcon Icon="@Icons.Material.Outlined.EventAvailable" Size="Size.Small" />
+                            <span>@s.Carga.Titulo · @Acordate.Services.PresentacionRecordatorio.TextoFecha(s.Carga.Fecha, s.Carga.Hora, Hoy)</span>
+                        </button>
+                    }
+                </div>
+            }
         }
     </DialogContent>
     <DialogActions>
@@ -52,6 +75,19 @@
     private bool _existe;
     private bool _pendiente;
     private ITimer? _timer;
+    private ElementReference _editor;
+    private IJSObjectReference? _modulo;
+    private DotNetObjectReference<EditorNota>? _yo;
+    private bool _editorCreado;
+    private bool _sinEditor;
+    // Sugerencias ya convertidas en recordatorio mientras la nota sigue abierta: no se vuelven a ofrecer.
+    private readonly HashSet<string> _yaCreadas = [];
+
+    private DateOnly Hoy => DateOnly.FromDateTime(Tiempo.GetLocalNow().DateTime);
+
+    private IReadOnlyList<SugerenciaNota> Sugerencias => _n is null ? []
+        : SugerenciasNota.Buscar(_n.Cuerpo, Hoy, TimeOnly.FromDateTime(Tiempo.GetLocalNow().DateTime))
+            .Where(s => !_yaCreadas.Contains(s.TextoLinea)).ToList();
 
     protected override async Task OnInitializedAsync()
     {
@@ -75,9 +111,62 @@
     // El editor trabaja sobre una copia: el repo en memoria comparte instancias, IndexedDB no.
     private static Nota? Copia(Nota? n) => n is null ? null : JsonSerializer.Deserialize<Nota>(JsonSerializer.Serialize(n));
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_editorCreado || _n is null) return;
+        _editorCreado = true;
+        try
+        {
+            _yo = DotNetObjectReference.Create(this);
+            _modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./js/acordate-editor.js");
+            // Una nota vieja (sin formato) se abre convertida: sus líneas con «-» pasan a viñetas.
+            await _modulo.InvokeVoidAsync("crear", _editor, _n.Formato ?? DocumentoNota.DesdeTextoPlano(_n.Cuerpo), _yo);
+        }
+        catch (JSDisconnectedException) { }
+        catch (JSException)
+        {
+            _sinEditor = true;
+            StateHasChanged();
+        }
+    }
+
+    /// <summary>Quill avisa cada cambio con el documento nuevo y su texto plano.</summary>
+    [JSInvokable]
+    public Task AlCambiar(string formato, string texto)
+    {
+        if (_n is null) return Task.CompletedTask;
+        _n.Formato = formato;
+        _n.Cuerpo = texto.TrimEnd('\n');
+        Programar();
+        StateHasChanged();   // las sugerencias salen del texto
+        return Task.CompletedTask;
+    }
+
+    /// <summary>El botón «Crear recordatorio» de la barra: abre el recordatorio con lo que se entienda de la línea del cursor.</summary>
+    [JSInvokable]
+    public async Task AlCrearRecordatorio(string linea)
+    {
+        if (string.IsNullOrWhiteSpace(linea)) return;
+        var carga = InterpreteRapido.Interpretar(linea.Trim(), Hoy, TimeOnly.FromDateTime(Tiempo.GetLocalNow().DateTime));
+        await AbrirRecordatorioAsync(carga);
+    }
+
+    private async Task CrearDesdeSugerenciaAsync(SugerenciaNota s)
+    {
+        if (await AbrirRecordatorioAsync(s.Carga)) _yaCreadas.Add(s.TextoLinea);
+    }
+
+    private Task<bool> AbrirRecordatorioAsync(CargaRapida c) =>
+        Acordate.Components.Recordatorios.AbrirRecordatorio.NuevoAsync(Dialogos, c.Tipo, c.Fecha, c.Hora, c.Titulo, c.Repeticion, c.Importancia);
+
     private void Escribir(Action<string> asignar, ChangeEventArgs e)
     {
         asignar(e.Value?.ToString() ?? "");
+        Programar();
+    }
+
+    private void Programar()
+    {
         _pendiente = true;
         _timer?.Dispose();
         _timer = Tiempo.CreateTimer(_ => InvokeAsync(GuardarPendienteAsync), null, Pausa, Timeout.InfiniteTimeSpan);
@@ -141,5 +230,15 @@
             _pendiente = false;
             await Svc.GuardarAsync(Copia(_n)!);
         }
+        try
+        {
+            if (_modulo is not null)
+            {
+                await _modulo.InvokeVoidAsync("destruir", _editor);
+                await _modulo.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException) { }
+        _yo?.Dispose();
     }
 }

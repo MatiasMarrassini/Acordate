@@ -10,7 +10,9 @@ La conexión real con Google y el deploy a GitHub Pages (fase 7) quedan para el 
 3. **Atajos de teclado**: `N` crear, `/` buscar, `Esc` cerrar.
 4. **Búsqueda global**: recordatorios, notas y archivo en un solo buscador.
 
-## Tanda B — notas
+## Tanda B — notas ✅ hecha
+
+> Hecha el 2026-12-11 ([diseño](superpowers/specs/2026-12-11-acordate-tanda-b-design.md)). Cambió una cosa de lo anotado abajo: no se guarda HTML sino el documento de Quill, así que **el backup no cambia de versión** y no hace falta limpiar HTML.
 
 - **Editor con formato**, como Keep o Notas de Apple: negrita, cursiva, subrayado, tachado, título y subtítulo, listas, enlaces y **listas tildables**. Tres tamaños (título, subtítulo, texto) en vez de un tamaño libre, para no recargar.
   - Las notas existentes se convierten solas (las líneas con `-` pasan a viñetas). El backup sube de versión y los viejos se siguen importando.

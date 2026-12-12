@@ -1,3 +1,4 @@
+using Microsoft.JSInterop;
 using Acordate.Components.Notas;
 using Acordate.Models;
 using Acordate.Services;
@@ -74,6 +75,14 @@ public class NotasTests : MudBunitContext
     private void AbrirExistente(Guid id) =>
         _ = _dialogos.InvokeAsync(() => AbrirNota.EditarAsync(Services.GetRequiredService<IDialogService>(), id));
 
+    /// <summary>Lo que hace Quill al escribir: avisa el documento nuevo y su texto plano.</summary>
+    private void EscribirCuerpo(string formato, string texto)
+    {
+        En("cuerpo-nota");
+        var editor = _dialogos.FindComponent<EditorNota>();
+        editor.InvokeAsync(() => editor.Instance.AlCambiar(formato, texto));
+    }
+
     private AngleSharp.Dom.IElement En(string dataTest) => _dialogos.WaitForElement($"[data-test={dataTest}]");
 
     private IReadOnlyList<Nota> Repo() => _repo.ObtenerTodosAsync().GetAwaiter().GetResult();
@@ -106,10 +115,12 @@ public class NotasTests : MudBunitContext
     public void Editor_EscribirYCerrarEnseguida_Guarda()
     {
         AbrirNueva();
-        En("cuerpo-nota").Input("- Uncharted");
+        EscribirCuerpo(DocumentoNota.DesdeTextoPlano("- Uncharted"), "Uncharted\n");
         En("listo").Click();
         SinDialogo();
-        Assert.Equal("- Uncharted", Assert.Single(Repo()).Cuerpo);
+        var guardada = Assert.Single(Repo());
+        Assert.Equal("Uncharted", guardada.Cuerpo);
+        Assert.Equal(TipoLinea.Vineta, Assert.Single(DocumentoNota.Leer(guardada)).Tipo);
     }
 
     [Fact]
@@ -128,7 +139,7 @@ public class NotasTests : MudBunitContext
         var n = Guardar("Ideas", "- Libro");
         AbrirExistente(n.Id);
         En("titulo-nota").Input("");
-        En("cuerpo-nota").Input("");
+        EscribirCuerpo("""{"ops":[{"insert":"\n"}]}""", "\n");
         En("listo").Click();
         SinDialogo();
         Assert.Empty(Repo());
@@ -207,5 +218,68 @@ public class NotasTests : MudBunitContext
 
         cut.WaitForAssertion(() => Assert.Equal(["Fijadas", "Otras"], cut.FindAll("h2").Select(h => h.TextContent.Trim())));
         Assert.Equal(ideas.Id.ToString(), cut.Find("section [data-nota]").GetAttribute("data-nota"));
+    }
+
+    // ---- Tanda B: editor con formato (Quill) ----
+
+    [Fact]
+    public void Editor_NotaVieja_PasaElDeltaConvertido()
+    {
+        var modulo = JSInterop.SetupModule("./js/acordate-editor.js");
+        modulo.Mode = JSRuntimeMode.Loose;
+        var n = Guardar("Ideas", "Libros\n- Uncharted");
+
+        AbrirExistente(n.Id);
+
+        _dialogos.WaitForAssertion(() =>
+            Assert.Equal(DocumentoNota.DesdeTextoPlano("Libros\n- Uncharted"), Assert.Single(modulo.Invocations["crear"]).Arguments[1]));
+    }
+
+    [Fact]
+    public void AlCambiar_LuegoCerrar_GuardaFormatoYTexto()
+    {
+        const string formato = """{"ops":[{"insert":"Leche"},{"insert":"\n","attributes":{"list":"unchecked"}}]}""";
+        AbrirNueva();
+
+        EscribirCuerpo(formato, "Leche\n");
+        _dialogos.Find(".mud-dialog .mud-button-close").Click();
+        SinDialogo();
+
+        var guardada = Assert.Single(Repo());
+        Assert.Equal(formato, guardada.Formato);
+        Assert.Equal("Leche", guardada.Cuerpo);
+    }
+
+    [Fact]
+    public void Editor_AlCerrar_DestruyeQuill()
+    {
+        var modulo = JSInterop.SetupModule("./js/acordate-editor.js");
+        modulo.Mode = JSRuntimeMode.Loose;
+        AbrirNueva();
+        _dialogos.WaitForAssertion(() => Assert.Single(modulo.Invocations["crear"]));
+
+        En("listo").Click();
+        SinDialogo();
+
+        _dialogos.WaitForAssertion(() => Assert.Single(modulo.Invocations["destruir"]));
+    }
+
+    [Fact]
+    public void Editor_SiQuillNoCarga_QuedaElTextoPlano()
+    {
+        var modulo = JSInterop.SetupModule("./js/acordate-editor.js");
+        modulo.Mode = JSRuntimeMode.Loose;
+        modulo.SetupVoid("crear", _ => true).SetException(new JSException("No se pudo cargar el editor"));
+        var n = Guardar("Ideas", "- Libro");
+
+        AbrirExistente(n.Id);
+
+        var texto = _dialogos.WaitForElement("textarea[data-test=cuerpo-plano]");
+        Assert.Equal("- Libro", texto.GetAttribute("value") ?? texto.TextContent);
+        Assert.Contains("No se pudo cargar el editor con formato", _dialogos.Markup);
+        texto.Input("- Libro\n- Viaje");
+        En("listo").Click();
+        SinDialogo();
+        Assert.Equal("- Libro\n- Viaje", Assert.Single(Repo()).Cuerpo);
     }
 }
