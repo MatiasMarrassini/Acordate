@@ -1,3 +1,4 @@
+using Microsoft.JSInterop;
 using Acordate.Components.Notas;
 using Acordate.Models;
 using Acordate.Services;
@@ -261,5 +262,24 @@ public class NotasTests : MudBunitContext
         SinDialogo();
 
         _dialogos.WaitForAssertion(() => Assert.Single(modulo.Invocations["destruir"]));
+    }
+
+    [Fact]
+    public void Editor_SiQuillNoCarga_QuedaElTextoPlano()
+    {
+        var modulo = JSInterop.SetupModule("./js/acordate-editor.js");
+        modulo.Mode = JSRuntimeMode.Loose;
+        modulo.SetupVoid("crear", _ => true).SetException(new JSException("No se pudo cargar el editor"));
+        var n = Guardar("Ideas", "- Libro");
+
+        AbrirExistente(n.Id);
+
+        var texto = _dialogos.WaitForElement("textarea[data-test=cuerpo-plano]");
+        Assert.Equal("- Libro", texto.GetAttribute("value") ?? texto.TextContent);
+        Assert.Contains("No se pudo cargar el editor con formato", _dialogos.Markup);
+        texto.Input("- Libro\n- Viaje");
+        En("listo").Click();
+        SinDialogo();
+        Assert.Equal("- Libro\n- Viaje", Assert.Single(Repo()).Cuerpo);
     }
 }

@@ -13,7 +13,14 @@
             <input class="editor-titulo" data-test="titulo-nota" placeholder="Título" value="@_n.Titulo"
                    @oninput="e => Escribir(t => _n.Titulo = t, e)" />
             <div class="editor-cuerpo" data-test="cuerpo-nota">
-                <div @ref="_editor"></div>
+                <div @ref="_editor" hidden="@_sinEditor"></div>
+                @if (_sinEditor)
+                {
+                    @* Si Quill no carga, la nota se sigue pudiendo escribir como texto (pierde el formato que tenía). *@
+                    <p class="aviso-editor">No se pudo cargar el editor con formato. Podés seguir escribiendo como texto.</p>
+                    <textarea class="cuerpo-plano" data-test="cuerpo-plano" rows="6" value="@_n.Cuerpo"
+                              @oninput="e => Escribir(t => { _n.Cuerpo = t; _n.Formato = null; }, e)"></textarea>
+                }
             </div>
             @if (Sugerencias.Count > 0)
             {
@@ -72,6 +79,7 @@
     private IJSObjectReference? _modulo;
     private DotNetObjectReference<EditorNota>? _yo;
     private bool _editorCreado;
+    private bool _sinEditor;
     // Sugerencias ya convertidas en recordatorio mientras la nota sigue abierta: no se vuelven a ofrecer.
     private readonly HashSet<string> _yaCreadas = [];
 
@@ -115,6 +123,11 @@
             await _modulo.InvokeVoidAsync("crear", _editor, _n.Formato ?? DocumentoNota.DesdeTextoPlano(_n.Cuerpo), _yo);
         }
         catch (JSDisconnectedException) { }
+        catch (JSException)
+        {
+            _sinEditor = true;
+            StateHasChanged();
+        }
     }
 
     /// <summary>Quill avisa cada cambio con el documento nuevo y su texto plano.</summary>

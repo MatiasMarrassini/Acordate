@@ -18,7 +18,7 @@ public sealed record LineaNota(TipoLinea Tipo, IReadOnlyList<Tramo> Tramos, bool
 /// El documento de una nota: el Delta de Quill (texto + atributos) leído en líneas y tramos, solo con los
 /// formatos permitidos. Nunca produce HTML: las tarjetas lo dibujan con componentes. Lógica pura.
 /// </summary>
-public static class DocumentoNota
+public static partial class DocumentoNota
 {
     private static readonly string[] EsquemasSeguros = ["http:", "https:", "mailto:"];
 
@@ -65,10 +65,10 @@ public static class DocumentoNota
                 if (c != '\n') continue;
                 if (actual == linea)
                 {
-                    if (t == "\n" && op!["attributes"]?["list"]?.GetValue<string>() is "checked" or "unchecked")
+                    if (t == "\n" && op!["attributes"] is JsonObject atributos
+                        && atributos["list"] is JsonValue v && v.TryGetValue<string>(out var lista) && lista is "checked" or "unchecked")
                     {
-                        var lista = op["attributes"]!["list"]!.GetValue<string>();
-                        op["attributes"]!["list"] = lista == "checked" ? "unchecked" : "checked";
+                        atributos["list"] = lista == "checked" ? "unchecked" : "checked";
                         return new JsonObject { ["ops"] = ops.DeepClone() }.ToJsonString();
                     }
                     return formato;
@@ -83,12 +83,13 @@ public static class DocumentoNota
 
     private static JsonArray? Ops(string formato)
     {
-        try { return JsonNode.Parse(formato)?["ops"] as JsonArray; }
+        // Solo la forma esperada: un backup editado a mano puede traer cualquier JSON válido.
+        try { return (JsonNode.Parse(formato) as JsonObject)?["ops"] as JsonArray; }
         catch (JsonException) { return null; }
     }
 
     private static string? Insert(JsonNode? op) =>
-        op?["insert"] is JsonValue v && v.TryGetValue<string>(out var t) ? t : null;
+        op is JsonObject o && o["insert"] is JsonValue v && v.TryGetValue<string>(out var t) ? t : null;
 
     private static IReadOnlyList<LineaNota> LeerDelta(JsonArray ops)
     {
@@ -116,7 +117,7 @@ public static class DocumentoNota
     private static Tramo TramoDe(string texto, JsonObject? a) => new(
         texto,
         Negrita: Bool(a, "bold"), Cursiva: Bool(a, "italic"), Subrayado: Bool(a, "underline"), Tachado: Bool(a, "strike"),
-        Enlace: a?["link"] is JsonValue l && l.TryGetValue<string>(out var url) && EsSeguro(url) ? url : null);
+        Enlace: a?["link"] is JsonValue l && l.TryGetValue<string>(out var url) ? EnlaceSeguro(url) : null);
 
     private static LineaNota LineaDe(List<Tramo> tramos, JsonObject? a)
     {
@@ -135,8 +136,20 @@ public static class DocumentoNota
     private static bool Bool(JsonObject? a, string clave) =>
         a?[clave] is JsonValue v && v.TryGetValue<bool>(out var b) && b;
 
-    private static bool EsSeguro(string url) =>
-        EsquemasSeguros.Any(e => url.Trim().StartsWith(e, StringComparison.OrdinalIgnoreCase));
+    /// <summary>
+    /// Solo http, https y mailto. Un enlace sin esquema («google.com», como lo deja la barra de Quill) se toma
+    /// como https: si no, sería un enlace relativo dentro de la app.
+    /// </summary>
+    private static string? EnlaceSeguro(string url)
+    {
+        url = url.Trim();
+        if (TieneEsquema().IsMatch(url))
+            return EsquemasSeguros.Any(e => url.StartsWith(e, StringComparison.OrdinalIgnoreCase)) ? url : null;
+        return url.Length > 0 && !url.Contains(' ') && url.Contains('.') && !url.StartsWith('/') ? "https://" + url : null;
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^[a-zA-Z][a-zA-Z0-9+.\-]*:")]
+    private static partial System.Text.RegularExpressions.Regex TieneEsquema();
 
     private static IReadOnlyList<LineaNota> LeerTextoViejo(string? cuerpo) =>
         (cuerpo ?? "").Split('\n')

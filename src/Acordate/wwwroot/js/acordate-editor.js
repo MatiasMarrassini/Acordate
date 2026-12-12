@@ -37,8 +37,20 @@ function lineaDelCursor(quill) {
     return quill.getText(quill.getIndex(linea), linea.length()).replace(/\n$/, "");
 }
 
+let enlacesArreglados = false;
+
+// La barra de Quill guarda «google.com» tal cual, que sería un enlace relativo dentro de la app: se completa con https://.
+function arreglarEnlaces() {
+    if (enlacesArreglados) return;
+    enlacesArreglados = true;
+    const Link = window.Quill.import("formats/link");
+    const original = Link.sanitize;
+    Link.sanitize = url => original.call(Link, /^[a-z][a-z0-9+.-]*:/i.test(url) || url.startsWith("/") || url.startsWith("#") ? url : "https://" + url);
+}
+
 export async function crear(elemento, formato, dotnet) {
     await cargarQuill();
+    arreglarEnlaces();
     if (!elemento.isConnected || elemento.__quill) return;
     const quill = new window.Quill(elemento, {
         theme: "snow",

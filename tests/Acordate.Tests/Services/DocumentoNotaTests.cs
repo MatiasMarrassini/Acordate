@@ -95,4 +95,30 @@ public class DocumentoNotaTests
         Assert.Equal(DocumentoNota.Leer(ConFormato(Delta)).Select(Corta), DocumentoNota.Leer(ConFormato(DocumentoNota.AlternarTilde(Delta, 0))).Select(Corta));
         Assert.Equal(DocumentoNota.Leer(ConFormato(Delta)).Select(Corta), DocumentoNota.Leer(ConFormato(DocumentoNota.AlternarTilde(Delta, 99))).Select(Corta));
     }
+
+    // ---- Revisión final: documentos con forma rara (backup editado a mano o roto) ----
+
+    [Theory]
+    [InlineData("123")]
+    [InlineData("[]")]
+    [InlineData("""{"ops":[1, null, {"insert":"Pan","attributes":"x"}, {"insert":"\n","attributes":[1]}]}""")]
+    [InlineData("""{"ops":{"insert":"x"}}""")]
+    public void Leer_FormaRara_NoRompe(string formato)
+    {
+        var lineas = DocumentoNota.Leer(ConFormato(formato, "- Pan"));
+        Assert.All(lineas, l => Assert.Contains("Pan", l.Texto));
+        Assert.Equal(formato, DocumentoNota.AlternarTilde(formato, 0));
+        _ = DocumentoNota.TextoPlano(formato);
+    }
+
+    [Theory]
+    [InlineData("google.com", "https://google.com")]
+    [InlineData("www.x.com/a?b=1", "https://www.x.com/a?b=1")]
+    [InlineData("HTTP://X.COM", "HTTP://X.COM")]
+    [InlineData("tel:123", null)]
+    public void Leer_EnlaceSinEsquema_SeVuelveHttps(string link, string? esperado)
+    {
+        var d = "{\"ops\":[{\"insert\":\"sitio\",\"attributes\":{\"link\":\"" + link + "\"}},{\"insert\":\"\\n\"}]}";
+        Assert.Equal(esperado, DocumentoNota.Leer(ConFormato(d))[0].Tramos[0].Enlace);
+    }
 }
