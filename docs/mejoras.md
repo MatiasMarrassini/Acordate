@@ -6,7 +6,7 @@ La conexión real con Google y el deploy a GitHub Pages (fase 7) quedan para el 
 ## Tanda A — uso diario (diseño: `superpowers/specs/2026-12-11-acordate-tanda-a-design.md`, plan: `superpowers/plans/2026-12-11-acordate-tanda-a.md`)
 
 1. **Carga rápida con lenguaje natural**, sin IA: escribir «mañana 9 pagar la tarjeta» y que complete fecha y hora.
-2. **Posponer un aviso**: en 10 min, en 1 h, mañana; desde el panel de avisos y la notificación.
+2. **Posponer un aviso**: en 10 min, en 1 h, mañana; desde el panel de avisos. Los botones en la notificación de Windows quedan para después (requieren pasar las notificaciones al Service Worker).
 3. **Atajos de teclado**: `N` crear, `/` buscar, `Esc` cerrar.
 4. **Búsqueda global**: recordatorios, notas y archivo en un solo buscador.
 
