@@ -122,6 +122,9 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
     /// <summary>Avisa a las vistas que cambió el día (lo usa el reloj a medianoche).</summary>
     public void AvisarCambioDeDia() => Cambio?.Invoke();
 
+    /// <summary>Para quien cambió recordatorios por su cuenta (por ejemplo, al borrar un tag).</summary>
+    public void AvisarCambio() => Cambio?.Invoke();
+
     public async Task AgregarAvanceAsync(Guid id, string texto)
     {
         var limpio = texto?.Trim() ?? "";

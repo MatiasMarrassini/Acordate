@@ -17,6 +17,9 @@ public sealed class NotasService(IRepositorio<Nota> repo, TimeProvider tiempo)
 
     public Task<Nota?> ObtenerAsync(Guid id) => repo.ObtenerAsync(id);
 
+    /// <summary>Para quien cambió notas por su cuenta (por ejemplo, al borrar un tag).</summary>
+    public void AvisarCambio() => Cambio?.Invoke();
+
     /// <summary>Una nota en memoria; no se guarda hasta que tenga texto.</summary>
     public Nota Nueva()
     {

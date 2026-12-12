@@ -9,6 +9,8 @@ public sealed class Nota : IEntidad
     /// <summary>Documento de Quill (Delta, JSON) con el formato; null en las notas viejas.</summary>
     public string? Formato { get; set; }
     public bool Fijada { get; set; }
+    /// <summary>Ids de sus tags (ver <see cref="Etiqueta"/>).</summary>
+    public List<Guid> Etiquetas { get; set; } = [];
     public string? Color { get; set; }
     public DateTime CreadoEn { get; set; }
     public DateTime ActualizadoEn { get; set; }
