@@ -78,6 +78,8 @@ html, body {
 .seccion-titulo { font-size: 18px; font-weight: 600; margin: 0 0 16px; color: var(--ac-texto); }
 .etiqueta { font-size: 13px; color: var(--ac-texto2); margin: 0 0 8px; }
 .ayuda { font-size: 13px; color: var(--ac-texto2); margin: 12px 0 0; }
+/* Un grupo nuevo después de un texto de ayuda: que no quede pegado. */
+.ayuda + .etiqueta { margin-top: 24px; }
 .campos { display: flex; flex-direction: column; gap: 16px; max-width: 420px; }
 .opciones { display: flex; gap: 8px; flex-wrap: wrap; }
 .opcion { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 8px; border: 1px solid var(--ac-linea); background: var(--ac-card); color: var(--ac-texto); font: inherit; font-size: 14px; cursor: pointer; }

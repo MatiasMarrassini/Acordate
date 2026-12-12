@@ -19,11 +19,19 @@
     width: var(--ac-barra-max);
 }
 
+/* Siempre minimizada: no se abre al pasar el mouse (los íconos tienen su nombre en el tooltip). */
+.sidebar.minimizada:hover {
+    width: var(--ac-barra-min);
+    box-shadow: none;
+}
+
 .sidebar:hover:not(.fijada) {
     box-shadow: 4px 0 16px rgba(0, 0, 0, .12);
 }
 
 .marca {
+    text-decoration: none;
+    cursor: pointer;
     display: flex;
     align-items: center;
     gap: 14px;

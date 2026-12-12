@@ -68,4 +68,19 @@ public class ConfiguracionPageTests : MudBunitContext
 
         Assert.Equal(7, _cfg.Actual.DiasHastaArchivar);
     }
+
+    [Theory]
+    [InlineData("barra-minimizada", false, true)]
+    [InlineData("barra-fijada", true, false)]
+    [InlineData("barra-al-pasar", false, false)]
+    public async Task ElegirModoDeBarra_SeGuarda(string opcion, bool fijada, bool minimizada)
+    {
+        await _cfg.ActualizarAsync(c => c with { BarraLateralFijada = !fijada, BarraLateralMinimizada = !minimizada });
+        var cut = Render<ConfiguracionPage>();
+        cut.Find("[data-test=cat-diseno]").Click();
+
+        cut.Find($"[data-test={opcion}]").Click();
+
+        Assert.Equal((fijada, minimizada), (_cfg.Actual.BarraLateralFijada, _cfg.Actual.BarraLateralMinimizada));
+    }
 }

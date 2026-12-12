@@ -3,11 +3,11 @@
 @inject ConfiguracionService Cfg
 @inject IDialogService Dialogos
 
-<nav class="sidebar @(Fijada ? "fijada" : "")" aria-label="Navegación principal">
-    <div class="marca">
+<nav class="sidebar @(Fijada ? "fijada" : Minimizada ? "minimizada" : "")" aria-label="Navegación principal">
+    <a class="marca" href="" data-test="logo" title="Ir al Inicio">
         <MudIcon Icon="@Icons.Material.Outlined.NotificationsActive" />
         <span class="texto">Acordate</span>
-    </div>
+    </a>
 
     <button type="button" class="item" data-test="buscar" title="Buscar (/)" @onclick="() => Acordate.Components.AbrirBusqueda.MostrarAsync(Dialogos)">
         <MudIcon Icon="@Icons.Material.Outlined.Search" />
@@ -35,7 +35,7 @@
         <span class="texto">@(Fijada ? "Desfijar" : "Fijar abierta")</span>
     </button>
 
-    <NavLink class="item" href="@NavItems.RutaConfiguracion" data-test="configuracion">
+    <NavLink class="item" href="@NavItems.RutaConfiguracion" data-test="configuracion" title="Configuración">
         <MudIcon Icon="@Icons.Material.Outlined.Settings" />
         <span class="texto">Configuración</span>
     </NavLink>
@@ -43,13 +43,14 @@
 
 @code {
     private bool Fijada => Cfg.Actual.BarraLateralFijada;
+    private bool Minimizada => !Fijada && Cfg.Actual.BarraLateralMinimizada;
 
     protected override void OnInitialized() => Cfg.Cambio += AlCambiar;
 
     private void AlCambiar() => InvokeAsync(StateHasChanged);
 
     private Task AlternarFijadaAsync() =>
-        Cfg.ActualizarAsync(c => c with { BarraLateralFijada = !c.BarraLateralFijada });
+        Cfg.ActualizarAsync(c => c with { BarraLateralFijada = !c.BarraLateralFijada, BarraLateralMinimizada = false });
 
     public void Dispose() => Cfg.Cambio -= AlCambiar;
 }
