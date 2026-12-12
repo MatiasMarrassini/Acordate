@@ -35,6 +35,8 @@ Idea de Matías: la IA es una opción que **no aparece en ningún lado hasta con
 
 ## Tanda D — extras
 
+- **Antes de la tanda D** (ideas de Matías, 2026-12-12, [diseño](superpowers/specs/2026-12-12-acordate-ver-editar-design.md)): abrir un recordatorio existente en una **vista de lectura** con «Editar» y «Borrar»; «Todo el día» como switch con **Desde/Hasta**; hora con **máscara** («2359» → 23:59).
+
 - Checklist (subtareas) dentro de una card.
 - Rutinas con racha («7 días seguidos») y un historial simple.
 - ✅ **Diálogo de recordatorio más simple** (hecho, [diseño](superpowers/specs/2026-12-11-acordate-dialogo-simple-design.md)) (idea de Matías, 2026-12-11): hoy muestra todo de golpe (tipo, importancia, fecha, hora, repetición, aviso, Google). Que por defecto se vea solo **título, descripción e importancia**, y el resto en secciones plegables («Cuándo», «Repetición», «Avisos», «Google»), cerradas al abrir.
