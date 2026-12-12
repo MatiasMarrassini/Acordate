@@ -11,9 +11,9 @@
         <div class="nota-titulo">@Nota.Titulo</div>
     }
     <div class="nota-cuerpo">
-        @foreach (var linea in FormatoNota.Lineas(Nota.Cuerpo))
+        @foreach (var linea in DocumentoNota.Leer(Nota))
         {
-            if (linea.EsVineta)
+            if (linea.Tipo == TipoLinea.Vineta)
             {
                 <div class="vineta">@linea.Texto</div>
             }

@@ -4,7 +4,10 @@ public sealed class Nota : IEntidad
 {
     public Guid Id { get; set; }
     public string Titulo { get; set; } = "";
+    /// <summary>Texto plano de la nota (lo que se busca). Con formato, es el texto del documento.</summary>
     public string Cuerpo { get; set; } = "";
+    /// <summary>Documento de Quill (Delta, JSON) con el formato; null en las notas viejas.</summary>
+    public string? Formato { get; set; }
     public bool Fijada { get; set; }
     public string? Color { get; set; }
     public DateTime CreadoEn { get; set; }

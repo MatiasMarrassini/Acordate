@@ -1,0 +1,151 @@
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Acordate.Models;
+
+namespace Acordate.Services;
+
+public enum TipoLinea { Texto, Titulo, Subtitulo, Vineta, Numerada, Tildable }
+
+public sealed record Tramo(string Texto, bool Negrita = false, bool Cursiva = false, bool Subrayado = false, bool Tachado = false, string? Enlace = null);
+
+public sealed record LineaNota(TipoLinea Tipo, IReadOnlyList<Tramo> Tramos, bool Tildada = false)
+{
+    public string Texto => string.Concat(Tramos.Select(t => t.Texto));
+}
+
+/// <summary>
+/// El documento de una nota: el Delta de Quill (texto + atributos) leído en líneas y tramos, solo con los
+/// formatos permitidos. Nunca produce HTML: las tarjetas lo dibujan con componentes. Lógica pura.
+/// </summary>
+public static class DocumentoNota
+{
+    private static readonly string[] EsquemasSeguros = ["http:", "https:", "mailto:"];
+
+    public static IReadOnlyList<LineaNota> Leer(Nota n)
+    {
+        if (n.Formato is { } f && Ops(f) is { } ops) return LeerDelta(ops);
+        return LeerTextoViejo(n.Cuerpo);
+    }
+
+    /// <summary>Convierte una nota vieja (texto con líneas «-») en un Delta: esas líneas pasan a viñetas.</summary>
+    public static string DesdeTextoPlano(string cuerpo)
+    {
+        var ops = new JsonArray();
+        foreach (var linea in LeerTextoViejo(cuerpo))
+        {
+            if (linea.Texto.Length > 0) ops.Add(new JsonObject { ["insert"] = linea.Texto });
+            var salto = new JsonObject { ["insert"] = "\n" };
+            if (linea.Tipo == TipoLinea.Vineta) salto["attributes"] = new JsonObject { ["list"] = "bullet" };
+            ops.Add(salto);
+        }
+        if (ops.Count == 0) ops.Add(new JsonObject { ["insert"] = "\n" });
+        return new JsonObject { ["ops"] = ops }.ToJsonString();
+    }
+
+    public static string TextoPlano(string formato)
+    {
+        if (Ops(formato) is not { } ops) return "";
+        var sb = new StringBuilder();
+        foreach (var op in ops)
+            if (Insert(op) is { } t) sb.Append(t);
+        return sb.ToString().TrimEnd('\n');
+    }
+
+    /// <summary>La línea <paramref name="linea"/> (0-based) pasa de tildada a sin tildar o al revés; otra cosa no cambia.</summary>
+    public static string AlternarTilde(string formato, int linea)
+    {
+        if (Ops(formato) is not { } ops) return formato;
+        var actual = 0;
+        foreach (var op in ops)
+        {
+            if (Insert(op) is not { } t) continue;
+            foreach (var c in t)
+            {
+                if (c != '\n') continue;
+                if (actual == linea)
+                {
+                    if (t == "\n" && op!["attributes"]?["list"]?.GetValue<string>() is "checked" or "unchecked")
+                    {
+                        var lista = op["attributes"]!["list"]!.GetValue<string>();
+                        op["attributes"]!["list"] = lista == "checked" ? "unchecked" : "checked";
+                        return new JsonObject { ["ops"] = ops.DeepClone() }.ToJsonString();
+                    }
+                    return formato;
+                }
+                actual++;
+            }
+        }
+        return formato;
+    }
+
+    // ---- Lectura ----
+
+    private static JsonArray? Ops(string formato)
+    {
+        try { return JsonNode.Parse(formato)?["ops"] as JsonArray; }
+        catch (JsonException) { return null; }
+    }
+
+    private static string? Insert(JsonNode? op) =>
+        op?["insert"] is JsonValue v && v.TryGetValue<string>(out var t) ? t : null;
+
+    private static IReadOnlyList<LineaNota> LeerDelta(JsonArray ops)
+    {
+        var lineas = new List<LineaNota>();
+        var tramos = new List<Tramo>();
+        foreach (var op in ops)
+        {
+            if (Insert(op) is not { } texto) continue;   // imágenes y otros embeds: se ignoran
+            var atributos = op!["attributes"] as JsonObject;
+            var partes = texto.Split('\n');
+            for (var i = 0; i < partes.Length; i++)
+            {
+                if (partes[i].Length > 0) tramos.Add(TramoDe(partes[i], atributos));
+                if (i < partes.Length - 1)   // hubo un salto: cierra la línea con los atributos de este op
+                {
+                    lineas.Add(LineaDe(tramos, atributos));
+                    tramos = [];
+                }
+            }
+        }
+        if (tramos.Count > 0) lineas.Add(new LineaNota(TipoLinea.Texto, tramos));
+        return lineas;
+    }
+
+    private static Tramo TramoDe(string texto, JsonObject? a) => new(
+        texto,
+        Negrita: Bool(a, "bold"), Cursiva: Bool(a, "italic"), Subrayado: Bool(a, "underline"), Tachado: Bool(a, "strike"),
+        Enlace: a?["link"] is JsonValue l && l.TryGetValue<string>(out var url) && EsSeguro(url) ? url : null);
+
+    private static LineaNota LineaDe(List<Tramo> tramos, JsonObject? a)
+    {
+        var header = a?["header"] is JsonValue h && h.TryGetValue<int>(out var n) ? n : 0;
+        var lista = a?["list"] is JsonValue l && l.TryGetValue<string>(out var s) ? s : null;
+        var tipo = lista switch
+        {
+            "bullet" => TipoLinea.Vineta,
+            "ordered" => TipoLinea.Numerada,
+            "checked" or "unchecked" => TipoLinea.Tildable,
+            _ => header switch { 1 => TipoLinea.Titulo, 2 => TipoLinea.Subtitulo, _ => TipoLinea.Texto },
+        };
+        return new LineaNota(tipo, tramos, Tildada: lista == "checked");
+    }
+
+    private static bool Bool(JsonObject? a, string clave) =>
+        a?[clave] is JsonValue v && v.TryGetValue<bool>(out var b) && b;
+
+    private static bool EsSeguro(string url) =>
+        EsquemasSeguros.Any(e => url.Trim().StartsWith(e, StringComparison.OrdinalIgnoreCase));
+
+    private static IReadOnlyList<LineaNota> LeerTextoViejo(string? cuerpo) =>
+        (cuerpo ?? "").Split('\n')
+            .Select(l => l.TrimEnd('\r'))
+            .Select(l => l.TrimStart().StartsWith('-')
+                ? Linea(TipoLinea.Vineta, l.TrimStart()[1..].Trim())
+                : Linea(TipoLinea.Texto, l))
+            .ToList();
+
+    private static LineaNota Linea(TipoLinea tipo, string texto) =>
+        new(tipo, texto.Length == 0 ? [] : [new Tramo(texto)]);
+}
