@@ -20,6 +20,7 @@ public sealed class ErrorIa(string mensaje) : Exception(mensaje)
     public const string SinConexion = "No se pudo contactar a la IA. Revisá la conexión.";
     public const string Rechazo = "El proveedor no quiso procesar este texto.";
     public const string NoConectada = "La IA no está conectada.";
+    public const string Ilegible = "La IA devolvió una respuesta que no se pudo leer.";
 
     public static string ModeloInexistente(string modelo) => $"El modelo «{modelo}» no existe para este proveedor.";
     public static string Codigo(int codigo) => $"La IA devolvió un error (código {codigo}).";

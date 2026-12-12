@@ -92,4 +92,24 @@ public class IaServiceTests
         Assert.Equal("gemini-3.5-flash-lite", IaService.ModeloSugerido(ProveedorIa.Gemini));
         Assert.Equal("gpt-6-luna", IaService.ModeloSugerido(ProveedorIa.OpenAi));
     }
+
+    // Revisión final: una respuesta ilegible no puede llegar como excepción cruda a la pantalla.
+    [Fact]
+    public async Task Completar_RespuestaIlegible_EsErrorIa()
+    {
+        await _ia.ProbarYGuardarAsync(Conexion());
+        _cliente.Excepcion = new System.Text.Json.JsonException("no es json");
+
+        var e = await Assert.ThrowsAsync<ErrorIa>(() => _ia.CompletarAsync("i", "t", CancellationToken.None));
+
+        Assert.Equal(ErrorIa.Ilegible, e.Message);
+    }
+
+    [Fact]
+    public async Task Probar_RespuestaIlegible_DevuelveElMensaje()
+    {
+        _cliente.Excepcion = new KeyNotFoundException();
+
+        Assert.Equal(ErrorIa.Ilegible, await _ia.ProbarYGuardarAsync(Conexion()));
+    }
 }

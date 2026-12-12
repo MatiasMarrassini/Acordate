@@ -75,5 +75,10 @@ public sealed class IaService(IAlmacenIa almacen, FabricaClienteIa fabrica)
         {
             throw new ErrorIa(ErrorIa.SinConexion);
         }
+        catch (Exception e) when (e is not ErrorIa and not OperationCanceledException)
+        {
+            // Una respuesta con otra forma (un proxy, un JSON inesperado): nunca llega cruda a la pantalla.
+            throw new ErrorIa(ErrorIa.Ilegible);
+        }
     }
 }

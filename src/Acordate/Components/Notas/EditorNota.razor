@@ -26,7 +26,11 @@
             </div>
             @if (_textoIa is not null)
             {
-                <PanelMejorarIa Texto="@_textoIa" HaySeleccion="_seleccionIa" AlAplicar="AplicarIaAsync" AlCerrar="() => _textoIa = null" />
+                <PanelMejorarIa @key="_claveIa" Texto="@_textoIa" HaySeleccion="_seleccionIa" AlAplicar="AplicarIaAsync" AlCerrar="() => _textoIa = null" />
+            }
+            @if (_avisoIa is not null)
+            {
+                <p class="aviso-editor" role="alert" data-test="ia-aviso">@_avisoIa</p>
             }
             @if (Sugerencias.Count > 0)
             {
@@ -153,6 +157,9 @@
 
     private string? _textoIa;
     private bool _seleccionIa;
+    private string? _avisoIa;
+    // Cada vez que se toca el botón, el panel arranca de cero (no queda un resultado de otro pedido).
+    private Guid _claveIa = Guid.NewGuid();
 
     /// <summary>El botón «Mejorar con IA» de la barra: abre el panel con lo seleccionado (o toda la nota).</summary>
     [JSInvokable]
@@ -161,6 +168,8 @@
         if (string.IsNullOrWhiteSpace(texto) || !Ia.UsoMejorarNotas) return Task.CompletedTask;
         _textoIa = texto.Trim();
         _seleccionIa = haySeleccion;
+        _avisoIa = null;
+        _claveIa = Guid.NewGuid();
         StateHasChanged();
         return Task.CompletedTask;
     }
@@ -172,7 +181,9 @@
         try
         {
             // Quill aplica el cambio y avisa por AlCambiar, como cualquier edición.
-            await _modulo.InvokeVoidAsync("aplicarIa", _editor, r.Texto, r.Modo, r.ComoLista);
+            // Si la nota cambió mientras la IA pensaba, no se aplica: podría pisar otro texto.
+            if (!await _modulo.InvokeAsync<bool>("aplicarIa", _editor, r.Texto, r.Modo, r.ComoLista))
+                _avisoIa = "La nota cambió mientras la IA pensaba, así que no se aplicó. Volvé a intentarlo.";
         }
         catch (JSDisconnectedException) { }
         catch (JSException) { }

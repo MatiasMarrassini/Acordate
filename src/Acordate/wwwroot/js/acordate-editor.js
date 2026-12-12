@@ -51,12 +51,22 @@ function arreglarEnlaces() {
     Link.sanitize = url => original.call(Link, /^[a-z][a-z0-9+.-]*:/i.test(url) || url.startsWith("/") || url.startsWith("#") ? url : "https://" + url);
 }
 
-// Lo que tenía seleccionado el usuario al tocar «Mejorar con IA» (null: toda la nota).
+// Lo que se manda a la IA al tocar «Mejorar con IA»: lo seleccionado o, si no hay (o es solo espacios), toda la nota.
+// El rango se achica a lo que tiene texto (sin espacios ni saltos en los bordes) y se guarda junto con ese texto,
+// para poder comprobar al aplicar que la nota no cambió mientras la IA pensaba.
 function textoParaIa(quill, elemento) {
     const sel = quill.getSelection(true);
-    const hay = !!(sel && sel.length > 0);
-    elemento.__selIa = hay ? { index: sel.index, length: sel.length } : null;
-    return [hay ? quill.getText(sel.index, sel.length) : quill.getText(), hay];
+    const total = quill.getLength() - 1;
+    let rango = sel && sel.length > 0 ? { index: sel.index, length: sel.length } : null;
+    if (rango && quill.getText(rango.index, rango.length).trim() === "") rango = null;
+    const hay = rango !== null;
+    if (!rango) rango = { index: 0, length: total };
+    const crudo = quill.getText(rango.index, rango.length);
+    const inicio = crudo.length - crudo.trimStart().length;
+    const texto = crudo.trim();
+    elemento.__selIa = { index: rango.index + inicio, length: texto.length };
+    elemento.__textoIa = texto;
+    return [texto, hay];
 }
 
 export async function crear(elemento, formato, dotnet, conIa) {
@@ -103,11 +113,13 @@ export async function crear(elemento, formato, dotnet, conIa) {
 // «Pasar a lista» entra como viñetas.
 export function aplicarIa(elemento, texto, modo, comoLista) {
     const quill = elemento?.__quill;
-    if (!quill) return;
+    if (!quill) return false;
     const Delta = window.Quill.import("delta");
     const total = quill.getLength() - 1;   // sin el salto final de Quill
-    const sel = elemento.__selIa ?? { index: 0, length: total };
+    const sel = elemento.__selIa;
     elemento.__selIa = null;
+    // La nota cambió desde que se pidió: no se aplica (podría pisar otro texto).
+    if (!sel || quill.getText(sel.index, sel.length) !== elemento.__textoIa) return false;
     const lineas = texto.split("\n").map(l => l.trim()).filter(l => l !== "");
     const bloque = comoLista ? { list: "bullet", header: false } : { list: false, header: false };
 
@@ -116,7 +128,7 @@ export function aplicarIa(elemento, texto, modo, comoLista) {
         const empiezaLinea = sel.index === 0 || quill.getText(sel.index - 1, 1) === "\n";
         if (!comoLista) {
             quill.updateContents(d.insert(texto), "user");
-            return;
+            return true;
         }
         if (!empiezaLinea) d = d.insert("\n");
         // Si la selección llegaba al final de la línea, el último ítem usa ese mismo salto (sin dejar una línea vacía).
@@ -130,7 +142,7 @@ export function aplicarIa(elemento, texto, modo, comoLista) {
             const fin = sel.index + (empiezaLinea ? 0 : 1) + lineas.join("\n").length;
             quill.formatLine(fin, 0, "list", "bullet", "user");
         }
-        return;
+        return true;
     }
 
     // Insertar: la línea donde termina la selección no se parte ni pierde su formato.
@@ -148,6 +160,7 @@ export function aplicarIa(elemento, texto, modo, comoLista) {
         quill.insertText(total, "\n" + contenido, "user");
         quill.formatLine(total + 1, contenido.length, bloque, "user");
     }
+    return true;
 }
 
 export function destruir(elemento) {

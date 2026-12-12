@@ -7,6 +7,8 @@ public sealed class ClienteIaFalso : IClienteIa
 {
     public string Respuesta { get; set; } = "ok";
     public ErrorIa? Error { get; set; }
+    /// <summary>Cualquier otra excepción (por ejemplo, una respuesta que no se pudo leer).</summary>
+    public Exception? Excepcion { get; set; }
     public TaskCompletionSource? Pausa { get; set; }
     public List<(string Instrucciones, string Texto)> Llamadas { get; } = [];
 
@@ -15,6 +17,7 @@ public sealed class ClienteIaFalso : IClienteIa
         Llamadas.Add((instrucciones, texto));
         if (Pausa is not null) await Pausa.Task.WaitAsync(ct);
         if (Error is not null) throw Error;
+        if (Excepcion is not null) throw Excepcion;
         return Respuesta;
     }
 }

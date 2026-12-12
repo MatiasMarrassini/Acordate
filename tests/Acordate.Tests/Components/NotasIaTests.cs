@@ -35,6 +35,7 @@ public class NotasIaTests : MudBunitContext
         Services.AddSingleton(new RecordatoriosService(new RepositorioEnMemoria<Recordatorio>(), cfg, _tiempo));
         Services.AddSingleton(new GoogleCalendarService(new ClienteGoogleFalso(_tiempo, configurado: false), new RepositorioEnMemoria<EventoExterno>(), cfg, _tiempo));
         _modulo = JSInterop.SetupModule("./js/acordate-editor.js");
+        _modulo.Setup<bool>("aplicarIa", _ => true).SetResult(true);
         Render<MudPopoverProvider>();
         _dialogos = Render<MudDialogProvider>();
     }
@@ -198,5 +199,37 @@ public class NotasIaTests : MudBunitContext
 
         _dialogos.WaitForAssertion(() => Assert.Empty(_dialogos.FindAll("[data-test=panel-ia]")));
         Assert.Empty(_modulo.Invocations["aplicarIa"]);
+    }
+
+    // Revisión final: volver a tocar el botón con un resultado a la vista reinicia el panel (no queda el resultado viejo).
+    [Fact]
+    public void MejorarOtraVez_ReiniciaElPanel()
+    {
+        Conectar();
+        var editor = Abrir();
+        Mejorar(editor, "una frase");
+        _dialogos.WaitForElement("[data-test=ia-accion-resumir]").Click();
+        _dialogos.WaitForElement("[data-test=ia-resultado]");
+
+        Mejorar(editor, "toda la nota", seleccion: false);
+
+        _dialogos.WaitForAssertion(() => Assert.Empty(_dialogos.FindAll("[data-test=ia-resultado]")));
+        Assert.NotNull(_dialogos.Find("[data-test=ia-accion-corregir]"));
+        Assert.Contains("toda la nota", _dialogos.Find("[data-test=panel-ia]").TextContent);
+    }
+
+    // Revisión final: si la nota cambió mientras la IA pensaba, no se aplica y se avisa.
+    [Fact]
+    public void NotaCambiada_NoSeAplica_YAvisa()
+    {
+        _modulo.Setup<bool>("aplicarIa", _ => true).SetResult(false);
+        Conectar();
+        var editor = Abrir();
+        Mejorar(editor);
+        _dialogos.WaitForElement("[data-test=ia-accion-corregir]").Click();
+
+        _dialogos.WaitForElement("[data-test=ia-reemplazar]").Click();
+
+        _dialogos.WaitForAssertion(() => Assert.Contains("La nota cambió", _dialogos.Find("[data-test=ia-aviso]").TextContent));
     }
 }
