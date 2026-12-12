@@ -57,7 +57,7 @@
 
     private DateOnly Hoy => DateOnly.FromDateTime(Tiempo.GetLocalNow().DateTime);
 
-    private CargaRapida Carga => InterpreteRapido.Interpretar(_texto, Hoy);
+    private CargaRapida Carga => InterpreteRapido.Interpretar(_texto, Hoy, TimeOnly.FromDateTime(Tiempo.GetLocalNow().DateTime));
 
     private async Task TeclaAsync(KeyboardEventArgs e)
     {

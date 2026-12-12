@@ -372,4 +372,97 @@ public class NotificacionesServiceTests
         Assert.Single(svc.EnPantalla);
         Assert.Empty((await _almacen.CargarAsync()).Pospuestos);
     }
+
+    [Fact]
+    public async Task Pospuesto_RutinaHechaEseDia_NoAvisa()
+    {
+        var r = RecordatorioFactory.Crear(TipoRecordatorio.Rutina, "Pastilla", new DateTime(2026, 12, 1));
+        r.Hora = new TimeOnly(8, 30);
+        r.Repeticion = new Repeticion(FrecuenciaRepeticion.Diaria);
+        await _repo.GuardarAsync(r);
+        var svc = Nuevo();
+        IrA(8, 0);
+        await svc.ChequearAsync();
+        IrA(8, 31);
+        await svc.ChequearAsync();
+        _notificador.Mostradas.Clear();
+
+        await svc.PosponerAsync(Assert.Single(svc.EnPantalla).Clave, Posponer.Minutos10);
+        r.DiasCompletados.Add(Hoy);
+        await _repo.GuardarAsync(r);
+        IrA(8, 42);
+        await svc.ChequearAsync();
+
+        Assert.Empty(_notificador.Mostradas);
+    }
+
+    [Fact]
+    public async Task Posponer_DuranteUnChequeo_NoSePierde()
+    {
+        var almacen = new AlmacenEstadoAvisosQueCopia();
+        var notificador = new NotificadorQueFrena();
+        var svc = new NotificacionesService(_repo, _cfg, almacen, notificador, _tiempo);
+        await Importante("Banco", 8, 30);
+        await Importante("Luz", 8, 40);
+        IrA(8, 0);
+        await svc.ChequearAsync();
+        IrA(8, 31);
+        await svc.ChequearAsync();
+        var banco = Assert.Single(svc.EnPantalla).Clave;
+
+        notificador.Frenar();
+        IrA(8, 41);
+        var chequeo = svc.ChequearAsync();          // queda frenado mostrando «Luz»
+        await notificador.Frenado;
+        var posponer = svc.PosponerAsync(banco, Posponer.Minutos10);
+        notificador.Soltar();
+        await Task.WhenAll(chequeo, posponer);
+
+        Assert.Single((await almacen.CargarAsync()).Pospuestos);
+    }
+}
+
+/// <summary>Como IndexedDB: cada carga devuelve una copia nueva, así se ven las escrituras que se pisan.</summary>
+public sealed class AlmacenEstadoAvisosQueCopia : IAlmacenEstadoAvisos
+{
+    private string? _json;
+
+    public Task<EstadoAvisos> CargarAsync() =>
+        Task.FromResult(_json is null ? new EstadoAvisos() : System.Text.Json.JsonSerializer.Deserialize<EstadoAvisos>(_json)!);
+
+    public Task GuardarAsync(EstadoAvisos estado)
+    {
+        _json = System.Text.Json.JsonSerializer.Serialize(estado);
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>Notificador que se puede frenar en el próximo MostrarAsync.</summary>
+public sealed class NotificadorQueFrena : INotificadorNavegador
+{
+    private TaskCompletionSource? _frenado;
+    private TaskCompletionSource? _soltar;
+
+    public Task Frenado => _frenado!.Task;
+
+    public void Frenar()
+    {
+        _frenado = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _soltar = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+
+    public void Soltar() => _soltar!.TrySetResult();
+
+    public Task<PermisoNotificaciones> PermisoAsync() => Task.FromResult(PermisoNotificaciones.Concedido);
+
+    public Task<PermisoNotificaciones> PedirPermisoAsync() => Task.FromResult(PermisoNotificaciones.Concedido);
+
+    public async Task MostrarAsync(string titulo, string cuerpo, string tag, Guid? abrirId)
+    {
+        if (_soltar is { } soltar)
+        {
+            _frenado!.TrySetResult();
+            await soltar.Task;
+        }
+    }
 }

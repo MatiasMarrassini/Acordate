@@ -18,7 +18,7 @@ public static partial class InterpreteRapido
     private const string Dia = "lunes|martes|miercoles|jueves|viernes|sabados?|domingos?";
     private const string Mes = "enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre";
 
-    public static CargaRapida Interpretar(string texto, DateOnly hoy)
+    public static CargaRapida Interpretar(string texto, DateOnly hoy, TimeOnly? ahora = null)
     {
         var original = texto ?? "";
         var t = new Trabajo(original);
@@ -29,6 +29,10 @@ public static partial class InterpreteRapido
             : (Importancia?)null;
         var fecha = Fecha(t, hoy, out var finFecha);
         var hora = Hora(t, finFecha ?? finRepeticion);
+
+        // Una hora sin día es para hoy, o para mañana si esa hora ya pasó: si no, el recordatorio nunca avisaría.
+        if (fecha is null && repeticion is null && hora is { } h)
+            fecha = ahora is { } ya && h < ya ? hoy.AddDays(1) : hoy;
 
         var tipo = repeticion is not null ? TipoRecordatorio.Rutina
             : fecha is not null || importancia >= Importancia.Alta ? TipoRecordatorio.Importante
@@ -150,8 +154,24 @@ public static partial class InterpreteRapido
 
         if (m is null || HoraValida(m) is not { } hora) return null;
         t.Quitar(m);
+        var fin = m.Index + m.Length;
 
-        if (t.BuscarDesde(Periodo(), m.Index + m.Length) is { } p)
+        // «9 y media», «9 y cuarto», «9 y 30», «9 menos cuarto».
+        if (hora.Minute == 0 && t.BuscarDesde(Fraccion(), fin) is { } f)
+        {
+            var minutos = f.Groups["menos"].Success ? -15
+                : f.Groups["frac"].Value == "media" ? 30
+                : f.Groups["frac"].Value == "cuarto" ? 15
+                : int.Parse(f.Groups["frac"].Value);
+            if (minutos is >= -15 and <= 59)
+            {
+                t.Quitar(f);
+                hora = hora.AddMinutes(minutos);
+                fin = f.Index + f.Length;
+            }
+        }
+
+        if (t.BuscarDesde(Periodo(), fin) is { } p)
         {
             t.Quitar(p);
             if (p.Groups["p"].Value is "tarde" or "noche" && hora.Hour < 12) hora = hora.AddHours(12);
@@ -198,12 +218,14 @@ public static partial class InterpreteRapido
     [GeneratedRegex(@"\b(?<d>\d{1,2})/(?<m>\d{1,2})(?:/(?<a>\d{2}|\d{4}))?\b")] private static partial Regex Barra();
     [GeneratedRegex(@"\b(?<d>\d{1,2})\s+de\s+(?<mes>" + Mes + @")(?:\s+(?:de\s+)?(?<a>\d{4}))?\b")] private static partial Regex DeMes();
     [GeneratedRegex(@"\b(?:(?:el\s+)?(?:este|proximo)\s+|el\s+)?(?<dia>lunes|martes|miercoles|jueves|viernes|sabado|domingo)\b")] private static partial Regex DiaSuelto();
-    [GeneratedRegex(@"\bel\s+(?<n>\d{1,2})\b(?![:./])")] private static partial Regex ElNumero();
+    [GeneratedRegex(@"\bel\s+(?<n>\d{1,2})\b(?![:./%,\d])")] private static partial Regex ElNumero();
     [GeneratedRegex(@"\b(?:al\s+|del\s+|a\s+)?mediodia\b")] private static partial Regex Mediodia();
-    [GeneratedRegex(@"\ba\s+las?\s+(?<h>\d{1,2})(?:[:.](?<min>\d{2}))?(?:\s*(?:hs|h)\b)?(?!/)")] private static partial Regex ALas();
-    [GeneratedRegex(@"\b(?<h>\d{1,2})[:.](?<min>\d{2})(?:\s*(?:hs|h)\b)?")] private static partial Regex HoraConMinutos();
-    [GeneratedRegex(@"\b(?<h>\d{1,2})\s*(?:hs|h)\b")] private static partial Regex HoraConH();
-    [GeneratedRegex(@"\G\s+(?<h>\d{1,2})(?:[:.](?<min>\d{2}))?(?:\s*(?:hs|h)\b)?\b(?![:./])")] private static partial Regex NumeroInicial();
+    // Los montos («12.000», «$1.200,50») no son horas: ni un dígito, punto, coma o $ antes, ni otro dígito después.
+    [GeneratedRegex(@"\ba\s+las?\s+(?<h>\d{1,2})(?:[:.](?<min>\d{2})(?!\d))?(?:\s*(?:hs|h)\b)?(?![/\d]|[.,]\d)")] private static partial Regex ALas();
+    [GeneratedRegex(@"(?<![\d.,$])\b(?<h>\d{1,2})[:.](?<min>\d{2})(?![\d]|[.,]\d)(?:\s*(?:hs|h)\b)?")] private static partial Regex HoraConMinutos();
+    [GeneratedRegex(@"(?<![\d.,$])\b(?<h>\d{1,2})\s*(?:hs|h)\b")] private static partial Regex HoraConH();
+    [GeneratedRegex(@"\G\s+(?<h>\d{1,2})(?:[:.](?<min>\d{2})(?!\d))?(?:\s*(?:hs|h)\b)?\b(?![:./,\d%])")] private static partial Regex NumeroInicial();
+    [GeneratedRegex(@"\G\s+(?:y\s+(?<frac>media|cuarto|\d{1,2})|(?<menos>menos\s+cuarto))\b")] private static partial Regex Fraccion();
     [GeneratedRegex(@"\G\s*(?:de|a)\s+la\s+(?<p>manana|tarde|noche|madrugada)\b")] private static partial Regex Periodo();
 
     /// <summary>El texto original y su copia normalizada; lo reconocido se borra de la copia y se marca para sacarlo del título.</summary>
@@ -257,6 +279,12 @@ public static partial class InterpreteRapido
 
         private static string Normalizado(string s) => new(s.Select(Normalizar).ToArray());
 
-        private static char Normalizar(char c) => char.ToLowerInvariant(c.ToString().Normalize(NormalizationForm.FormD)[0]);
+        private static char Normalizar(char c)
+        {
+            // Las mitades de un emoji (pares sustitutos) no se pueden normalizar solas: quedan como están.
+            if (char.IsSurrogate(c)) return c;
+            try { return char.ToLowerInvariant(c.ToString().Normalize(NormalizationForm.FormD)[0]); }
+            catch (ArgumentException) { return c; }
+        }
     }
 }

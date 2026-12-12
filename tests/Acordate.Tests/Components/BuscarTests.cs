@@ -128,6 +128,24 @@ public class BuscarTests : MudBunitContext
         _provider.WaitForAssertion(() => VerificarFocoEn("input[data-test=texto-busqueda]"));
     }
 
+    [Fact]
+    public void Archivo_YaAbierto_CambiaLaBusqueda()
+    {
+        Guardar("Banco viejo", archivado: true);
+        Guardar("Luz vieja", archivado: true);
+        var cut = Render<Acordate.Components.Recordatorios.VistaArchivo>(p => p.Add(x => x.BusquedaInicial, "banco"));
+        cut.WaitForAssertion(() => Assert.DoesNotContain("Luz vieja", cut.Markup));
+
+        cut.Render(p => p.Add(x => x.BusquedaInicial, "luz"));
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Equal("luz", cut.Find("[data-test=buscar-archivo]").GetAttribute("value"));
+            Assert.Contains("Luz vieja", cut.Markup);
+            Assert.DoesNotContain("Banco viejo", cut.Markup);
+        });
+    }
+
     /// <summary>El campo recibió FocusAsync: compara el ElementReference que se pasó con el del input.</summary>
     private void VerificarFocoEn(string selector)
     {

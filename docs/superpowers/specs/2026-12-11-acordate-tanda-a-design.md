@@ -48,6 +48,8 @@ Para los atajos, un listener de teclado en JS que llama a .NET (igual que `TemaJ
   - **Horas:** `a las 9`, `a la 1`, `9:30`, `9.30`, `9hs`, `9 hs`, `21h`; un número solo (1 a 23) justo después de un día (`mañana 9`); `mediodía` = 12:00; `de la tarde` / `de la noche` suman 12 a las horas menores a 12. `a la mañana` / `de la mañana` no son una fecha.
   - **Repetición:** `todos los días`, `cada día`, `diariamente` → diaria; `todos los lunes`, `cada lunes`, `los lunes y jueves`, `todos los lunes, miércoles y viernes` → semanal con esos días; `todos los meses`, `cada mes` (con `el 5` opcional) → mensual.
   - **Importancia:** `urgente` → Urgente; `importante` → Alta.
+- **Hora sin día** («ir al banco a las 15hs»): es para hoy, o para mañana si esa hora ya pasó. Si no, quedaría un General sin fecha que nunca avisa (decidido en la revisión final).
+- **Montos y porcentajes no son horas ni fechas:** «12.000», «$1.200,50», «el 10%» quedan en el título. Se entienden «9 y media», «9 y cuarto», «9 y 30» y «9 menos cuarto».
 - **Tipo resultante:** con repetición → Rutina; si no, con fecha o con importancia Alta/Urgente → Importante; si no → General. Los valores por defecto de cada tipo (diseño §8.1) se respetan y lo entendido los pisa.
 - **Título:** el texto sin las partes entendidas, con espacios normalizados y la primera letra en mayúscula. Si queda vacío, no se crea nada y la vista previa lo dice.
 - Un número que no está en esas posiciones queda en el título: «pagar 2 facturas» no tiene hora.

@@ -28,7 +28,17 @@ public sealed class NotificacionesService(
 
     public event Action? Cambio;
 
+    // ChequearAsync y PosponerAsync leen y guardan el mismo estado: de a uno, para que uno no pise lo que guardó el otro.
+    private readonly SemaphoreSlim _estadoOcupado = new(1, 1);
+
     public async Task ChequearAsync()
+    {
+        await _estadoOcupado.WaitAsync();
+        try { await ChequearSinEsperarAsync(); }
+        finally { _estadoOcupado.Release(); }
+    }
+
+    private async Task ChequearSinEsperarAsync()
     {
         var ahora = tiempo.GetLocalNow().DateTime;
         var estado = await almacen.CargarAsync();
@@ -73,7 +83,7 @@ public sealed class NotificacionesService(
 
         foreach (var p in vencidos)
         {
-            if (!p.Externo && !SigueVigente(todos.FirstOrDefault(r => r.Id == p.RecordatorioId))) continue;
+            if (!p.Externo && !SigueVigente(todos.FirstOrDefault(r => r.Id == p.RecordatorioId), p.Ocurrencia)) continue;
 
             var aviso = new Aviso(p.RecordatorioId, p.Ocurrencia, p.Momento, p.Titulo, p.Detalle, p.Importancia)
             {
@@ -84,9 +94,12 @@ public sealed class NotificacionesService(
         }
     }
 
-    /// <summary>Un pospuesto deja de tener sentido si el recordatorio se borró, se archivó o se finalizó (las rutinas no se finalizan).</summary>
-    private static bool SigueVigente(Recordatorio? r) =>
-        r is { Archivado: false } && (r.Tipo == TipoRecordatorio.Rutina || r.Estado != EstadoTablero.Finalizado);
+    /// <summary>Un pospuesto deja de tener sentido si el recordatorio se borró, se archivó o se finalizó;
+    /// en una rutina, si ya se tildó ese día.</summary>
+    private static bool SigueVigente(Recordatorio? r, DateOnly ocurrencia) =>
+        r is { Archivado: false } && (r.Tipo == TipoRecordatorio.Rutina
+            ? !r.DiasCompletados.Contains(ocurrencia)
+            : r.Estado != EstadoTablero.Finalizado);
 
     /// <summary>Saca el aviso del panel y lo vuelve a avisar más tarde. No cambia el recordatorio.</summary>
     public async Task PosponerAsync(string clave, Posponer cuanto)
@@ -101,9 +114,14 @@ public sealed class NotificacionesService(
             _ => DateOnly.FromDateTime(ahora).AddDays(1).ToDateTime(cfg.Actual.HoraAvisoTodoElDia),
         };
 
-        var estado = await almacen.CargarAsync();
-        estado.Pospuestos.Add(new Pospuesto(a.RecordatorioId, a.Externo, a.Ocurrencia, momento, a.Titulo, a.Detalle, a.Importancia));
-        await almacen.GuardarAsync(estado);
+        await _estadoOcupado.WaitAsync();
+        try
+        {
+            var estado = await almacen.CargarAsync();
+            estado.Pospuestos.Add(new Pospuesto(a.RecordatorioId, a.Externo, a.Ocurrencia, momento, a.Titulo, a.Detalle, a.Importancia));
+            await almacen.GuardarAsync(estado);
+        }
+        finally { _estadoOcupado.Release(); }
 
         _enPantalla.Remove(a);
         Cambio?.Invoke();

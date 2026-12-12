@@ -42,10 +42,18 @@
     /// <summary>Viene de la búsqueda global (?vista=archivo&buscar=…).</summary>
     [Parameter] public string? BusquedaInicial { get; set; }
 
-    protected override async Task OnInitializedAsync()
+    private string? _busquedaRecibida;
+    private bool _cargado;
+
+    protected override void OnInitialized() => Svc.Cambio += AlCambiar;
+
+    // Con el Archivo ya abierto, una nueva búsqueda global cambia el parámetro sin volver a crear el componente.
+    protected override async Task OnParametersSetAsync()
     {
-        _busqueda = BusquedaInicial ?? "";
-        Svc.Cambio += AlCambiar;
+        if (_cargado && _busquedaRecibida == BusquedaInicial) return;
+        _cargado = true;
+        _busquedaRecibida = BusquedaInicial;
+        _busqueda = BusquedaInicial ?? _busqueda;
         await CargarAsync();
     }
 

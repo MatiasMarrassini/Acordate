@@ -135,4 +135,69 @@ public class InterpreteRapidoTests
     [Fact]
     public void Interpretar_SoloFecha_TituloVacio() =>
         Assert.Equal("", InterpreteRapido.Interpretar("mañana 9", Hoy).Titulo);
+
+    // ---- Correcciones de la revisión final ----
+
+    [Theory]
+    [InlineData("regalo 👍", "Regalo 👍")]
+    [InlineData("cumple 🎂 de Juan", "Cumple 🎂 de Juan")]
+    public void Interpretar_ConEmoji_NoFallaYLoDejaEnElTitulo(string texto, string titulo) =>
+        Assert.Equal(titulo, InterpreteRapido.Interpretar(texto, Hoy).Titulo);
+
+    [Fact]
+    public void Interpretar_EmojiConFecha_EntiendeLaFecha()
+    {
+        var c = InterpreteRapido.Interpretar("cumple 🎂 de Juan mañana", Hoy);
+        Assert.Equal(("Cumple 🎂 de Juan", (DateOnly?)new DateOnly(2026, 12, 10)), (c.Titulo, c.Fecha));
+    }
+
+    [Theory]
+    [InlineData("transferir 12.000 a Juan", "Transferir 12.000 a Juan")]
+    [InlineData("pagar 1.500 de luz", "Pagar 1.500 de luz")]
+    [InlineData("pagar $1.200,50 de gas", "Pagar $1.200,50 de gas")]
+    public void Interpretar_MontoConSeparadorDeMiles_NoEsHora(string texto, string titulo)
+    {
+        var c = InterpreteRapido.Interpretar(texto, Hoy);
+        Assert.Equal((titulo, (TimeOnly?)null), (c.Titulo, c.Hora));
+    }
+
+    [Fact]
+    public void Interpretar_MontoConFecha_SoloEntiendeLaFecha()
+    {
+        var c = InterpreteRapido.Interpretar("pagar $1.200,50 mañana", Hoy);
+        Assert.Equal(("Pagar $1.200,50", (DateOnly?)new DateOnly(2026, 12, 10), (TimeOnly?)null), (c.Titulo, c.Fecha, c.Hora));
+    }
+
+    [Fact]
+    public void Interpretar_HoraSinDia_EsHoySiTodaviaNoPaso()
+    {
+        var c = InterpreteRapido.Interpretar("ir al banco a las 15hs", Hoy, new TimeOnly(10, 0));
+        Assert.Equal(("Ir al banco", TipoRecordatorio.Importante, (DateOnly?)Hoy, (TimeOnly?)new TimeOnly(15, 0)), (c.Titulo, c.Tipo, c.Fecha, c.Hora));
+    }
+
+    [Fact]
+    public void Interpretar_HoraSinDia_EsMananaSiYaPaso() =>
+        Assert.Equal(new DateOnly(2026, 12, 10), InterpreteRapido.Interpretar("18:30 reunión", Hoy, new TimeOnly(19, 0)).Fecha);
+
+    [Fact]
+    public void Interpretar_RutinaConHora_SigueSinFecha() =>
+        Assert.Null(InterpreteRapido.Interpretar("todos los días 8 sacar al perro", Hoy, new TimeOnly(10, 0)).Fecha);
+
+    [Theory]
+    [InlineData("a las 9 y media banco", "09:30")]
+    [InlineData("mañana 9 y cuarto banco", "09:15")]
+    [InlineData("mañana 9 y 30 banco", "09:30")]
+    [InlineData("mañana 9 menos cuarto banco", "08:45")]
+    public void Interpretar_YMediaYCuarto(string texto, string hora)
+    {
+        var c = InterpreteRapido.Interpretar(texto, Hoy);
+        Assert.Equal(("Banco", (TimeOnly?)TimeOnly.Parse(hora)), (c.Titulo, c.Hora));
+    }
+
+    [Fact]
+    public void Interpretar_ElPorcentaje_NoEsFecha()
+    {
+        var c = InterpreteRapido.Interpretar("pagar el 10% de la deuda", Hoy);
+        Assert.Equal(("Pagar el 10% de la deuda", (DateOnly?)null), (c.Titulo, c.Fecha));
+    }
 }

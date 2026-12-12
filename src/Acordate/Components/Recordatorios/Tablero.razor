@@ -118,7 +118,7 @@
             return;
         }
 
-        var carga = InterpreteRapido.Interpretar(_textoAlta, Hoy);
+        var carga = InterpreteRapido.Interpretar(_textoAlta, Hoy, TimeOnly.FromDateTime(Tiempo.GetLocalNow().DateTime));
         if (carga.Titulo.Length == 0) return;
         _textoAlta = "";
         var nuevo = await Svc.CrearDesdeCargaAsync(carga, columna);
