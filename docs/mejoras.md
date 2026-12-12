@@ -33,7 +33,10 @@ Idea de Matías: la IA es una opción que **no aparece en ningún lado hasta con
 
 - Checklist (subtareas) dentro de una card.
 - Rutinas con racha («7 días seguidos») y un historial simple.
-- Etiquetas o colores por proyecto en el tablero, con filtro.
+- **Tags (etiquetas)** para notas, recordatorios y eventos del calendario (idea de Matías, 2026-12-11). Ej.: el tag «Facultad» en la nota «estudiar capítulo 3», en el recordatorio «examen» y en la rutina «clases».
+  - Filtrar por tag en cada pestaña.
+  - Una **pestaña nueva de tags**: elegís o buscás un tag y ves todo lo de ese tag como un Inicio filtrado: arriba el calendario con sus eventos, después los recordatorios y después las notas.
+  - A pensar en el diseño: color por tag, cómo se ponen rápido (por ejemplo `#facultad` en la carga rápida) y si los eventos traídos de Google pueden llevar tags (son de solo lectura en Google, pero el tag viviría en Acordate).
 - Fondo personalizado (colores o imágenes).
 - Accesibilidad: chips del calendario usables con teclado.
 
