@@ -3,7 +3,7 @@
 Lista de mejoras acordada con Matías el 2026-12-11. Cada tanda se diseña y se planifica por separado antes de construirla.
 La conexión real con Google y el deploy a GitHub Pages (fase 7) quedan para el final.
 
-## Tanda A — uso diario (en diseño)
+## Tanda A — uso diario (diseño: `superpowers/specs/2026-12-11-acordate-tanda-a-design.md`, plan: `superpowers/plans/2026-12-11-acordate-tanda-a.md`)
 
 1. **Carga rápida con lenguaje natural**, sin IA: escribir «mañana 9 pagar la tarjeta» y que complete fecha y hora.
 2. **Posponer un aviso**: en 10 min, en 1 h, mañana; desde el panel de avisos y la notificación.
