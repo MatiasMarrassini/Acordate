@@ -28,6 +28,7 @@
                        @onclick:stopPropagation @onchange="e => Svc.MarcarRutinaAsync(r.Id, Hoy, e.Value is true)" />
                 <span class="hora">@(r.Hora?.ToString("HH:mm") ?? "—")</span>
                 <span class="rutina-titulo @(hecha ? "hecha" : "")">@r.Titulo</span>
+                <FueguitoRacha Rutina="r" Hoy="Hoy" />
                 <span class="resumen">@ResumenRepeticion(r)</span>
                 <span class="barra-importancia" style="background:@PresentacionRecordatorio.VariableColor(r.Importancia)"
                       title="Importancia @PresentacionRecordatorio.TextoImportancia(r.Importancia)"></span>

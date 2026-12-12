@@ -60,6 +60,11 @@
                     </section>
                 }
 
+                @if (_r.Tipo == TipoRecordatorio.Rutina)
+                {
+                    <GrillaRacha Rutina="_r" Hoy="Hoy" />
+                }
+
                 <section class="historial">
                     <h3>Historial de avances</h3>
                     <div class="nuevo-avance">

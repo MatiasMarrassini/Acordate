@@ -201,4 +201,50 @@ public class RutinasYArchivoTests : MudBunitContext
 
         _dialogos.WaitForElement("[data-test=chip-Facultad]");
     }
+
+    // ---- Rachas (tanda D) ----
+
+    private Recordatorio RutinaConRacha(params int[] diasDeDiciembre)
+    {
+        var r = RecordatorioFactory.Crear(TipoRecordatorio.Rutina, "Leer", Ahora);
+        r.Hora = new TimeOnly(8, 0);
+        r.Fecha = new DateOnly(2026, 12, 1);
+        r.Repeticion = new Repeticion(FrecuenciaRepeticion.Diaria);
+        foreach (var d in diasDeDiciembre) r.DiasCompletados.Add(new DateOnly(2026, 12, d));
+        _repo.GuardarAsync(r).GetAwaiter().GetResult();
+        return r;
+    }
+
+    [Fact]
+    public void Rutinas_ConRacha_MuestraFueguito()
+    {
+        var r = RutinaConRacha(6, 7, 8);
+        var cut = Render<ListaRutinas>();
+
+        cut.WaitForAssertion(() =>
+        {
+            var racha = cut.Find($"[data-test=racha-{r.Id}]");
+            Assert.Equal("🔥 3", racha.TextContent.Trim());
+            Assert.Equal("Racha: 3 seguidas", racha.GetAttribute("aria-label"));
+        });
+    }
+
+    [Fact]
+    public void Rutinas_RachaDeUno_NoMuestraNada()
+    {
+        var r = RutinaConRacha(8);
+        var cut = Render<ListaRutinas>();
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll($"[data-rutina='{r.Id}']")));
+        Assert.Empty(cut.FindAll($"[data-test=racha-{r.Id}]"));
+    }
+
+    [Fact]
+    public void RutinaDeHoy_ConRacha_MuestraFueguito()
+    {
+        var r = RutinaConRacha(6, 7, 8);
+        var cut = Render<Acordate.Components.Inicio.PanelRutinaHoy>(p => p.Add(c => c.Recordatorios, [r]).Add(c => c.Hoy, Hoy));
+
+        Assert.Equal("🔥 3", cut.Find($"[data-test=racha-{r.Id}]").TextContent.Trim());
+    }
 }

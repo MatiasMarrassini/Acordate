@@ -1,0 +1,15 @@
+@using Acordate.Services
+@* El «🔥 N» de una rutina, desde 2 seguidas. *@
+@if (_racha.Actual >= 2)
+{
+    <span class="racha" data-test="racha-@Rutina.Id" aria-label="Racha: @_racha.Actual seguidas" title="Racha: @_racha.Actual seguidas">🔥 @_racha.Actual</span>
+}
+
+@code {
+    [Parameter, EditorRequired] public Recordatorio Rutina { get; set; } = default!;
+    [Parameter] public DateOnly Hoy { get; set; }
+
+    private Racha _racha;
+
+    protected override void OnParametersSet() => _racha = Rachas.Calcular(Rutina, Hoy);
+}
