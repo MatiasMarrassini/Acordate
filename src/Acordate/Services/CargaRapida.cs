@@ -1,0 +1,262 @@
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+using Acordate.Models;
+
+namespace Acordate.Services;
+
+/// <summary>Lo que se entendió de un texto de carga rápida (diseño de la tanda A, §1).</summary>
+public sealed record CargaRapida(string Titulo, TipoRecordatorio Tipo, DateOnly? Fecha, TimeOnly? Hora, Repeticion? Repeticion, Importancia? Importancia);
+
+/// <summary>
+/// Interpreta frases como «mañana 9 pagar la tarjeta» sin IA. Lo que no reconoce queda en el título: nunca adivina.
+/// Trabaja sobre una copia en minúsculas y sin tildes con las mismas posiciones que el texto original,
+/// así lo que se reconoce en la copia se saca del original.
+/// </summary>
+public static partial class InterpreteRapido
+{
+    private const string Dia = "lunes|martes|miercoles|jueves|viernes|sabados?|domingos?";
+    private const string Mes = "enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre";
+
+    public static CargaRapida Interpretar(string texto, DateOnly hoy)
+    {
+        var original = texto ?? "";
+        var t = new Trabajo(original);
+
+        var repeticion = Repeticion(t, out var finRepeticion);
+        var importancia = t.Quitar(Urgente()) is not null ? Importancia.Urgente
+            : t.Quitar(Importante()) is not null ? Importancia.Alta
+            : (Importancia?)null;
+        var fecha = Fecha(t, hoy, out var finFecha);
+        var hora = Hora(t, finFecha ?? finRepeticion);
+
+        var tipo = repeticion is not null ? TipoRecordatorio.Rutina
+            : fecha is not null || importancia >= Importancia.Alta ? TipoRecordatorio.Importante
+            : TipoRecordatorio.General;
+
+        return new CargaRapida(t.Titulo(), tipo, fecha, hora, repeticion, importancia);
+    }
+
+    // ---- Repetición ----
+
+    private static Repeticion? Repeticion(Trabajo t, out int? fin)
+    {
+        fin = null;
+        if (t.Quitar(Diaria()) is { } d) { fin = d.Index + d.Length; return new Repeticion(FrecuenciaRepeticion.Diaria); }
+
+        if (t.Quitar(Semanal()) is { } s)
+        {
+            fin = s.Index + s.Length;
+            var dias = DiaNombre().Matches(s.Groups["dias"].Value).Select(m => DiaDeLaSemana(m.Value)).Distinct().ToList();
+            return new Repeticion(FrecuenciaRepeticion.Semanal, dias);
+        }
+
+        if (t.Quitar(Mensual()) is { } m)
+        {
+            fin = m.Index + m.Length;
+            int? diaDelMes = m.Groups["dia"].Success && int.Parse(m.Groups["dia"].Value) is var n and >= 1 and <= 31 ? n : null;
+            return new Repeticion(FrecuenciaRepeticion.Mensual, null, diaDelMes);
+        }
+
+        return null;
+    }
+
+    // ---- Fecha ----
+
+    private static DateOnly? Fecha(Trabajo t, DateOnly hoy, out int? fin)
+    {
+        fin = null;
+
+        if (t.Quitar(PasadoManana()) is { } pm) { fin = pm.Index + pm.Length; return hoy.AddDays(2); }
+        if (t.Quitar(Manana()) is { } ma) { fin = ma.Index + ma.Length; return hoy.AddDays(1); }
+        if (t.Quitar(Hoy()) is { } h) { fin = h.Index + h.Length; return hoy; }
+
+        if (t.Quitar(EnDias()) is { } en)
+        {
+            fin = en.Index + en.Length;
+            var n = int.Parse(en.Groups["n"].Value);
+            return hoy.AddDays(en.Groups["unidad"].Value.StartsWith("semana") ? n * 7 : n);
+        }
+
+        if (t.Buscar(Barra()) is { } b && FechaConBarra(b, hoy) is { } fb) { t.Quitar(b); fin = b.Index + b.Length; return fb; }
+        if (t.Buscar(DeMes()) is { } dm && FechaDeMes(dm, hoy) is { } fdm) { t.Quitar(dm); fin = dm.Index + dm.Length; return fdm; }
+
+        if (t.Quitar(DiaSuelto()) is { } ds)
+        {
+            fin = ds.Index + ds.Length;
+            var objetivo = DiaDeLaSemana(ds.Groups["dia"].Value);
+            var dias = ((int)objetivo - (int)hoy.DayOfWeek + 7) % 7;
+            return hoy.AddDays(dias == 0 ? 7 : dias);
+        }
+
+        if (t.Buscar(ElNumero()) is { } el && int.Parse(el.Groups["n"].Value) is var d and >= 1 and <= 31)
+        {
+            t.Quitar(el);
+            fin = el.Index + el.Length;
+            return ProximoDiaDelMes(d, hoy);
+        }
+
+        return null;
+    }
+
+    private static DateOnly? FechaConBarra(Match m, DateOnly hoy)
+    {
+        var dia = int.Parse(m.Groups["d"].Value);
+        var mes = int.Parse(m.Groups["m"].Value);
+        if (m.Groups["a"].Success)
+        {
+            var anio = int.Parse(m.Groups["a"].Value);
+            if (anio < 100) anio += 2000;
+            return Valida(anio, mes, dia);
+        }
+        return EsteAnioOElQueViene(mes, dia, hoy);
+    }
+
+    private static DateOnly? FechaDeMes(Match m, DateOnly hoy)
+    {
+        var dia = int.Parse(m.Groups["d"].Value);
+        var mes = NumeroDeMes(m.Groups["mes"].Value);
+        return m.Groups["a"].Success ? Valida(int.Parse(m.Groups["a"].Value), mes, dia) : EsteAnioOElQueViene(mes, dia, hoy);
+    }
+
+    private static DateOnly? EsteAnioOElQueViene(int mes, int dia, DateOnly hoy) =>
+        Valida(hoy.Year, mes, dia) is { } f && f >= hoy ? f : Valida(hoy.Year + 1, mes, dia);
+
+    private static DateOnly ProximoDiaDelMes(int dia, DateOnly hoy)
+    {
+        var mes = new DateOnly(hoy.Year, hoy.Month, 1);
+        while (true)
+        {
+            if (dia <= DateTime.DaysInMonth(mes.Year, mes.Month) && new DateOnly(mes.Year, mes.Month, dia) is var f && f >= hoy) return f;
+            mes = mes.AddMonths(1);
+        }
+    }
+
+    private static DateOnly? Valida(int anio, int mes, int dia) =>
+        mes is >= 1 and <= 12 && anio is >= 1 and <= 9999 && dia >= 1 && dia <= DateTime.DaysInMonth(anio, mes) ? new DateOnly(anio, mes, dia) : null;
+
+    // ---- Hora ----
+
+    private static TimeOnly? Hora(Trabajo t, int? despuesDe)
+    {
+        Match? m = null;
+        if (t.Buscar(Mediodia()) is { } md) { t.Quitar(md); return new TimeOnly(12, 0); }
+
+        foreach (var regex in new[] { ALas(), HoraConMinutos(), HoraConH() })
+            if (t.Buscar(regex) is { } candidata && HoraValida(candidata) is not null) { m = candidata; break; }
+
+        if (m is null && despuesDe is { } inicio && t.BuscarDesde(NumeroInicial(), inicio) is { } suelto && HoraValida(suelto) is not null)
+            m = suelto;
+
+        if (m is null || HoraValida(m) is not { } hora) return null;
+        t.Quitar(m);
+
+        if (t.BuscarDesde(Periodo(), m.Index + m.Length) is { } p)
+        {
+            t.Quitar(p);
+            if (p.Groups["p"].Value is "tarde" or "noche" && hora.Hour < 12) hora = hora.AddHours(12);
+        }
+        return hora;
+    }
+
+    private static TimeOnly? HoraValida(Match m)
+    {
+        var h = int.Parse(m.Groups["h"].Value);
+        var min = m.Groups["min"].Success ? int.Parse(m.Groups["min"].Value) : 0;
+        return h is >= 0 and <= 23 && min is >= 0 and <= 59 ? new TimeOnly(h, min) : null;
+    }
+
+    // ---- Auxiliares ----
+
+    private static DayOfWeek DiaDeLaSemana(string nombre) => nombre.TrimEnd('s') switch
+    {
+        "lune" or "lunes" => DayOfWeek.Monday,
+        "marte" or "martes" => DayOfWeek.Tuesday,
+        "miercole" or "miercoles" => DayOfWeek.Wednesday,
+        "jueve" or "jueves" => DayOfWeek.Thursday,
+        "vierne" or "viernes" => DayOfWeek.Friday,
+        "sabado" => DayOfWeek.Saturday,
+        _ => DayOfWeek.Sunday,
+    };
+
+    private static int NumeroDeMes(string nombre) => nombre switch
+    {
+        "enero" => 1, "febrero" => 2, "marzo" => 3, "abril" => 4, "mayo" => 5, "junio" => 6, "julio" => 7,
+        "agosto" => 8, "septiembre" or "setiembre" => 9, "octubre" => 10, "noviembre" => 11, _ => 12,
+    };
+
+    [GeneratedRegex(@"\b(todos los dias|cada dia|diariamente)\b")] private static partial Regex Diaria();
+    [GeneratedRegex(@"\b(?:todos los|cada|los)\s+(?<dias>(?:" + Dia + @")(?:\s*(?:,|\by\b)\s*(?:los\s+)?(?:" + Dia + @"))*)\b")] private static partial Regex Semanal();
+    [GeneratedRegex(@"\b(?:todos los meses|cada mes|mensualmente)\b(?:\s+el\s+(?<dia>\d{1,2})\b)?")] private static partial Regex Mensual();
+    [GeneratedRegex(Dia)] private static partial Regex DiaNombre();
+    [GeneratedRegex(@"\burgente\b")] private static partial Regex Urgente();
+    [GeneratedRegex(@"\bimportante\b")] private static partial Regex Importante();
+    [GeneratedRegex(@"\bpasado manana\b")] private static partial Regex PasadoManana();
+    [GeneratedRegex(@"(?<!\b(?:la|al)\s)\bmanana\b")] private static partial Regex Manana();
+    [GeneratedRegex(@"\bhoy\b")] private static partial Regex Hoy();
+    [GeneratedRegex(@"\ben\s+(?<n>\d{1,3})\s+(?<unidad>dias?|semanas?)\b")] private static partial Regex EnDias();
+    [GeneratedRegex(@"\b(?<d>\d{1,2})/(?<m>\d{1,2})(?:/(?<a>\d{2}|\d{4}))?\b")] private static partial Regex Barra();
+    [GeneratedRegex(@"\b(?<d>\d{1,2})\s+de\s+(?<mes>" + Mes + @")(?:\s+(?:de\s+)?(?<a>\d{4}))?\b")] private static partial Regex DeMes();
+    [GeneratedRegex(@"\b(?:(?:el\s+)?(?:este|proximo)\s+|el\s+)?(?<dia>lunes|martes|miercoles|jueves|viernes|sabado|domingo)\b")] private static partial Regex DiaSuelto();
+    [GeneratedRegex(@"\bel\s+(?<n>\d{1,2})\b(?![:./])")] private static partial Regex ElNumero();
+    [GeneratedRegex(@"\b(?:al\s+|del\s+|a\s+)?mediodia\b")] private static partial Regex Mediodia();
+    [GeneratedRegex(@"\ba\s+las?\s+(?<h>\d{1,2})(?:[:.](?<min>\d{2}))?(?:\s*(?:hs|h)\b)?(?!/)")] private static partial Regex ALas();
+    [GeneratedRegex(@"\b(?<h>\d{1,2})[:.](?<min>\d{2})(?:\s*(?:hs|h)\b)?")] private static partial Regex HoraConMinutos();
+    [GeneratedRegex(@"\b(?<h>\d{1,2})\s*(?:hs|h)\b")] private static partial Regex HoraConH();
+    [GeneratedRegex(@"\G\s+(?<h>\d{1,2})(?:[:.](?<min>\d{2}))?(?:\s*(?:hs|h)\b)?\b(?![:./])")] private static partial Regex NumeroInicial();
+    [GeneratedRegex(@"\G\s*(?:de|a)\s+la\s+(?<p>manana|tarde|noche|madrugada)\b")] private static partial Regex Periodo();
+
+    /// <summary>El texto original y su copia normalizada; lo reconocido se borra de la copia y se marca para sacarlo del título.</summary>
+    private sealed class Trabajo
+    {
+        private readonly string _original;
+        private readonly char[] _normal;
+        private readonly bool[] _quitado;
+
+        public Trabajo(string original)
+        {
+            _original = original;
+            _normal = original.Select(Normalizar).ToArray();
+            _quitado = new bool[original.Length];
+        }
+
+        private string Normal => new(_normal);
+
+        public Match? Buscar(Regex r) => r.Match(Normal) is { Success: true } m ? m : null;
+
+        public Match? BuscarDesde(Regex r, int inicio) =>
+            inicio <= _normal.Length && r.Match(Normal, inicio) is { Success: true } m ? m : null;
+
+        public Match? Quitar(Regex r) => Buscar(r) is { } m ? Quitar(m) : null;
+
+        public Match Quitar(Match m)
+        {
+            for (var i = m.Index; i < m.Index + m.Length; i++)
+            {
+                _normal[i] = ' ';
+                _quitado[i] = true;
+            }
+            return m;
+        }
+
+        public string Titulo()
+        {
+            var resto = new StringBuilder();
+            for (var i = 0; i < _original.Length; i++) resto.Append(_quitado[i] ? ' ' : _original[i]);
+            var palabras = resto.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
+
+            // Conectores que quedan colgando al sacar la fecha o la hora: «el», «a», «para», «,».
+            static bool Colgado(string p) => p.Trim(',', ';', '-').Length == 0
+                || Normalizado(p) is "a" or "el" or "la" or "para" or "de" or "y" or "al";
+            while (palabras.Count > 0 && Colgado(palabras[0])) palabras.RemoveAt(0);
+            while (palabras.Count > 0 && Colgado(palabras[^1])) palabras.RemoveAt(palabras.Count - 1);
+
+            var titulo = string.Join(' ', palabras);
+            return titulo.Length == 0 ? "" : char.ToUpper(titulo[0], CultureInfo.CurrentCulture) + titulo[1..];
+        }
+
+        private static string Normalizado(string s) => new(s.Select(Normalizar).ToArray());
+
+        private static char Normalizar(char c) => char.ToLowerInvariant(c.ToString().Normalize(NormalizationForm.FormD)[0]);
+    }
+}
