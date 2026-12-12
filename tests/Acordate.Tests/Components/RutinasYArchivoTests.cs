@@ -189,4 +189,16 @@ public class RutinasYArchivoTests : MudBunitContext
 
         Assert.Empty(cut.FindAll("select[data-test=filtro-etiqueta]"));
     }
+
+    [Fact]
+    public void Recordatorios_ConFiltro_ElNuevoLlevaElTag()
+    {
+        var facu = Services.GetRequiredService<EtiquetasService>().ObtenerOCrearAsync("Facultad").GetAwaiter().GetResult()!;
+        var cut = Render<RecordatoriosPage>();
+        cut.Find("select[data-test=filtro-etiqueta]").Change(facu.Id.ToString());
+
+        cut.Find("[data-test=nuevo]").Click();
+
+        _dialogos.WaitForElement("[data-test=chip-Facultad]");
+    }
 }

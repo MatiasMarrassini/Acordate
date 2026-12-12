@@ -71,6 +71,7 @@
     [CascadingParameter] public IMudDialogInstance MudDialog { get; set; } = default!;
     [Parameter] public Guid? Id { get; set; }
     [Parameter] public string? TituloInicial { get; set; }
+    [Parameter] public IReadOnlyList<Guid>? EtiquetasIniciales { get; set; }
 
     private Nota? _n;
     private bool _existe;
@@ -101,6 +102,8 @@
         else
         {
             _n = Svc.Nueva();
+            // Con un filtro de tag puesto en Notas, la nota nueva lo lleva (una nota vacía igual no se guarda).
+            if (EtiquetasIniciales is { Count: > 0 } etiquetas) _n.Etiquetas = [.. etiquetas.Distinct()];
             if (!string.IsNullOrWhiteSpace(TituloInicial))
             {
                 _n.Titulo = TituloInicial;

@@ -46,11 +46,18 @@ public sealed class EtiquetasService(ConfiguracionService cfg, RecordatoriosServ
         if (!Valido(n)) return null;
         if (Buscar(n) is { } existente) return existente;
 
-        var usados = cfg.Actual.Etiquetas.GroupBy(e => e.Color).ToDictionary(g => g.Key, g => g.Count());
-        var color = Paleta.OrderBy(c => usados.GetValueOrDefault(c)).ThenBy(c => Paleta.ToList().IndexOf(c)).First();
-        var nueva = new Etiqueta(Guid.NewGuid(), n, color);
-        await cfg.ActualizarAsync(c => c with { Etiquetas = [.. c.Etiquetas, nueva] });
-        return nueva;
+        // Se decide sobre la configuración vigente al guardar: dos pedidos seguidos («Crear» con doble click) dan un solo tag.
+        Etiqueta? resultado = null;
+        await cfg.ActualizarAsync(c =>
+        {
+            resultado = c.Etiquetas.FirstOrDefault(e => Iguales(e.Nombre, n));
+            if (resultado is not null) return c;
+            var usados = c.Etiquetas.GroupBy(e => e.Color).ToDictionary(g => g.Key, g => g.Count());
+            var color = Paleta.OrderBy(p => usados.GetValueOrDefault(p)).ThenBy(p => Paleta.ToList().IndexOf(p)).First();
+            resultado = new Etiqueta(Guid.NewGuid(), n, color);
+            return c with { Etiquetas = [.. c.Etiquetas, resultado] };
+        });
+        return resultado;
     }
 
     /// <summary>Los ids de esos nombres, creando los que falten (los nombres no válidos se saltean).</summary>

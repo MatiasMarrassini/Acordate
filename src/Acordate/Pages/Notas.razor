@@ -14,7 +14,7 @@
         <input type="search" class="buscar" data-test="buscar-notas" placeholder="Buscar en las notas…" aria-label="Buscar en las notas"
                @bind="_busqueda" @bind:event="oninput" />
         <FiltroEtiqueta @bind-Valor="_filtro" />
-        <button type="button" class="vb nueva" data-test="nueva-nota" @onclick="() => AbrirNota.NuevaAsync(Dialogos)">+ Nueva nota</button>
+        <button type="button" class="vb nueva" data-test="nueva-nota" @onclick="() => AbrirNota.NuevaAsync(Dialogos, etiquetas: FiltroEtiqueta.Aplicable(Etiquetas, _filtro) is { } id ? [id] : null)">+ Nueva nota</button>
     </div>
 </header>
 

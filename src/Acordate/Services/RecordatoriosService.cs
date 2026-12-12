@@ -102,7 +102,25 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
             // Una rutina que pasa al tablero entra al final de su columna.
             editado.Orden = await SiguienteOrdenAsync(editado.Estado);
         }
+
+        // (Solo se puede comparar si es otra copia: el diálogo edita una; lo guardado en IndexedDB es otra.)
+        if (anterior is not null && !ReferenceEquals(anterior, editado) && SoloCambiaronLasEtiquetas(anterior, editado))
+        {
+            // Los tags no viajan a Google: no cuenta como cambio (si no, pisaría lo que se haya movido en Google).
+            editado.ActualizadoEn = anterior.ActualizadoEn;
+            await repo.GuardarAsync(editado);
+            Cambio?.Invoke();
+            return;
+        }
         await GuardarYAvisarAsync(editado);
+    }
+
+    private static bool SoloCambiaronLasEtiquetas(Recordatorio anterior, Recordatorio editado)
+    {
+        var sinTags = System.Text.Json.JsonSerializer.Deserialize<Recordatorio>(System.Text.Json.JsonSerializer.Serialize(editado))!;
+        sinTags.Etiquetas = anterior.Etiquetas;
+        sinTags.ActualizadoEn = anterior.ActualizadoEn;
+        return System.Text.Json.JsonSerializer.Serialize(sinTags) == System.Text.Json.JsonSerializer.Serialize(anterior);
     }
 
     /// <summary>

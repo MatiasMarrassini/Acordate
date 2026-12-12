@@ -319,4 +319,17 @@ public class NotasTests : MudBunitContext
         cut.WaitForAssertion(() => Assert.DoesNotContain("Recetas", cut.Markup));
         Assert.Contains("Capítulo 3", cut.Markup);
     }
+
+    [Fact]
+    public void Notas_ConFiltro_LaNuevaLlevaElTag()
+    {
+        var facu = Services.GetRequiredService<EtiquetasService>().ObtenerOCrearAsync("Facultad").GetAwaiter().GetResult()!;
+        Guardar("Capítulo 3");
+        var cut = Pagina();
+        cut.Find("select[data-test=filtro-etiqueta]").Change(facu.Id.ToString());
+
+        cut.Find("[data-test=nueva-nota]").Click();
+
+        _dialogos.WaitForElement("[data-test=chip-Facultad]");
+    }
 }

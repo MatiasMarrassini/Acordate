@@ -390,4 +390,40 @@ public class RecordatoriosServiceTests
         Assert.Equal(EstadoTablero.EnCurso, nuevo.Estado);
         Assert.True(nuevo.Orden > existente.Orden);
     }
+
+    // Los tags no viajan a Google: ponerle uno no lo marca como cambiado (ganaría sobre un cambio hecho en Google).
+    [Fact]
+    public async Task Guardar_SoloEtiquetas_NoLoMarcaComoCambiado()
+    {
+        var r = RecordatorioFactory.Crear(TipoRecordatorio.Importante, "Examen", Ahora);
+        r.ActualizadoEn = Ahora.AddDays(-1);
+        await _repo.GuardarAsync(r);
+        var editado = Copia((await _repo.ObtenerAsync(r.Id))!);
+        editado.Etiquetas = [Guid.NewGuid()];
+
+        await _svc.GuardarAsync(editado);
+
+        var guardado = (await _repo.ObtenerAsync(r.Id))!;
+        Assert.Single(guardado.Etiquetas);
+        Assert.Equal(Ahora.AddDays(-1), guardado.ActualizadoEn);
+    }
+
+    [Fact]
+    public async Task Guardar_EtiquetasYTitulo_SiLoMarcaComoCambiado()
+    {
+        var r = RecordatorioFactory.Crear(TipoRecordatorio.Importante, "Examen", Ahora);
+        r.ActualizadoEn = Ahora.AddDays(-1);
+        await _repo.GuardarAsync(r);
+        var editado = Copia((await _repo.ObtenerAsync(r.Id))!);
+        editado.Etiquetas = [Guid.NewGuid()];
+        editado.Titulo = "Examen final";
+
+        await _svc.GuardarAsync(editado);
+
+        Assert.Equal(Ahora, (await _repo.ObtenerAsync(r.Id))!.ActualizadoEn);
+    }
+
+    // Como el diálogo: se edita una copia de lo guardado.
+    private static Recordatorio Copia(Recordatorio r) =>
+        System.Text.Json.JsonSerializer.Deserialize<Recordatorio>(System.Text.Json.JsonSerializer.Serialize(r))!;
 }
