@@ -50,6 +50,44 @@ Idea de Matías: la IA es una opción que **no aparece en ningún lado hasta con
 - Fondo personalizado (colores o imágenes).
 - Accesibilidad: chips del calendario usables con teclado.
 
+## Lista para elegir (2026-12-12)
+
+Pedido de Matías: juntar detalles y funciones para elegir y hacerlos de una. Los números sirven para elegir.
+
+### Errores
+1. Cambiar el tipo de un recordatorio nuevo borra la checklist y los tags (también los pasos sugeridos por la IA).
+2. Una rutina creada con la carga rápida sin hora no se puede volver a guardar desde el diálogo hasta ponerle una.
+3. Doble Enter en la carga rápida crea el recordatorio dos veces; mantener apretada la `N` abre dos diálogos; los atajos andan con un menú abierto.
+4. La notificación de un evento de Google abre el tablero, donde ese evento no está.
+5. Un cambio guardado mientras se sincroniza con Google espera hasta 5 minutos.
+6. «Borrar todos los datos» no borra los avisos pospuestos (y falta decidir qué hace con Google).
+
+### Detalles de diseño
+7. El botón elegido de «2 semanas / Mes» (Inicio) y «Mes / Semana» (Calendario) se ve blanco en modo oscuro.
+8. Resúmenes del diálogo: «Todos los meses» sin el día, «· Google» de más en un General sin fecha, «Sin fecha» en una rutina (debería decir «Sin hora»).
+9. Que se note más que un ítem puede tener varias etiquetas (el «+ Etiqueta» queda, pero no se ve claro).
+10. Formato de hora 12 / 24 h en Configuración (el campo existe, no está en pantalla).
+11. Accesibilidad: casillas que se anuncian todas «Hecho», grilla de racha y colores sin teclado.
+
+### Carga rápida e IA
+12. Frases que entiende mal: «el lunes a la mañana…», «a las 12 de la noche», «8 pm», «invitar a las 2 primas», «29 de febrero»; títulos que pierden palabras («La Plata viaje») o quedan con «:».
+13. Rangos: «de 18 a 20» como Desde / Hasta.
+14. «Entender con IA»: que entienda repeticiones («todos los lunes») y no meta los #tags en el título.
+15. Pasos sugeridos sin ``` ni introducciones; horas con segundos; JSON rodeado de texto.
+
+### Funciones nuevas
+16. **Filtrar por varias etiquetas** (Matías), en Recordatorios, Notas y la pestaña Etiquetas, eligiendo «cualquiera» o «todas».
+17. Pestañas configurables: mostrar, ocultar y reordenar.
+18. Posponer desde la notificación de Windows (botones en la notificación).
+19. Eventos de varios días (un viaje del 17 al 20).
+20. «Deshacer» unos segundos después de borrar o archivar.
+21. Vista «Hoy»: lo de hoy en una sola columna, para tener al costado.
+22. Resumen de rutinas por semana o mes (además de la racha).
+23. Plantillas: armar un recordatorio con su checklist una vez y reusarlo.
+24. Notas: imágenes y colores de texto; editor con formato en la descripción de los recordatorios.
+25. Exportar el calendario a `.ics` o imprimir la semana.
+26. Usar Acordate desde el celular con los mismos datos (sincronizar vía Google Drive, diseño §11.4).
+
 ## Al final
 
 - Probar Google con una cuenta real (Client ID + permiso `calendar.app.created`).
