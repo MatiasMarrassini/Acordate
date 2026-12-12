@@ -184,4 +184,43 @@ public class CargaRapidaIaTests : MudBunitContext
         _provider.WaitForAssertion(() => Assert.Empty(_provider.FindAll("input[data-test=texto-rapido]")));
         Assert.Empty(await _repo.ObtenerTodosAsync());
     }
+
+    // Revisión final: un error de la IA que llega después de cerrar el diálogo no puede escaparse a la pantalla.
+    [Fact]
+    public async Task ErrorDespuesDeCerrar_NoSeEscapa()
+    {
+        Conectar();
+        _cliente.Pausa = new TaskCompletionSource();
+        _cliente.IgnorarCancelacion = true;
+        _cliente.Error = new ErrorIa(ErrorIa.Cuota);
+        IDialogReference? referencia = null;
+        await _provider.InvokeAsync(async () => referencia = await Services.GetRequiredService<IDialogService>().ShowAsync<CargaRapidaDialogo>());
+        _provider.WaitForElement("input[data-test=texto-rapido]").Input("el finde llamar a la abuela");
+        var clic = _provider.Find("[data-test=entender-ia]").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+
+        await _provider.InvokeAsync(() => referencia!.Close());
+        _cliente.Pausa.TrySetResult();
+
+        await clic;
+        await Task.Delay(50);
+        Assert.False(Renderer.UnhandledException.IsCompleted, Renderer.UnhandledException.IsCompleted ? Renderer.UnhandledException.Result.Message : "");
+    }
+
+    // Revisión final: una hora sin día, como en el intérprete propio, es para hoy (o mañana si ya pasó).
+    [Theory]
+    [InlineData("17:00", 12)]
+    [InlineData("08:00", 13)]
+    public async Task HoraSinDia_EsHoyOManiana(string hora, int dia)
+    {
+        Conectar();
+        _cliente.Respuesta = $$"""{"titulo":"Llamar a mamá","fecha":null,"hora":"{{hora}}"}""";
+        Abrir("a las 5 de la tarde llamar a mamá");
+        Entender();
+
+        _provider.Find("[data-test=crear-rapido]").Click();
+
+        _provider.WaitForAssertion(() => Assert.Single(_repo.ObtenerTodosAsync().Result));
+        var r = (await _repo.ObtenerTodosAsync())[0];
+        Assert.Equal(((DateOnly?)new DateOnly(2026, 12, dia), (TimeOnly?)TimeOnly.Parse(hora)), (r.Fecha, r.Hora));
+    }
 }

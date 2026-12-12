@@ -99,7 +99,7 @@ public static class RespuestasIa
             _ => (Importancia?)null,
         };
         var tipo = fecha is not null || importancia >= Importancia.Alta ? TipoRecordatorio.Importante : TipoRecordatorio.General;
-        return new CargaRapida(titulo, tipo, fecha, fecha is null ? null : hora, null, importancia) { DiaExplicito = fecha is not null };
+        return new CargaRapida(titulo, tipo, fecha, hora, null, importancia) { DiaExplicito = fecha is not null };
     }
 
     private static string? Texto(JsonElement o, string campo) =>

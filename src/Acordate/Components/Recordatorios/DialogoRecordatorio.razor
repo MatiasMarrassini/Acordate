@@ -323,9 +323,10 @@
             else _pasosSugeridos = nuevos;
         }
         catch (OperationCanceledException) { }
-        catch (ErrorIa e) when (!ct.IsCancellationRequested)
+        catch (ErrorIa e)
         {
-            _errorPasos = e.Message;
+            // Si se canceló (se cerró), el error tardío se descarta: nunca llega a la pantalla.
+            if (!ct.IsCancellationRequested) _errorPasos = e.Message;
         }
         finally
         {

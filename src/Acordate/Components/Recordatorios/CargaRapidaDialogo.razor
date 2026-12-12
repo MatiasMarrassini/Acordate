@@ -112,14 +112,21 @@
                 _errorIa = RespuestasIa.Invalida;
                 return;
             }
+            // Una hora sin día, como en el intérprete propio: hoy, o mañana si esa hora ya pasó.
+            if (carga is { Fecha: null, Hora: { } h })
+            {
+                var ahora = TimeOnly.FromDateTime(Tiempo.GetLocalNow().DateTime);
+                carga = carga with { Fecha = h < ahora ? Hoy.AddDays(1) : Hoy, Tipo = TipoRecordatorio.Importante };
+            }
             // Los #tags los escribió el usuario: se conservan aunque la IA no los devuelva.
             _cargaIa = carga with { Etiquetas = Propia.Etiquetas };
             _textoIa = texto;
         }
         catch (OperationCanceledException) { }
-        catch (ErrorIa e) when (!ct.IsCancellationRequested)
+        catch (ErrorIa e)
         {
-            _errorIa = e.Message;
+            // Si se canceló (se cerró), el error tardío se descarta: nunca llega a la pantalla.
+            if (!ct.IsCancellationRequested) _errorIa = e.Message;
         }
         finally
         {

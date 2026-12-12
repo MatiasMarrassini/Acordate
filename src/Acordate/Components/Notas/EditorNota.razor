@@ -246,9 +246,10 @@
             if (SugerenciasIa.Count == 0) _errorFechas = "No encontré fechas nuevas en la nota.";
         }
         catch (OperationCanceledException) { }
-        catch (Acordate.Services.Ia.ErrorIa e) when (!ct.IsCancellationRequested)
+        catch (Acordate.Services.Ia.ErrorIa e)
         {
-            _errorFechas = e.Message;
+            // Si se canceló (se cerró), el error tardío se descarta: nunca llega a la pantalla.
+            if (!ct.IsCancellationRequested) _errorFechas = e.Message;
         }
         finally
         {
