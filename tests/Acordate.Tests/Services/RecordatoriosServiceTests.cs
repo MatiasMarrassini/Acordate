@@ -426,4 +426,15 @@ public class RecordatoriosServiceTests
     // Como el diálogo: se edita una copia de lo guardado.
     private static Recordatorio Copia(Recordatorio r) =>
         System.Text.Json.JsonSerializer.Deserialize<Recordatorio>(System.Text.Json.JsonSerializer.Serialize(r))!;
+
+    [Fact]
+    public async Task Guardar_HoraFinSinHora_SeLimpia()
+    {
+        var r = RecordatorioFactory.Crear(TipoRecordatorio.Importante, "Fiesta", Ahora);
+        r.HoraFin = new TimeOnly(20, 0);
+
+        await _svc.CrearAsync(r);
+
+        Assert.Null((await _repo.ObtenerAsync(r.Id))!.HoraFin);
+    }
 }

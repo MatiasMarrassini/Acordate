@@ -84,12 +84,14 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
 
     public async Task CrearAsync(Recordatorio nuevo)
     {
+        if (nuevo.Hora is null) nuevo.HoraFin = null;
         if (nuevo.Tipo != TipoRecordatorio.Rutina) nuevo.Orden = await SiguienteOrdenAsync(nuevo.Estado);
         await GuardarYAvisarAsync(nuevo);
     }
 
     public async Task GuardarAsync(Recordatorio editado)
     {
+        if (editado.Hora is null) editado.HoraFin = null;
         var anterior = await repo.ObtenerAsync(editado.Id);
         if (editado.Tipo == TipoRecordatorio.Rutina)
         {

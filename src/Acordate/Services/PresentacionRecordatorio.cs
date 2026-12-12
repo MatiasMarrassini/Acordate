@@ -18,10 +18,16 @@ public static class PresentacionRecordatorio
     };
 
     /// <summary>Resumen de la sección «Cuándo» del diálogo.</summary>
-    public static string ResumenCuando(DateOnly? fecha, TimeOnly? hora, DateOnly hoy) =>
-        fecha is not null ? TextoFecha(fecha, hora, hoy)
-        : hora is { } h ? $"A las {h:HH\\:mm}"
+    public static string ResumenCuando(DateOnly? fecha, TimeOnly? hora, DateOnly hoy, TimeOnly? horaFin = null) =>
+        fecha is not null ? TextoFecha(fecha, hora, hoy, horaFin)
+        : hora is { } h ? (horaFin is { } fin ? $"De {h:HH\\:mm} a {fin:HH\\:mm}" : $"A las {h:HH\\:mm}")
         : "Sin fecha";
+
+    /// <summary>«18:00» o «18:00 – 20:00». Sin hora, vacío.</summary>
+    public static string TextoHoras(TimeOnly? hora, TimeOnly? horaFin, string separador = " – ") =>
+        hora is not { } h ? ""
+        : horaFin is { } fin ? $"{h:HH\\:mm}{separador}{fin:HH\\:mm}"
+        : $"{h:HH\\:mm}";
 
     public static string TextoRepeticion(Repeticion? r) => r?.Frecuencia switch
     {
@@ -51,7 +57,7 @@ public static class PresentacionRecordatorio
     public static string ResumenAvisos(bool notificar, AvisoAnticipado aviso, bool google) =>
         (notificar ? TextoAviso(aviso) : "Sin aviso") + (google ? " · Google" : "");
 
-    public static string TextoFecha(DateOnly? fecha, TimeOnly? hora, DateOnly hoy)
+    public static string TextoFecha(DateOnly? fecha, TimeOnly? hora, DateOnly hoy, TimeOnly? horaFin = null)
     {
         if (fecha is not { } f) return "";
 
@@ -64,7 +70,7 @@ public static class PresentacionRecordatorio
             _ => $"{f.Day} {MesesCortos[f.Month - 1]} {f.Year}",
         };
 
-        return hora is { } h ? $"{texto} · {h:HH\\:mm}" : texto;
+        return hora is not null ? $"{texto} · {TextoHoras(hora, horaFin)}" : texto;
     }
 
     public static string VariableColor(Importancia i) => i switch

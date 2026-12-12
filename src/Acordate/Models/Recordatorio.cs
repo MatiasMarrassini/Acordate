@@ -13,6 +13,8 @@ public sealed class Recordatorio : IEntidad
     public DateOnly? Fecha { get; set; }
     /// <summary>Sin hora = "todo el día".</summary>
     public TimeOnly? Hora { get; set; }
+    /// <summary>Hasta qué hora (mismo día). Solo con <see cref="Hora"/>; sin fin, los textos muestran solo la hora de inicio.</summary>
+    public TimeOnly? HoraFin { get; set; }
     public Repeticion? Repeticion { get; set; }
 
     public bool Notificar { get; set; }

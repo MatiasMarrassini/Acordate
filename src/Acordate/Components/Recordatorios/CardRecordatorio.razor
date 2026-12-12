@@ -11,7 +11,7 @@
             @if (Recordatorio.Fecha is not null)
             {
                 <span class="chip-fecha @(Vencida ? "vencida" : "")">
-                    @PresentacionRecordatorio.TextoFecha(Recordatorio.Fecha, Recordatorio.Hora, Hoy)
+                    @PresentacionRecordatorio.TextoFecha(Recordatorio.Fecha, Recordatorio.Hora, Hoy, Recordatorio.HoraFin)
                 </span>
             }
             @if (Recordatorio.Notificar)

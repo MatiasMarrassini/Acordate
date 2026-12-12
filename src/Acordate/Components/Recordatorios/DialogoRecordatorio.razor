@@ -48,14 +48,20 @@
                     }
                 </div>
 
-                <div class="fila">
-                    <CampoHora Etiqueta="Hora" DataTest="hora" Valor="_r.Hora"
-                               ValorChanged="@(t => { _r.Hora = t; _errorHora = false; })" />
-                    @if (_r.Hora is not null)
-                    {
-                        <button type="button" class="enlace" data-test="todo-el-dia" @onclick="() => _r.Hora = null">Todo el día</button>
-                    }
-                </div>
+                @if (_r.Tipo != TipoRecordatorio.Rutina)
+                {
+                    <MudSwitch T="bool" Value="_todoElDia" ValueChanged="CambiarTodoElDia" Label="Todo el día" Color="Color.Primary" data-test="todo-el-dia" />
+                }
+                @if (MostrarHoras)
+                {
+                    <div class="fila">
+                        <CampoHora Etiqueta="Desde" DataTest="hora" Valor="_r.Hora"
+                                   ValorChanged="@(t => { _r.Hora = t; _errorHora = _errorFin = false; })" />
+                        <CampoHora Etiqueta="Hasta" DataTest="hora-fin" Valor="_r.HoraFin"
+                                   Error="_errorFin" TextoError="Tiene que ser después de Desde"
+                                   ValorChanged="@(t => { _r.HoraFin = t; _errorFin = false; })" />
+                    </div>
+                }
                 @if (_errorHora)
                 {
                     <p class="error">Las rutinas necesitan una hora</p>
@@ -182,14 +188,28 @@
     ];
 
     private Recordatorio? _r;
-    private bool _errorTitulo, _errorHora, _errorDias;
+    private bool _errorTitulo, _errorHora, _errorDias, _errorFin;
+    // «Todo el día» encendido = sin hora. Apagado muestra Desde y Hasta (aunque todavía estén vacías).
+    private bool _todoElDia = true;
+    private bool MostrarHoras => _r!.Tipo == TipoRecordatorio.Rutina || !_todoElDia;
+
+    private void CambiarTodoElDia(bool encendido)
+    {
+        _todoElDia = encendido;
+        if (encendido)
+        {
+            _r!.Hora = null;
+            _r.HoraFin = null;
+            _errorFin = false;
+        }
+    }
     // Secciones plegables: arrancan cerradas cada vez que se abre el diálogo.
     private bool _abiertaCuando, _abiertaRepeticion, _abiertaAvisos, _abiertaTipo, _abiertaHistorial;
 
     private bool MostrarGoogle => Google.Estado is Acordate.Services.Google.EstadoGoogle.Conectado
         or Acordate.Services.Google.EstadoGoogle.Reconectar or Acordate.Services.Google.EstadoGoogle.Error;
 
-    private string ResumenCuando => PresentacionRecordatorio.ResumenCuando(_r!.Fecha, _r.Hora, DateOnly.FromDateTime(Ahora));
+    private string ResumenCuando => PresentacionRecordatorio.ResumenCuando(_r!.Fecha, _r.Hora, DateOnly.FromDateTime(Ahora), _r.HoraFin);
     private string ResumenRepeticion => PresentacionRecordatorio.TextoRepeticion(_r!.Repeticion);
     private string ResumenAvisos => PresentacionRecordatorio.ResumenAvisos(_r!.Notificar, _r.AvisoAnticipado, MostrarGoogle && _r.EnviarAGoogle);
     private string ResumenTipo => _r!.Tipo.ToString();
@@ -207,6 +227,7 @@
             // Se edita una copia: si se cancela, lo guardado no cambia.
             _r = Copiar(await Svc.ObtenerAsync(id));
             if (_r is null) MudDialog.Cancel();
+            else _todoElDia = _r.Hora is null;
             return;
         }
 
@@ -216,6 +237,7 @@
         if (RepeticionInicial is not null) _r.Repeticion = RepeticionInicial;
         if (ImportanciaInicial is { } importancia) _r.Importancia = importancia;
         if (EtiquetasIniciales is { } etiquetas) _r.Etiquetas = [.. etiquetas.Distinct()];
+        _todoElDia = _r.Hora is null;
     }
 
     private static Recordatorio? Copiar(Recordatorio? r) =>
@@ -251,8 +273,10 @@
         nuevo.Descripcion = _r.Descripcion;
         nuevo.Fecha = _r.Fecha ?? nuevo.Fecha;
         nuevo.Hora = _r.Hora ?? nuevo.Hora;
+        nuevo.HoraFin = _r.HoraFin;
         _r = nuevo;
-        _errorHora = _errorDias = false;
+        _todoElDia = _r.Hora is null;
+        _errorHora = _errorDias = _errorFin = false;
     }
 
     private void CambiarFecha(DateTime? d)
@@ -304,10 +328,11 @@
         _errorTitulo = string.IsNullOrWhiteSpace(_r.Titulo);
         _errorHora = _r.Tipo == TipoRecordatorio.Rutina && _r.Hora is null;
         _errorDias = _r.Repeticion is { Frecuencia: FrecuenciaRepeticion.Semanal, Dias: null or { Count: 0 } };
+        _errorFin = _r.Hora is { } desde && _r.HoraFin is { } hasta && hasta <= desde;
         // Un error dentro de una sección cerrada: se abre para que se vea.
-        if (_errorHora) _abiertaCuando = true;
+        if (_errorHora || _errorFin) _abiertaCuando = true;
         if (_errorDias) _abiertaRepeticion = true;
-        if (_errorTitulo || _errorHora || _errorDias) return;
+        if (_errorTitulo || _errorHora || _errorDias || _errorFin) return;
 
         _r.Titulo = _r.Titulo.Trim();
         if (Id is null) await Svc.CrearAsync(_r);
