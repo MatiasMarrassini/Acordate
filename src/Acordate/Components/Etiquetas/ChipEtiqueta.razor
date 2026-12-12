@@ -1,0 +1,23 @@
+@* Un tag como chip de color. Un click en el chip nunca llega a lo que lo contiene (una card, una tarjeta de nota). *@
+<span class="chip-etiqueta" data-test="chip-@Etiqueta.Nombre" style="--tag: var(--ac-tag-@Etiqueta.Color)" @onclick:stopPropagation="true">
+    @if (AlTocar.HasDelegate)
+    {
+        <button type="button" class="nombre" title="Ver todo lo de «@Etiqueta.Nombre»" @onclick="AlTocar">@Etiqueta.Nombre</button>
+    }
+    else
+    {
+        <span class="nombre">@Etiqueta.Nombre</span>
+    }
+    @if (Quitable)
+    {
+        <button type="button" class="quitar" data-test="quitar-@Etiqueta.Nombre" aria-label="Quitar la etiqueta @Etiqueta.Nombre"
+                title="Quitar" @onclick="AlQuitar">✕</button>
+    }
+</span>
+
+@code {
+    [Parameter, EditorRequired] public Etiqueta Etiqueta { get; set; } = default!;
+    [Parameter] public bool Quitable { get; set; }
+    [Parameter] public EventCallback AlQuitar { get; set; }
+    [Parameter] public EventCallback AlTocar { get; set; }
+}

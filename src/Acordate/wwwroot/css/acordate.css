@@ -26,6 +26,16 @@
     --ac-nota-verde: #d3f1df;
     --ac-nota-azul: #d6e6ff;
     --ac-nota-violeta: #e7dcff;
+
+    /* Tags: colores con fuerza; los chips los usan mezclados con el fondo. */
+    --ac-tag-rojo: #e2483d;
+    --ac-tag-naranja: #f5a623;
+    --ac-tag-amarillo: #e0b400;
+    --ac-tag-verde: #22a06b;
+    --ac-tag-turquesa: #1d9aaa;
+    --ac-tag-azul: #1d7afc;
+    --ac-tag-violeta: #8f7ee7;
+    --ac-tag-gris: #8590a2;
 }
 
 .tema-oscuro {
@@ -44,6 +54,14 @@
     --ac-nota-verde: #1f3d2c;
     --ac-nota-azul: #1f3049;
     --ac-nota-violeta: #352a4d;
+    --ac-tag-rojo: #f87168;
+    --ac-tag-naranja: #fca700;
+    --ac-tag-amarillo: #f5cd47;
+    --ac-tag-verde: #4bce97;
+    --ac-tag-turquesa: #60c6d2;
+    --ac-tag-azul: #579dff;
+    --ac-tag-violeta: #b8acf6;
+    --ac-tag-gris: #9fadbc;
 }
 
 html, body {

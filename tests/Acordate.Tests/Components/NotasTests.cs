@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
 using Acordate.Components.Notas;
 using Acordate.Models;
@@ -281,5 +282,25 @@ public class NotasTests : MudBunitContext
         En("listo").Click();
         SinDialogo();
         Assert.Equal("- Libro\n- Viaje", Assert.Single(Repo()).Cuerpo);
+    }
+
+    // ---- Tags ----
+
+    [Fact]
+    public async Task Nota_GuardaEtiquetas()
+    {
+        var n = Guardar("Capítulo 3");
+        AbrirExistente(n.Id);
+        _dialogos.WaitForElement("[data-test=agregar-etiqueta]").Click();
+        var campo = _dialogos.Find("input[data-test=nueva-etiqueta]");
+        campo.Input("Facultad");
+        campo.KeyDown(new KeyboardEventArgs { Key = "Enter" });
+        _dialogos.WaitForElement("[data-test=chip-Facultad]");
+
+        _dialogos.Find("[data-test=listo]").Click();
+
+        var facu = Services.GetRequiredService<EtiquetasService>().Buscar("facultad");
+        _dialogos.WaitForAssertion(() => Assert.Equal([facu!.Id], _repo.ObtenerAsync(n.Id).Result!.Etiquetas));
+        await Task.CompletedTask;
     }
 }

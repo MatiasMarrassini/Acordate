@@ -1,0 +1,99 @@
+@implements IDisposable
+@inject EtiquetasService Svc
+
+@* Pone y saca tags (diseño de tags). Escribir un nombre nuevo y Enter lo crea. *@
+<div class="selector-etiquetas" data-test="selector-etiquetas">
+    @foreach (var e in Puestas)
+    {
+        var id = e.Id;
+        <ChipEtiqueta Etiqueta="e" Quitable="true" AlQuitar="() => QuitarAsync(id)" />
+    }
+    @if (_escribiendo)
+    {
+        <div class="nueva">
+            <input @ref="_campo" data-test="nueva-etiqueta" placeholder="Etiqueta…" maxlength="@EtiquetasService.LargoMaximo"
+                   aria-label="Nueva etiqueta" autocomplete="off" value="@_texto"
+                   @oninput="e => _texto = e.Value?.ToString() ?? string.Empty"
+                   @onkeydown="TeclaAsync" @onkeydown:stopPropagation="true" />
+            @if (Sugerencias.Count > 0)
+            {
+                <ul class="sugerencias" role="listbox" aria-label="Etiquetas existentes">
+                    @foreach (var s in Sugerencias)
+                    {
+                        var id = s.Id;
+                        <li>
+                            <button type="button" data-test="sugerencia-etiqueta" style="--tag: var(--ac-tag-@s.Color)" @onclick="() => AgregarAsync(id)">
+                                <span class="punto"></span>@s.Nombre
+                            </button>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    }
+    else
+    {
+        <button type="button" class="agregar" data-test="agregar-etiqueta" @onclick="Abrir">+ Etiqueta</button>
+    }
+</div>
+
+@code {
+    [Parameter] public IReadOnlyList<Guid> Seleccionadas { get; set; } = [];
+    [Parameter] public EventCallback<IReadOnlyList<Guid>> SeleccionadasChanged { get; set; }
+
+    private ElementReference _campo;
+    private bool _escribiendo;
+    private bool _enfocar;
+    private string _texto = "";
+
+    // Los ids que no existen (un tag borrado) no se muestran.
+    private IEnumerable<Etiqueta> Puestas => Seleccionadas.Select(Svc.Obtener).OfType<Etiqueta>();
+
+    private IReadOnlyList<Etiqueta> Sugerencias => Svc.Sugerir(_texto, Seleccionadas);
+
+    protected override void OnInitialized() => Svc.Cambio += Refrescar;
+
+    private void Refrescar() => InvokeAsync(StateHasChanged);
+
+    private void Abrir()
+    {
+        _escribiendo = true;
+        _enfocar = true;
+        _texto = "";
+    }
+
+    private void Cerrar()
+    {
+        _escribiendo = false;
+        _texto = "";
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_enfocar) return;
+        _enfocar = false;
+        try { await _campo.FocusAsync(); }
+        catch (Exception) { /* el campo ya no está */ }
+    }
+
+    private async Task TeclaAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") Cerrar();
+        else if (e.Key == "Enter")
+        {
+            if (string.IsNullOrWhiteSpace(_texto)) { Cerrar(); return; }
+            if (await Svc.ObtenerOCrearAsync(_texto) is { } etiqueta) await AgregarAsync(etiqueta.Id);
+        }
+    }
+
+    private async Task AgregarAsync(Guid id)
+    {
+        Cerrar();
+        if (Seleccionadas.Contains(id)) return;
+        await SeleccionadasChanged.InvokeAsync([.. Seleccionadas, id]);
+    }
+
+    private Task QuitarAsync(Guid id) => SeleccionadasChanged.InvokeAsync(Seleccionadas.Where(x => x != id).ToList());
+
+    public void Dispose() => Svc.Cambio -= Refrescar;
+}

@@ -35,6 +35,8 @@
                     </div>
                 </div>
 
+                <SelectorEtiquetas Seleccionadas="_r.Etiquetas" SeleccionadasChanged="l => _r.Etiquetas = [.. l]" />
+
                 <SeccionPlegable Titulo="Cuándo" Clave="cuando" Resumen="@ResumenCuando" @bind-Abierta="_abiertaCuando">
                 <div class="fila">
                     <MudDatePicker Label="Fecha" Variant="Variant.Outlined" Editable="true" Placeholder="dd/mm/aaaa" data-test="fecha" DateFormat="dd/MM/yyyy"

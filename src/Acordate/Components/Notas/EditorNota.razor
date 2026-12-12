@@ -12,6 +12,7 @@
         {
             <input class="editor-titulo" data-test="titulo-nota" placeholder="Título" value="@_n.Titulo"
                    @oninput="e => Escribir(t => _n.Titulo = t, e)" />
+            <SelectorEtiquetas Seleccionadas="_n.Etiquetas" SeleccionadasChanged="CambiarEtiquetas" />
             <div class="editor-cuerpo" data-test="cuerpo-nota">
                 <div @ref="_editor" hidden="@_sinEditor"></div>
                 @if (_sinEditor)
@@ -162,6 +163,12 @@
     private void Escribir(Action<string> asignar, ChangeEventArgs e)
     {
         asignar(e.Value?.ToString() ?? "");
+        Programar();
+    }
+
+    private void CambiarEtiquetas(IReadOnlyList<Guid> etiquetas)
+    {
+        _n!.Etiquetas = [.. etiquetas];
         Programar();
     }
 

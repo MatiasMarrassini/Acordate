@@ -1,3 +1,4 @@
+using Acordate.Storage;
 using Acordate.Services;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
@@ -12,9 +13,23 @@ public abstract class MudBunitContext : BunitContext, IAsyncLifetime
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddMudServices();
-        // Los tags se arman con lo que cada test registró; solo se crean si un componente los pide.
-        Services.AddSingleton(sp => new EtiquetasService(
-            sp.GetRequiredService<ConfiguracionService>(), sp.GetRequiredService<RecordatoriosService>(), sp.GetRequiredService<NotasService>()));
+        // Los tags se arman con lo que cada test registró (o con servicios vacíos si no lo registró);
+        // solo se crean si un componente los pide.
+        Services.AddSingleton(sp =>
+        {
+            var tiempo = sp.GetService<TimeProvider>() ?? TimeProvider.System;
+            var cfg = sp.GetService<ConfiguracionService>() ?? NuevaConfiguracion();
+            return new EtiquetasService(cfg,
+                sp.GetService<RecordatoriosService>() ?? new RecordatoriosService(new RepositorioEnMemoria<Acordate.Models.Recordatorio>(), cfg, tiempo),
+                sp.GetService<NotasService>() ?? new NotasService(new RepositorioEnMemoria<Acordate.Models.Nota>(), tiempo));
+        });
+    }
+
+    private static ConfiguracionService NuevaConfiguracion()
+    {
+        var cfg = new ConfiguracionService(new AlmacenConfiguracionEnMemoria());
+        cfg.InicializarAsync().GetAwaiter().GetResult();
+        return cfg;
     }
 
     Task IAsyncLifetime.InitializeAsync() => Task.CompletedTask;

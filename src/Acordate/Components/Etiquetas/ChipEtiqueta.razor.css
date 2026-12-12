@@ -1,0 +1,34 @@
+.chip-etiqueta {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    max-width: 100%;
+    padding: 1px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--ac-texto);
+    background: color-mix(in srgb, var(--tag) 22%, transparent);
+    border: 1px solid color-mix(in srgb, var(--tag) 55%, transparent);
+}
+.nombre {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: none;
+    padding: 0;
+}
+button.nombre { cursor: pointer; }
+button.nombre:hover { text-decoration: underline; }
+.quitar {
+    font-size: 10px;
+    color: var(--ac-texto2);
+    background: none;
+    border: none;
+    padding: 0 0 0 2px;
+    cursor: pointer;
+}
+.quitar:hover { color: var(--ac-texto); }
