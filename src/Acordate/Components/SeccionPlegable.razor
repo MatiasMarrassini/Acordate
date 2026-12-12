@@ -1,0 +1,31 @@
+@* Sección plegable: encabezado-botón con título y resumen; el contenido queda siempre renderizado
+   (oculto por CSS al cerrarla), así no se pierde lo cargado ni los campos dejan de existir. *@
+<div class="seccion-plegable @(Abierta ? "abierta" : "")">
+    <button type="button" class="encabezado" data-test="seccion-@Clave" aria-expanded="@(Abierta ? "true" : "false")"
+            @onclick="AlternarAsync">
+        <MudIcon Icon="@Icons.Material.Filled.ChevronRight" Size="Size.Small" Class="flecha" />
+        <span class="titulo">@Titulo</span>
+        @if (!string.IsNullOrEmpty(Resumen))
+        {
+            <span class="resumen">@Resumen</span>
+        }
+    </button>
+    <div class="contenido @(Abierta ? "" : "cerrada")">
+        @ChildContent
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Titulo { get; set; } = "";
+    [Parameter] public string? Resumen { get; set; }
+    [Parameter, EditorRequired] public string Clave { get; set; } = "";
+    [Parameter] public bool Abierta { get; set; }
+    [Parameter] public EventCallback<bool> AbiertaChanged { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private async Task AlternarAsync()
+    {
+        Abierta = !Abierta;
+        await AbiertaChanged.InvokeAsync(Abierta);
+    }
+}

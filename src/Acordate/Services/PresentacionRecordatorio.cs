@@ -17,6 +17,40 @@ public static class PresentacionRecordatorio
         _ => EstadoFecha.HoyOVencida,
     };
 
+    /// <summary>Resumen de la sección «Cuándo» del diálogo.</summary>
+    public static string ResumenCuando(DateOnly? fecha, TimeOnly? hora, DateOnly hoy) =>
+        fecha is not null ? TextoFecha(fecha, hora, hoy)
+        : hora is { } h ? $"A las {h:HH\\:mm}"
+        : "Sin fecha";
+
+    public static string TextoRepeticion(Repeticion? r) => r?.Frecuencia switch
+    {
+        null => "No se repite",
+        FrecuenciaRepeticion.Diaria => "Todos los días",
+        FrecuenciaRepeticion.Semanal when r.Dias is { Count: > 0 } dias =>
+            "Los " + string.Join(", ", dias.OrderBy(d => ((int)d + 6) % 7).Select(NombreDia)),
+        FrecuenciaRepeticion.Semanal => "Todas las semanas",
+        _ => r.DiaDelMes is { } d ? $"Todos los meses, el {d}" : "Todos los meses",
+    };
+
+    private static string NombreDia(DayOfWeek d) => d switch
+    {
+        DayOfWeek.Monday => "lunes", DayOfWeek.Tuesday => "martes", DayOfWeek.Wednesday => "miércoles",
+        DayOfWeek.Thursday => "jueves", DayOfWeek.Friday => "viernes", DayOfWeek.Saturday => "sábados", _ => "domingos",
+    };
+
+    public static string TextoAviso(AvisoAnticipado a) => a switch
+    {
+        AvisoAnticipado.EnElMomento => "En el momento",
+        AvisoAnticipado.Minutos5 => "5 min antes",
+        AvisoAnticipado.Minutos15 => "15 min antes",
+        AvisoAnticipado.Hora1 => "1 hora antes",
+        _ => "1 día antes",
+    };
+
+    public static string ResumenAvisos(bool notificar, AvisoAnticipado aviso, bool google) =>
+        (notificar ? TextoAviso(aviso) : "Sin aviso") + (google ? " · Google" : "");
+
     public static string TextoFecha(DateOnly? fecha, TimeOnly? hora, DateOnly hoy)
     {
         if (fecha is not { } f) return "";
