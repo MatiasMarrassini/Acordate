@@ -1,0 +1,65 @@
+using Acordate.Components.Configuracion;
+using Acordate.Models;
+using Acordate.Services;
+using Acordate.Services.Ia;
+using Acordate.Storage;
+using Acordate.Tests.Fakes;
+using Bunit;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+using MudBlazor;
+
+namespace Acordate.Tests.Components;
+
+/// <summary>La conexión con la IA no viaja en el backup, pero «Borrar todo» sí la borra (tanda C).</summary>
+public class SeccionDatosTests : MudBunitContext
+{
+    private readonly RepositorioEnMemoria<Recordatorio> _recordatorios = new();
+    private readonly RepositorioEnMemoria<Nota> _notas = new();
+    private readonly ConfiguracionService _cfg = new(new AlmacenConfiguracionEnMemoria());
+    private readonly AlmacenIaEnMemoria _almacenIa = new();
+    private readonly IaService _ia;
+    private readonly BackupService _backup;
+
+    public SeccionDatosTests()
+    {
+        _cfg.InicializarAsync().GetAwaiter().GetResult();
+        var tiempo = new FakeTimeProvider(new DateTimeOffset(2026, 12, 12, 15, 0, 0, TimeSpan.Zero));
+        _backup = new BackupService(_recordatorios, _notas, _cfg, tiempo);
+        _ia = new IaService(_almacenIa, _ => new ClienteIaFalso());
+        _ia.ProbarYGuardarAsync(new ConexionIa { Proveedor = ProveedorIa.Gemini, Clave = "k", Modelo = "m" }).GetAwaiter().GetResult();
+        Services.AddSingleton<TimeProvider>(tiempo);
+        Services.AddSingleton<IRepositorio<Recordatorio>>(_recordatorios);
+        Services.AddSingleton<IRepositorio<Nota>>(_notas);
+        Services.AddSingleton(_cfg);
+        Services.AddSingleton(_backup);
+        Services.AddSingleton(_ia);
+    }
+
+    [Fact]
+    public async Task Importar_NoTocaLaConexionIa()
+    {
+        var json = await _backup.ExportarAsync();
+
+        await _backup.ImportarAsync(json);
+
+        Assert.True(_ia.Conectada);
+        Assert.DoesNotContain("\"k\"", json);
+    }
+
+    [Fact]
+    public async Task BorrarTodo_BorraLaConexionIa()
+    {
+        var dialogos = Render<MudDialogProvider>();
+        var cut = Render<SeccionDatos>();
+
+        cut.Find("[data-test=borrar-todo]").Click();
+        dialogos.WaitForAssertion(() => Assert.Contains("Continuar", dialogos.Markup));
+        dialogos.FindAll("button").First(b => b.TextContent.Trim() == "Continuar").Click();
+        dialogos.WaitForAssertion(() => Assert.Contains("Sí, borrar todo", dialogos.Markup));
+        dialogos.FindAll("button").First(b => b.TextContent.Trim() == "Sí, borrar todo").Click();
+
+        cut.WaitForAssertion(() => Assert.False(_ia.Conectada));
+        Assert.Null(await _almacenIa.CargarAsync());
+    }
+}

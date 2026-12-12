@@ -109,6 +109,13 @@ export async function getEstado(clave) {
     return r ?? null;
 }
 
+export async function deleteEstado(clave) {
+    const db = await abrir();
+    const tx = db.transaction("config", "readwrite");
+    tx.objectStore("config").delete(clave);
+    await fin(tx);
+}
+
 export async function putEstado(clave, obj) {
     const db = await abrir();
     const tx = db.transaction("config", "readwrite");

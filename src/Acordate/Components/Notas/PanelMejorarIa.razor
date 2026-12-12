@@ -1,0 +1,91 @@
+@using Acordate.Services.Ia
+@implements IDisposable
+@inject IaService Ia
+
+<section class="panel-ia" data-test="panel-ia" aria-label="Mejorar con IA">
+    <header>
+        <span class="titulo">✨ Mejorar con IA</span>
+        <span class="alcance">@(HaySeleccion ? "Sobre lo seleccionado" : "Sobre toda la nota")</span>
+    </header>
+
+    @if (_accion is null)
+    {
+        <div class="acciones">
+            @foreach (var a in AccionesIa.Todas)
+            {
+                <button type="button" class="opcion chico" data-test="ia-accion-@AccionesIa.Clave(a)" @onclick="() => PedirAsync(a)">@AccionesIa.Nombre(a)</button>
+            }
+            <button type="button" class="opcion chico" data-test="ia-cerrar" @onclick="Cerrar">Cerrar</button>
+        </div>
+    }
+    else if (_pensando)
+    {
+        <p class="estado">Pensando…</p>
+        <button type="button" class="opcion chico" data-test="ia-cancelar" @onclick="Cerrar">Cancelar</button>
+    }
+    else if (_error is not null)
+    {
+        <p class="error" role="alert" data-test="ia-error">@_error</p>
+        <button type="button" class="opcion chico" data-test="ia-descartar" @onclick="Cerrar">Cerrar</button>
+    }
+    else
+    {
+        <div class="resultado" data-test="ia-resultado">@_resultado</div>
+        <div class="acciones">
+            <button type="button" class="opcion chico elegida" data-test="ia-reemplazar" @onclick='() => Aplicar("reemplazar")'>Reemplazar</button>
+            <button type="button" class="opcion chico" data-test="ia-insertar" @onclick='() => Aplicar("insertar")'>Insertar debajo</button>
+            <button type="button" class="opcion chico" data-test="ia-descartar" @onclick="Cerrar">Descartar</button>
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Texto { get; set; } = "";
+    [Parameter] public bool HaySeleccion { get; set; }
+    /// <summary>Resultado aceptado: texto, modo («reemplazar» o «insertar») y si va como lista.</summary>
+    [Parameter] public EventCallback<(string Texto, string Modo, bool ComoLista)> AlAplicar { get; set; }
+    [Parameter] public EventCallback AlCerrar { get; set; }
+
+    private AccionIa? _accion;
+    private bool _pensando;
+    private string? _resultado;
+    private string? _error;
+    private CancellationTokenSource? _cts;
+
+    private async Task PedirAsync(AccionIa a)
+    {
+        _accion = a;
+        _pensando = true;
+        _cts = new CancellationTokenSource();
+        var ct = _cts.Token;
+        try
+        {
+            var r = await Ia.CompletarAsync(AccionesIa.Instrucciones(a), Texto, ct);
+            if (ct.IsCancellationRequested) return;
+            if (string.IsNullOrWhiteSpace(r)) _error = "La IA no devolvió texto.";
+            else _resultado = r.Trim();
+        }
+        catch (OperationCanceledException) { return; }
+        catch (ErrorIa e)
+        {
+            if (ct.IsCancellationRequested) return;
+            _error = e.Message;
+        }
+        _pensando = false;
+    }
+
+    private Task Aplicar(string modo) =>
+        AlAplicar.InvokeAsync((_resultado!, modo, _accion == AccionIa.PasarALista));
+
+    private Task Cerrar()
+    {
+        _cts?.Cancel();
+        return AlCerrar.InvokeAsync();
+    }
+
+    public void Dispose()
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+    }
+}

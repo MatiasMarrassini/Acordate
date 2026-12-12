@@ -5,6 +5,7 @@
 @inject TimeProvider Tiempo
 @inject IDialogService Dialogos
 @inject IJSRuntime JS
+@inject Acordate.Services.Ia.IaService Ia
 
 <MudDialog>
     <DialogContent>
@@ -23,6 +24,14 @@
                               @oninput="e => Escribir(t => { _n.Cuerpo = t; _n.Formato = null; }, e)"></textarea>
                 }
             </div>
+            @if (_textoIa is not null)
+            {
+                <PanelMejorarIa @key="_claveIa" Texto="@_textoIa" HaySeleccion="_seleccionIa" AlAplicar="AplicarIaAsync" AlCerrar="() => _textoIa = null" />
+            }
+            @if (_avisoIa is not null)
+            {
+                <p class="aviso-editor" role="alert" data-test="ia-aviso">@_avisoIa</p>
+            }
             @if (Sugerencias.Count > 0)
             {
                 <div class="sugerencias">
@@ -124,7 +133,7 @@
             _yo = DotNetObjectReference.Create(this);
             _modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./js/acordate-editor.js");
             // Una nota vieja (sin formato) se abre convertida: sus líneas con «-» pasan a viñetas.
-            await _modulo.InvokeVoidAsync("crear", _editor, _n.Formato ?? DocumentoNota.DesdeTextoPlano(_n.Cuerpo), _yo);
+            await _modulo.InvokeVoidAsync("crear", _editor, _n.Formato ?? DocumentoNota.DesdeTextoPlano(_n.Cuerpo), _yo, Ia.UsoMejorarNotas);
         }
         catch (JSDisconnectedException) { }
         catch (JSException)
@@ -144,6 +153,40 @@
         Programar();
         StateHasChanged();   // las sugerencias salen del texto
         return Task.CompletedTask;
+    }
+
+    private string? _textoIa;
+    private bool _seleccionIa;
+    private string? _avisoIa;
+    // Cada vez que se toca el botón, el panel arranca de cero (no queda un resultado de otro pedido).
+    private Guid _claveIa = Guid.NewGuid();
+
+    /// <summary>El botón «Mejorar con IA» de la barra: abre el panel con lo seleccionado (o toda la nota).</summary>
+    [JSInvokable]
+    public Task AlMejorarConIa(string texto, bool haySeleccion)
+    {
+        if (string.IsNullOrWhiteSpace(texto) || !Ia.UsoMejorarNotas) return Task.CompletedTask;
+        _textoIa = texto.Trim();
+        _seleccionIa = haySeleccion;
+        _avisoIa = null;
+        _claveIa = Guid.NewGuid();
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    private async Task AplicarIaAsync((string Texto, string Modo, bool ComoLista) r)
+    {
+        _textoIa = null;
+        if (_modulo is null) return;
+        try
+        {
+            // Quill aplica el cambio y avisa por AlCambiar, como cualquier edición.
+            // Si la nota cambió mientras la IA pensaba, no se aplica: podría pisar otro texto.
+            if (!await _modulo.InvokeAsync<bool>("aplicarIa", _editor, r.Texto, r.Modo, r.ComoLista))
+                _avisoIa = "La nota cambió mientras la IA pensaba, así que no se aplicó. Volvé a intentarlo.";
+        }
+        catch (JSDisconnectedException) { }
+        catch (JSException) { }
     }
 
     /// <summary>El botón «Crear recordatorio» de la barra: abre el recordatorio con lo que se entienda de la línea del cursor.</summary>
