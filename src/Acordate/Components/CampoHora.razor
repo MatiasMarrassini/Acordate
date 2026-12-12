@@ -1,0 +1,81 @@
+@* Hora escrita a mano con máscara («2359» → 23:59) o elegida con el reloj. *@
+
+<div class="campo-hora">
+    <fieldset class="caja @(_invalida || Error ? "con-error" : "")">
+        <legend>@Etiqueta</legend>
+        <input type="text" inputmode="numeric" maxlength="5" placeholder="hh:mm" autocomplete="off"
+               data-test="@DataTest" aria-label="@Etiqueta" value="@_texto"
+               @onchange="AlCambiar" />
+        <button type="button" class="reloj" title="Elegir con el reloj" aria-label="Elegir @Etiqueta con el reloj"
+                data-test="@($"{DataTest}-reloj")" @onclick="() => _reloj = !_reloj">
+            <MudIcon Icon="@Icons.Material.Outlined.Schedule" Size="Size.Small" />
+        </button>
+    </fieldset>
+    @if (_invalida)
+    {
+        <p class="error" role="alert">Hora no válida</p>
+    }
+    else if (Error && TextoError is not null)
+    {
+        <p class="error" role="alert">@TextoError</p>
+    }
+    @if (_reloj)
+    {
+        <div class="selector">
+            <MudTimePicker PickerVariant="PickerVariant.Static" AmPm="false" Time="@Valor?.ToTimeSpan()"
+                           TimeChanged="ElegirAsync" />
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public TimeOnly? Valor { get; set; }
+    [Parameter] public EventCallback<TimeOnly?> ValorChanged { get; set; }
+    [Parameter] public string Etiqueta { get; set; } = "Hora";
+    [Parameter] public string DataTest { get; set; } = "hora";
+    /// <summary>Error que marca quien lo usa (por ejemplo «Tiene que ser después de Desde»).</summary>
+    [Parameter] public bool Error { get; set; }
+    [Parameter] public string? TextoError { get; set; }
+
+    private string _texto = "";
+    private TimeOnly? _mostrado;
+    private bool _invalida, _reloj, _inicializado;
+
+    protected override void OnParametersSet()
+    {
+        // Si el valor cambia desde afuera (o es la primera vez), se muestra formateado.
+        if (_inicializado && Valor == _mostrado) return;
+        _inicializado = true;
+        _mostrado = Valor;
+        _texto = Formato(Valor);
+        _invalida = false;
+    }
+
+    private static string Formato(TimeOnly? t) => t is { } h ? h.ToString("HH:mm") : "";
+
+    private async Task AlCambiar(ChangeEventArgs e)
+    {
+        var texto = e.Value?.ToString() ?? "";
+        if (!MascaraHora.Interpretar(texto, out var hora))
+        {
+            _texto = texto;
+            _invalida = true;
+            return;
+        }
+        await AplicarAsync(hora);
+    }
+
+    private async Task ElegirAsync(TimeSpan? t)
+    {
+        _reloj = false;
+        await AplicarAsync(t is { } v ? TimeOnly.FromTimeSpan(v) : null);
+    }
+
+    private async Task AplicarAsync(TimeOnly? hora)
+    {
+        _invalida = false;
+        _mostrado = hora;
+        _texto = Formato(hora);
+        await ValorChanged.InvokeAsync(hora);
+    }
+}

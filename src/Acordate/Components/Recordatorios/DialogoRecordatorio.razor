@@ -49,9 +49,8 @@
                 </div>
 
                 <div class="fila">
-                    <MudTimePicker Label="Hora" Variant="Variant.Outlined" AmPm="false" TimeFormat="HH:mm" Editable="true" Placeholder="hh:mm" data-test="hora"
-                                   Time="@_r.Hora?.ToTimeSpan()"
-                                   TimeChanged="@(t => { _r.Hora = t is null ? null : TimeOnly.FromTimeSpan(t.Value); _errorHora = false; })" />
+                    <CampoHora Etiqueta="Hora" DataTest="hora" Valor="_r.Hora"
+                               ValorChanged="@(t => { _r.Hora = t; _errorHora = false; })" />
                     @if (_r.Hora is not null)
                     {
                         <button type="button" class="enlace" data-test="todo-el-dia" @onclick="() => _r.Hora = null">Todo el día</button>
