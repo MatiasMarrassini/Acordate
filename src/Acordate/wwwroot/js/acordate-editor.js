@@ -7,9 +7,12 @@ const titulos = {
     "ql-bold": "Negrita (Ctrl+B)", "ql-italic": "Cursiva (Ctrl+I)", "ql-underline": "Subrayado (Ctrl+U)", "ql-strike": "Tachado",
     "ql-list[value='bullet']": "Viñetas", "ql-list[value='ordered']": "Lista numerada", "ql-list[value='check']": "Lista para tildar",
     "ql-link": "Enlace", "ql-clean": "Quitar formato", "ql-recordatorio": "Crear recordatorio con esta línea",
+    "ql-ia": "Mejorar con IA",
 };
 
 const iconoRecordatorio = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2Zm0 16H5V10h14v10Zm-8-8h2v3h3v2h-3v3h-2v-3H8v-2h3v-3Z"/></svg>';
+
+const iconoIa = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M10 3l1.9 4.6L16.5 9.5l-4.6 1.9L10 16l-1.9-4.6L3.5 9.5l4.6-1.9L10 3Zm8 10l.95 2.05L21 16l-2.05.95L18 19l-.95-2.05L15 16l2.05-.95L18 13Zm-1-10l.7 1.3L19 5l-1.3.7L17 7l-.7-1.3L15 5l1.3-.7L17 3Z"/></svg>';
 
 let carga = null;
 
@@ -48,7 +51,15 @@ function arreglarEnlaces() {
     Link.sanitize = url => original.call(Link, /^[a-z][a-z0-9+.-]*:/i.test(url) || url.startsWith("/") || url.startsWith("#") ? url : "https://" + url);
 }
 
-export async function crear(elemento, formato, dotnet) {
+// Lo que tenía seleccionado el usuario al tocar «Mejorar con IA» (null: toda la nota).
+function textoParaIa(quill, elemento) {
+    const sel = quill.getSelection(true);
+    const hay = !!(sel && sel.length > 0);
+    elemento.__selIa = hay ? { index: sel.index, length: sel.length } : null;
+    return [hay ? quill.getText(sel.index, sel.length) : quill.getText(), hay];
+}
+
+export async function crear(elemento, formato, dotnet, conIa) {
     await cargarQuill();
     arreglarEnlaces();
     if (!elemento.isConnected || elemento.__quill) return;
@@ -64,13 +75,19 @@ export async function crear(elemento, formato, dotnet) {
                     [{ list: "bullet" }, { list: "ordered" }, { list: "check" }],
                     ["link", "clean"],
                     ["recordatorio"],
+                    ...(conIa ? [["ia"]] : []),
                 ],
-                handlers: { recordatorio: () => dotnet.invokeMethodAsync("AlCrearRecordatorio", lineaDelCursor(quill)) },
+                handlers: {
+                    recordatorio: () => dotnet.invokeMethodAsync("AlCrearRecordatorio", lineaDelCursor(quill)),
+                    ia: () => dotnet.invokeMethodAsync("AlMejorarConIa", ...textoParaIa(quill, elemento)),
+                },
             },
         },
     });
     const barra = quill.getModule("toolbar").container;
     barra.querySelector(".ql-recordatorio").innerHTML = iconoRecordatorio;
+    const botonIa = barra.querySelector(".ql-ia");
+    if (botonIa) botonIa.innerHTML = iconoIa;
     for (const [selector, titulo] of Object.entries(titulos)) {
         barra.querySelectorAll("." + selector).forEach(b => { b.title = titulo; b.setAttribute("aria-label", titulo); });
     }
@@ -79,6 +96,58 @@ export async function crear(elemento, formato, dotnet) {
         dotnet.invokeMethodAsync("AlCambiar", JSON.stringify(quill.getContents()), quill.getText()));
     elemento.__quill = quill;
     elemento.__barra = barra;
+}
+
+// Aplica el resultado de la IA. «reemplazar» cambia lo seleccionado (o toda la nota); «insertar» lo agrega
+// en una línea nueva después de la línea donde termina la selección (o al final). Entra como texto plano;
+// «Pasar a lista» entra como viñetas.
+export function aplicarIa(elemento, texto, modo, comoLista) {
+    const quill = elemento?.__quill;
+    if (!quill) return;
+    const Delta = window.Quill.import("delta");
+    const total = quill.getLength() - 1;   // sin el salto final de Quill
+    const sel = elemento.__selIa ?? { index: 0, length: total };
+    elemento.__selIa = null;
+    const lineas = texto.split("\n").map(l => l.trim()).filter(l => l !== "");
+    const bloque = comoLista ? { list: "bullet", header: false } : { list: false, header: false };
+
+    if (modo === "reemplazar") {
+        let d = new Delta().retain(sel.index).delete(sel.length);
+        const empiezaLinea = sel.index === 0 || quill.getText(sel.index - 1, 1) === "\n";
+        if (!comoLista) {
+            quill.updateContents(d.insert(texto), "user");
+            return;
+        }
+        if (!empiezaLinea) d = d.insert("\n");
+        // Si la selección llegaba al final de la línea, el último ítem usa ese mismo salto (sin dejar una línea vacía).
+        const terminaLinea = quill.getText(sel.index + sel.length, 1) === "\n";
+        lineas.forEach((l, i) => {
+            d = d.insert(l);
+            if (i < lineas.length - 1 || !terminaLinea) d = d.insert("\n", { list: "bullet" });
+        });
+        quill.updateContents(d, "user");
+        if (terminaLinea && lineas.length > 0) {
+            const fin = sel.index + (empiezaLinea ? 0 : 1) + lineas.join("\n").length;
+            quill.formatLine(fin, 0, "list", "bullet", "user");
+        }
+        return;
+    }
+
+    // Insertar: la línea donde termina la selección no se parte ni pierde su formato.
+    const [linea] = quill.getLine(sel.index + Math.max(sel.length - 1, 0));
+    const inicio = linea ? quill.getIndex(linea) : 0;
+    const finLinea = linea ? inicio + linea.length() - 1 : total;
+    const contenido = comoLista ? lineas.join("\n") : texto;
+    if (finLinea < total) {
+        // Hay más líneas: se inserta al principio de la siguiente, con su propio salto.
+        const pos = finLinea + 1;
+        quill.insertText(pos, contenido + "\n", "user");
+        quill.formatLine(pos, contenido.length, bloque, "user");
+    } else {
+        // Última línea: insertText parte el bloque conservando su formato; después se ajusta lo nuevo.
+        quill.insertText(total, "\n" + contenido, "user");
+        quill.formatLine(total + 1, contenido.length, bloque, "user");
+    }
 }
 
 export function destruir(elemento) {

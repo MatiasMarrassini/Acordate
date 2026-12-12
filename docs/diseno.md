@@ -174,6 +174,7 @@ El tipo **solo completa valores por defecto**. Todos los campos se pueden cambia
   - Se guarda el documento de Quill en `Nota.Formato` y su texto plano en `Nota.Cuerpo` (lo que se busca). Las notas viejas, sin formato, muestran sus líneas con `-` como viñetas y se convierten al editarlas.
   - Los ítems tildables **se tildan desde la tarjeta** sin abrir la nota; tildar no la reordena.
   - **Nota → recordatorio:** las líneas que nombran un día se sugieren como «Agregar al calendario»; el botón «Crear recordatorio» de la barra usa la línea del cursor. Las dos usan el intérprete de la carga rápida y abren el diálogo de recordatorio ya cargado.
+  - **«Mejorar con IA»** (tanda C1, [diseño](superpowers/specs/2026-12-12-acordate-tanda-c-design.md)): con la IA conectada y el uso prendido, un botón de la barra ofrece Corregir, Hacer más claro, Resumir o Pasar a lista sobre lo seleccionado (o toda la nota). El resultado se ve antes de aplicarlo: Reemplazar, Insertar debajo o Descartar. Entra como texto plano («Pasar a lista», como viñetas).
   - Se pueden **fijar arriba**, tienen **color** opcional y hay **búsqueda**.
   - Se guardan solas.
 - Las notas son independientes de los recordatorios. El historial de avances de una card no es una nota.
@@ -234,7 +235,14 @@ Agrupan por tema recordatorios y notas ([diseño](superpowers/specs/2026-12-11-a
 - **Sin login o sin conexión:** la app funciona 100% local y encola los cambios para la próxima sincronización.
 - **Estado de la conexión:** Desconectado, Conectado, **Reconectar** (el token no se pudo renovar en silencio: hace falta un clic) o **Error** (sin red, o Google respondió mal; la sincronización periódica reintenta sola). En Reconectar y Error, el Inicio y el Calendario muestran un aviso arriba con la acción para resolverlo. Al abrir la app, si había sesión, se reconecta en silencio, sin abrir ventanas.
 
-### 11.3 A futuro (fuera de v1)
+### 11.3 IA opcional (tanda C)
+
+- Gemini, OpenAI o Claude con la clave propia del usuario, llamados directo desde el navegador (`Services/Ia`, detrás de `IClienteIa`; Claude con el SDK oficial `Anthropic`). Modelos sugeridos: `gemini-3.5-flash-lite`, `gpt-6-luna`, `claude-opus-5-5` (editables).
+- La conexión se guarda aparte (`ConexionIa`, store `config`, clave `"ia"`): **no entra en el backup**; «Borrar todo» la borra.
+- Sin una conexión probada la IA no aparece en ningún lado. Cada uso tiene su interruptor; la IA solo actúa al tocar el botón y solo se manda el texto que se mejora. Espera máxima: 30 s.
+- C2 (pendiente): «Entender con IA» en la carga rápida, «Sugerir pasos» en la checklist y fechas sin día explícito en las notas.
+
+### 11.4 A futuro (fuera de v1)
 
 - Sincronizar todos los datos vía la carpeta oculta de la app en Google Drive, para usar Acordate desde el iPhone con los mismos datos.
 
@@ -271,6 +279,7 @@ Se abre con la **tuerca** de la barra lateral (Matías). Lista de categorías a 
 | **Etiquetas** | Lista de tags con su color y cuántos ítems los usan: cambiar el color, renombrar (no se acepta un nombre que ya existe) y borrar (con confirmación; se saca de todos los recordatorios y notas) |
 | **Notificaciones** | Estado del permiso + botón para pedirlo; "Probar notificación"; aviso anticipado por defecto; guía para configurar "Nunca suspender este sitio" en Edge |
 | **Integraciones** | Google Calendar: conectar/desconectar, elegir calendarios a traer, "Sincronizar ahora", estado de la última sincronización, cantidad de cambios que faltan mandar |
+| **IA** | Proveedor (Gemini, OpenAI o Claude), clave, modelo y «Probar conexión», con el aviso de privacidad. Conectada: los usos con su interruptor y «Desconectar» |
 | **Datos** | Exportar/importar JSON (backup completo de recordatorios, notas y configuración; al importar se olvidan los datos de sincronización con Google y la próxima sincronización vuelve a enlazar los eventos); ir al Archivo; borrar todo (con confirmación) |
 
 ## 14. Fases de construcción (propuesta)

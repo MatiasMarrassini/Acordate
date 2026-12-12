@@ -3,7 +3,7 @@
 Lista de mejoras acordada con Matías el 2026-12-11. Cada tanda se diseña y se planifica por separado antes de construirla.
 La conexión real con Google y el deploy a GitHub Pages (fase 7) quedan para el final.
 
-**Orden (Matías, 2026-12-11):** tanda A ✅ → diálogo simple ✅ → tanda B ✅ → tags ✅ → tanda D ✅ → **tanda C (IA)** → al final.
+**Orden (Matías, 2026-12-11):** tanda A ✅ → diálogo simple ✅ → tanda B ✅ → tags ✅ → tanda D ✅ → tanda C1 (IA: conexión y «Mejorar con IA») ✅ → **tanda C2** → al final.
 
 ## Tanda A — uso diario (diseño: `superpowers/specs/2026-12-11-acordate-tanda-a-design.md`, plan: `superpowers/plans/2026-12-11-acordate-tanda-a.md`)
 
@@ -23,6 +23,9 @@ La conexión real con Google y el deploy a GitHub Pages (fase 7) quedan para el 
 - **Nota → recordatorio**: convertir una línea de una nota en recordatorio. Detectar fechas en una nota y sugerir agregarlas al calendario, en lo posible **sin IA**.
 
 ## Tanda C — IA (opcional)
+
+- ✅ **C1** (hecha, [diseño](superpowers/specs/2026-12-12-acordate-tanda-c-design.md)): Configuración → IA y «Mejorar con IA» en las notas.
+- **C2** (pendiente): «Entender con IA» en la carga rápida, «Sugerir pasos» en la checklist, fechas sin día explícito en las notas.
 
 Idea de Matías: la IA es una opción que **no aparece en ningún lado hasta conectarla**.
 
