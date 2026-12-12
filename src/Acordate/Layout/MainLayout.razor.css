@@ -1,6 +1,6 @@
 ﻿.app {
     min-height: 100vh;
-    background: var(--ac-fondo);
+    background: var(--ac-fondo-app, var(--ac-fondo));
 }
 
 .contenido {

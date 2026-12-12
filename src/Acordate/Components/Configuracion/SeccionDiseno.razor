@@ -1,4 +1,6 @@
 @inherits SeccionBase
+@using Acordate.Services
+@using Microsoft.AspNetCore.Components.Forms
 
 <h2 class="seccion-titulo">Diseño</h2>
 
@@ -14,7 +16,37 @@
         </button>
     }
 </div>
-<p class="ayuda">Más adelante vas a poder elegir fondos y colores propios.</p>
+<p class="etiqueta">Fondo</p>
+@foreach (var (oscuro, modo, texto, lista) in Modos)
+{
+    var elegida = FondosApp.ClaveElegida(Actual, oscuro);
+    <p class="sub-etiqueta">@texto</p>
+    <div class="muestras" role="radiogroup" aria-label="Fondo del @texto.ToLowerInvariant()">
+        @foreach (var f in lista)
+        {
+            var clave = f.Clave;
+            <button type="button" role="radio" aria-checked="@(elegida == clave ? "true" : "false")" aria-label="@f.Nombre" title="@f.Nombre"
+                    data-test="fondo-@modo-@clave" class="muestra @(elegida == clave ? "elegida" : "")" style="background:@f.Css"
+                    @onclick="() => ElegirFondoAsync(oscuro, clave)"></button>
+        }
+    </div>
+}
+<div class="imagen-fondo">
+    <label class="opcion chico">
+        <MudIcon Icon="@Icons.Material.Outlined.Image" Size="Size.Small" />
+        <span>@(Actual.FondoImagen is null ? "Usar una imagen propia" : "Cambiar la imagen")</span>
+        <InputFile OnChange="ElegirImagenAsync" accept="image/*" class="oculto" data-test="imagen-fondo" />
+    </label>
+    @if (Actual.FondoImagen is not null)
+    {
+        <button type="button" class="opcion chico" data-test="quitar-imagen" @onclick="QuitarImagenAsync">Quitar imagen</button>
+    }
+</div>
+@if (_errorImagen is not null)
+{
+    <p class="error" role="alert">@_errorImagen</p>
+}
+<p class="ayuda">La imagen se achica sola y se guarda en este navegador (y en el backup). Si hay imagen, se usa en los dos modos.</p>
 
 <p class="etiqueta">Barra lateral</p>
 <div class="opciones" role="radiogroup" aria-label="Barra lateral">
@@ -31,6 +63,40 @@
 </div>
 
 @code {
+    private static readonly (bool Oscuro, string Modo, string Texto, IReadOnlyList<FondoApp> Lista)[] Modos =
+    [
+        (false, "claro", "Modo claro", FondosApp.Claros),
+        (true, "oscuro", "Modo oscuro", FondosApp.Oscuros),
+    ];
+
+    private string? _errorImagen;
+
+    private Task ElegirFondoAsync(bool oscuro, string clave) =>
+        Cfg.ActualizarAsync(c => oscuro ? c with { FondoOscuro = clave } : c with { FondoClaro = clave });
+
+    private Task QuitarImagenAsync() => Cfg.ActualizarAsync(c => c with { FondoImagen = null });
+
+    private async Task ElegirImagenAsync(InputFileChangeEventArgs e)
+    {
+        _errorImagen = null;
+        try
+        {
+            var chica = await e.File.RequestImageFileAsync("image/jpeg", FondosApp.MaxLado, FondosApp.MaxLado);
+            using var ms = new MemoryStream();
+            await chica.OpenReadStream(10 * 1024 * 1024).CopyToAsync(ms);
+            if (FondosApp.DataUrl(ms.ToArray()) is not { } dataUrl)
+            {
+                _errorImagen = "La imagen es muy pesada.";
+                return;
+            }
+            await Cfg.ActualizarAsync(c => c with { FondoImagen = dataUrl });
+        }
+        catch (Exception)
+        {
+            _errorImagen = "No se pudo leer la imagen.";
+        }
+    }
+
     private static readonly (Tema Tema, string Clave, string Texto, string Icono)[] Opciones =
     [
         (Tema.Claro, "claro", "Claro", Icons.Material.Outlined.LightMode),

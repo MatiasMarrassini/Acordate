@@ -158,4 +158,44 @@ public class ConfiguracionPageTests : MudBunitContext
         cut.WaitForAssertion(() => Assert.Null(Etiquetas.Obtener(facu.Id)));
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-test=borrar-Facultad]")));
     }
+
+    // ---- Fondo (tanda D) ----
+
+    [Theory]
+    [InlineData("claro")]
+    [InlineData("oscuro")]
+    public void ElegirFondo_SeGuardaPorModo(string modo)
+    {
+        var cut = Render<ConfiguracionPage>();
+        cut.Find("[data-test=cat-diseno]").Click();
+        Assert.Equal(9, cut.FindAll($"[data-test^=fondo-{modo}-]").Count);
+
+        cut.Find($"[data-test=fondo-{modo}-atardecer]").Click();
+
+        Assert.Equal("atardecer", modo == "claro" ? _cfg.Actual.FondoClaro : _cfg.Actual.FondoOscuro);
+        Assert.Null(modo == "claro" ? _cfg.Actual.FondoOscuro : _cfg.Actual.FondoClaro);
+        Assert.Equal("true", cut.Find($"[data-test=fondo-{modo}-atardecer]").GetAttribute("aria-checked"));
+    }
+
+    [Fact]
+    public async Task QuitarImagen_LaBorra()
+    {
+        await _cfg.ActualizarAsync(c => c with { FondoImagen = "data:image/jpeg;base64,AAAA" });
+        var cut = Render<ConfiguracionPage>();
+        cut.Find("[data-test=cat-diseno]").Click();
+
+        cut.Find("[data-test=quitar-imagen]").Click();
+
+        Assert.Null(_cfg.Actual.FondoImagen);
+        Assert.Empty(cut.FindAll("[data-test=quitar-imagen]"));
+    }
+
+    [Fact]
+    public void Diseno_YaNoPrometeFondos()
+    {
+        var cut = Render<ConfiguracionPage>();
+        cut.Find("[data-test=cat-diseno]").Click();
+
+        Assert.DoesNotContain("Más adelante vas a poder elegir fondos", cut.Markup);
+    }
 }
