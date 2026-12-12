@@ -18,6 +18,8 @@ public class CargaRapidaTests : MudBunitContext
     private static readonly DateTime Ahora = new(2026, 12, 9, 10, 0, 0);
     private readonly RepositorioEnMemoria<Recordatorio> _repo = new();
     private readonly IRenderedComponent<MudDialogProvider> _provider;
+    private readonly IRenderedComponent<MudPopoverProvider> _popovers;
+    private readonly RepositorioEnMemoria<Nota> _notas = new();
 
     public CargaRapidaTests()
     {
@@ -28,7 +30,8 @@ public class CargaRapidaTests : MudBunitContext
         Services.AddSingleton(cfg);
         Services.AddSingleton(new RecordatoriosService(_repo, cfg, tiempo));
         Services.AddSingleton(new GoogleCalendarService(new ClienteGoogleFalso(tiempo, configurado: false), new RepositorioEnMemoria<EventoExterno>(), cfg, tiempo));
-        Render<MudPopoverProvider>();
+        Services.AddSingleton(new NotasService(_notas, tiempo));
+        _popovers = Render<MudPopoverProvider>();
         _provider = Render<MudDialogProvider>();
     }
 
@@ -88,6 +91,48 @@ public class CargaRapidaTests : MudBunitContext
     {
         Abrir();
         _provider.WaitForAssertion(() => VerificarFocoEn("input[data-test=texto-rapido]"));
+    }
+
+    private void MasOpciones(string texto, string opcion)
+    {
+        Abrir();
+        _provider.Find("input[data-test=texto-rapido]").Input(texto);
+        _provider.Find("[data-test=mas-opciones] button").Click();
+        _popovers.WaitForElement($"[data-test={opcion}]").Click();
+    }
+
+    [Fact]
+    public async Task MasOpciones_Recordatorio_AbreElDialogoConLoEntendido()
+    {
+        MasOpciones("mañana 9 banco", "mas-recordatorio");
+        _provider.WaitForAssertion(() => Assert.Equal("Banco", _provider.Find("input[data-test=titulo]").GetAttribute("value")));
+
+        _provider.Find("[data-test=guardar]").Click();
+
+        _provider.WaitForAssertion(() => Assert.Single(_repo.ObtenerTodosAsync().Result));
+        var r = (await _repo.ObtenerTodosAsync())[0];
+        Assert.Equal(((DateOnly?)new DateOnly(2026, 12, 10), (TimeOnly?)new TimeOnly(9, 0)), (r.Fecha, r.Hora));
+    }
+
+    [Fact]
+    public async Task MasOpciones_EventoDeCalendario_SinFecha_EsImportanteParaHoy()
+    {
+        MasOpciones("comprar yerba", "mas-evento");
+        _provider.WaitForAssertion(() => Assert.Equal("Comprar yerba", _provider.Find("input[data-test=titulo]").GetAttribute("value")));
+
+        _provider.Find("[data-test=guardar]").Click();
+
+        _provider.WaitForAssertion(() => Assert.Single(_repo.ObtenerTodosAsync().Result));
+        var r = (await _repo.ObtenerTodosAsync())[0];
+        Assert.Equal((TipoRecordatorio.Importante, (DateOnly?)new DateOnly(2026, 12, 9)), (r.Tipo, r.Fecha));
+    }
+
+    [Fact]
+    public void MasOpciones_Nota_AbreLaNotaConElTexto()
+    {
+        MasOpciones("ideas de regalos", "mas-nota");
+        _provider.WaitForAssertion(() =>
+            Assert.Equal("ideas de regalos", _provider.Find("input[data-test=titulo-nota]").GetAttribute("value")));
     }
 
     /// <summary>El campo recibió FocusAsync: compara el ElementReference que se pasó con el del input.</summary>

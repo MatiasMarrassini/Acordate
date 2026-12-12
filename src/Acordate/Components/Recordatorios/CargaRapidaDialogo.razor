@@ -37,7 +37,12 @@
         </div>
     </DialogContent>
     <DialogActions>
-        <MudButton data-test="mas-opciones" OnClick="MasOpcionesAsync">Más opciones</MudButton>
+        <MudMenu data-test="mas-opciones" Label="Más opciones" EndIcon="@Icons.Material.Filled.ArrowDropDown"
+                 AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft">
+            <MudMenuItem data-test="mas-evento" Icon="@Icons.Material.Outlined.CalendarMonth" OnClick="EventoAsync">Nuevo evento en el calendario</MudMenuItem>
+            <MudMenuItem data-test="mas-recordatorio" Icon="@Icons.Material.Outlined.ViewKanban" OnClick="RecordatorioAsync">Nuevo recordatorio</MudMenuItem>
+            <MudMenuItem data-test="mas-nota" Icon="@Icons.Material.Outlined.StickyNote2" OnClick="NotaAsync">Nueva nota</MudMenuItem>
+        </MudMenu>
         <MudButton Color="Color.Primary" Variant="Variant.Filled" data-test="crear-rapido" OnClick="CrearAsync">Crear</MudButton>
     </DialogActions>
 </MudDialog>
@@ -72,13 +77,31 @@
         MudDialog.Close(DialogResult.Ok(true));
     }
 
-    private async Task MasOpcionesAsync()
+    // «Más opciones»: abre el diálogo completo de cada sección, con lo que ya se escribió.
+    private async Task RecordatorioAsync()
     {
         var c = Carga;
         MudDialog.Cancel();
-        await Acordate.Components.Recordatorios.AbrirRecordatorio.NuevoAsync(Dialogos, c.Tipo, c.Fecha, c.Hora,
-            c.Titulo.Length > 0 ? c.Titulo : null, c.Repeticion, c.Importancia);
+        await AbrirRecordatorio.NuevoAsync(Dialogos, c.Tipo, c.Fecha, c.Hora, TituloONull(c), c.Repeticion, c.Importancia);
     }
+
+    // Como crear desde el Calendario: un Importante con fecha (hoy si no se dijo otra).
+    private async Task EventoAsync()
+    {
+        var c = Carga;
+        MudDialog.Cancel();
+        await AbrirRecordatorio.NuevoAsync(Dialogos, TipoRecordatorio.Importante, c.Fecha ?? Hoy, c.Hora, TituloONull(c), null, c.Importancia);
+    }
+
+    // Una nota no tiene fecha: se lleva el texto tal cual se escribió.
+    private async Task NotaAsync()
+    {
+        var texto = _texto.Trim();
+        MudDialog.Cancel();
+        await Acordate.Components.Notas.AbrirNota.NuevaAsync(Dialogos, texto.Length > 0 ? texto : null);
+    }
+
+    private static string? TituloONull(CargaRapida c) => c.Titulo.Length > 0 ? c.Titulo : null;
 
     private static string TextoTipo(TipoRecordatorio t) => t switch
     {

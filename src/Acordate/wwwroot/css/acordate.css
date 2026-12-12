@@ -88,7 +88,12 @@ html, body {
 .opcion.peligro { color: var(--ac-imp-urgente); border-color: var(--ac-imp-urgente); }
 
 /* ---- Carga rápida (tanda A) ---- */
-.carga-rapida { width: 100%; font-size: 16px; }
+/* Igual que los campos del diálogo completo (MudTextField outlined): redondeado y con el fondo del diálogo. */
+.carga-rapida { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 14px 14px;
+    border-radius: 8px; border: 1px solid var(--ac-texto2); background: transparent; color: var(--ac-texto); outline: none; }
+.carga-rapida::placeholder { color: var(--ac-texto2); }
+.carga-rapida:hover { border-color: var(--ac-texto); }
+.carga-rapida:focus { border: 2px solid var(--ac-hoy-texto); padding: 13px 13px; }
 .vista-previa { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 28px; margin-top: 10px; }
 .vista-previa .titulo { font-weight: 600; margin-right: 4px; }
 .vista-previa .chip { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: var(--ac-fondo-chip, rgba(127, 127, 127, .15)); color: var(--ac-texto2); }
