@@ -130,4 +130,42 @@ public class MapeoGoogleTests
         Assert.Equal((TimeOnly?)new TimeOnly(15, 30), e.Hora);
         Assert.Equal(IdRecordatorio, e.AcordateId);
     }
+
+    [Fact]
+    public void Cuerpo_ConHoraFin_TerminaAEsaHora()
+    {
+        var c = MapeoGoogle.Cuerpo(new EventoGoogleDeseado(IdRecordatorio, "Fiesta", null, new(2026, 12, 17), new(18, 0), null, new(20, 0)), "America/Argentina/Buenos_Aires");
+        Assert.Equal("2026-12-17T18:00:00-03:00", (string?)c["start"]!["dateTime"]);
+        Assert.Equal("2026-12-17T20:00:00-03:00", (string?)c["end"]!["dateTime"]);
+    }
+
+    [Fact]
+    public void Remoto_ConFin_LeeHoraFin()
+    {
+        var e = MapeoGoogle.Remoto(J("""
+            { "id": "ev1", "etag": "e", "summary": "Fiesta", "updated": "2026-12-09T14:00:00.000Z",
+              "start": { "dateTime": "2026-12-17T18:00:00-03:00" }, "end": { "dateTime": "2026-12-17T20:00:00-03:00" } }
+            """), BuenosAires);
+        Assert.Equal((TimeOnly?)new TimeOnly(20, 0), e.HoraFin);
+    }
+
+    [Fact]
+    public void Remoto_FinA30Minutos_SinHoraFin()
+    {
+        var e = MapeoGoogle.Remoto(J("""
+            { "id": "ev1", "etag": "e", "summary": "Banco", "updated": "2026-12-09T14:00:00.000Z",
+              "start": { "dateTime": "2026-12-17T18:00:00-03:00" }, "end": { "dateTime": "2026-12-17T18:30:00-03:00" } }
+            """), BuenosAires);
+        Assert.Null(e.HoraFin);
+    }
+
+    [Fact]
+    public void Remoto_FinOtroDia_SinHoraFin()
+    {
+        var e = MapeoGoogle.Remoto(J("""
+            { "id": "ev1", "etag": "e", "summary": "Viaje", "updated": "2026-12-09T14:00:00.000Z",
+              "start": { "dateTime": "2026-12-17T18:00:00-03:00" }, "end": { "dateTime": "2026-12-18T10:00:00-03:00" } }
+            """), BuenosAires);
+        Assert.Null(e.HoraFin);
+    }
 }

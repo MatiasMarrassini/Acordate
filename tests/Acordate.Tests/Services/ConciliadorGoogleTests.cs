@@ -118,4 +118,15 @@ public class ConciliadorGoogleTests
         Assert.Equal(ResultadoRemoto.Actualizado, ConciliadorGoogle.Aplicar(r, Remoto(hora: 9), Ahora));
         Assert.Equal("Banco 2", r.Titulo);
     }
+
+    [Fact]
+    public void Conciliar_CambioDeGoogle_ActualizaHoraFin()
+    {
+        var r = Local();
+        r.HoraFin = new TimeOnly(10, 30);
+
+        ConciliadorGoogle.Aplicar(r, Remoto() with { HoraFin = new TimeOnly(11, 0) }, Ahora);
+
+        Assert.Equal((TimeOnly?)new TimeOnly(11, 0), r.HoraFin);
+    }
 }

@@ -65,7 +65,8 @@ public static class MapeoGoogle
         {
             var zona = TimeZoneInfo.FindSystemTimeZoneById(zonaIana);
             var desde = e.Fecha.ToDateTime(hora);
-            var hasta = desde + MapeoRecordatorio.DuracionConHora;
+            // Con hora de fin, termina ahí; si no, media hora.
+            var hasta = e.HoraFin is { } horaFin && horaFin > hora ? e.Fecha.ToDateTime(horaFin) : desde + MapeoRecordatorio.DuracionConHora;
             inicio = new JsonObject { ["dateTime"] = Rfc3339(desde, zona), ["timeZone"] = zonaIana };
             fin = new JsonObject { ["dateTime"] = Rfc3339(hasta, zona), ["timeZone"] = zonaIana };
         }
@@ -92,11 +93,16 @@ public static class MapeoGoogle
     public static EventoRemoto Remoto(JsonElement e, TimeZoneInfo zona)
     {
         DateOnly? fecha = null;
-        TimeOnly? hora = null;
+        TimeOnly? hora = null, horaFin = null;
         if (e.TryGetProperty("start", out var start) && Momento(start, zona) is { } inicio)
         {
             fecha = DateOnly.FromDateTime(inicio);
             hora = Texto(start, "date") is null ? TimeOnly.FromDateTime(inicio) : null;
+            // El fin vale como «Hasta» si es el mismo día y no es la media hora que Acordate pone sola.
+            if (hora is not null && e.TryGetProperty("end", out var end) && Texto(end, "dateTime") is not null
+                && Momento(end, zona) is { } final && DateOnly.FromDateTime(final) == fecha
+                && final > inicio && final - inicio != MapeoRecordatorio.DuracionConHora)
+                horaFin = TimeOnly.FromDateTime(final);
         }
 
         var privado = e.TryGetProperty("extendedProperties", out var ext) && ext.TryGetProperty("private", out var p) ? p : default;
@@ -112,7 +118,8 @@ public static class MapeoGoogle
             Texto(e, "updated") is { } u && DateTimeOffset.TryParse(u, CultureInfo.InvariantCulture, DateTimeStyles.None, out var upd)
                 ? TimeZoneInfo.ConvertTime(upd, zona).DateTime
                 : default,
-            Guid.TryParse(Texto(privado, "acordateId"), out var id) ? id : null);
+            Guid.TryParse(Texto(privado, "acordateId"), out var id) ? id : null,
+            horaFin);
     }
 
     public static IEnumerable<JsonElement> ItemsDe(JsonElement respuesta) => Items(respuesta);
