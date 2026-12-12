@@ -8,7 +8,7 @@
 <div class="tablero">
     @foreach (var columna in Columnas)
     {
-        var cards = _cards.Where(c => c.Estado == columna).ToList();
+        var cards = _cards.Where(c => c.Estado == columna && Pasa(c)).ToList();
         <section class="ac-panel columna @(_columnaBajoPuntero == columna ? "sobre" : "")" data-columna="@columna"
                  @ondragenter="() => _columnaBajoPuntero = columna"
                  @ondragover="() => { }" @ondragover:preventDefault
@@ -46,6 +46,10 @@
 
 @code {
     [Parameter] public EventCallback<Guid> AlAbrir { get; set; }
+    /// <summary>Si hay, solo se ven las cards con ese tag (y las nuevas lo llevan).</summary>
+    [Parameter] public Guid? Etiqueta { get; set; }
+
+    private bool Pasa(Recordatorio r) => Etiqueta is not { } id || r.Etiquetas.Contains(id);
 
     private static readonly EstadoTablero[] Columnas = [EstadoTablero.Pendiente, EstadoTablero.EnCurso, EstadoTablero.Finalizado];
 
@@ -122,7 +126,10 @@
         var carga = InterpreteRapido.Interpretar(_textoAlta, Hoy, TimeOnly.FromDateTime(Tiempo.GetLocalNow().DateTime));
         if (carga.Titulo.Length == 0) return;
         _textoAlta = "";
-        var nuevo = await Svc.CrearDesdeCargaAsync(carga, columna, await Etiquetas.ResolverAsync(carga.Etiquetas));
+        var etiquetas = await Etiquetas.ResolverAsync(carga.Etiquetas);
+        // Con un filtro puesto, la card nueva lleva ese tag: si no, desaparecería apenas creada.
+        if (Etiqueta is { } filtro && !etiquetas.Contains(filtro)) etiquetas = [.. etiquetas, filtro];
+        var nuevo = await Svc.CrearDesdeCargaAsync(carga, columna, etiquetas);
         if (nuevo.Tipo == TipoRecordatorio.Rutina)
             Snackbar.Add($"Se creó la rutina «{nuevo.Titulo}» (está en Rutinas)", Severity.Info);
     }

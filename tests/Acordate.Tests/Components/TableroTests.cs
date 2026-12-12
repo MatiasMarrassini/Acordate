@@ -164,4 +164,18 @@ public class TableroTests : MudBunitContext
         Assert.Equal("Llamar al banco", r.Titulo);
         Assert.Equal([etiqueta.Id], r.Etiquetas);
     }
+
+    [Fact]
+    public async Task Agregar_ConFiltro_LePoneElTag()
+    {
+        var facu = await Services.GetRequiredService<EtiquetasService>().ObtenerOCrearAsync("Facultad");
+        var cut = Render<Tablero>(p => p.Add(x => x.Etiqueta, facu!.Id));
+        cut.Find("[data-test=agregar-Pendiente]").Click();
+        var input = cut.Find("input[data-test=alta-Pendiente]");
+        input.Input("leer apunte");
+        input.KeyDown(new KeyboardEventArgs { Key = "Enter" });
+
+        Assert.Equal([facu.Id], Assert.Single(await _repo.ObtenerTodosAsync()).Etiquetas);
+        cut.WaitForAssertion(() => Assert.Contains("Leer apunte", cut.Markup));
+    }
 }

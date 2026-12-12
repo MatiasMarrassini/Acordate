@@ -303,4 +303,20 @@ public class NotasTests : MudBunitContext
         _dialogos.WaitForAssertion(() => Assert.Equal([facu!.Id], _repo.ObtenerAsync(n.Id).Result!.Etiquetas));
         await Task.CompletedTask;
     }
+
+    [Fact]
+    public void Notas_FiltroEtiqueta()
+    {
+        var facu = Services.GetRequiredService<EtiquetasService>().ObtenerOCrearAsync("Facultad").GetAwaiter().GetResult()!;
+        var cap = Guardar("Capítulo 3");
+        cap.Etiquetas = [facu.Id];
+        _repo.GuardarAsync(cap).GetAwaiter().GetResult();
+        Guardar("Recetas");
+        var cut = Pagina();
+
+        cut.Find("select[data-test=filtro-etiqueta]").Change(facu.Id.ToString());
+
+        cut.WaitForAssertion(() => Assert.DoesNotContain("Recetas", cut.Markup));
+        Assert.Contains("Capítulo 3", cut.Markup);
+    }
 }

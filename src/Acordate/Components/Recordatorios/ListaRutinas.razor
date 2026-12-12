@@ -14,9 +14,13 @@
     {
         <p class="vacio">Todavía no tenés rutinas. Creá la primera, por ejemplo «Sacar la basura» a las 8.</p>
     }
+    else if (!Visibles.Any())
+    {
+        <p class="vacio">No hay rutinas con esa etiqueta.</p>
+    }
     else
     {
-        @foreach (var r in _rutinas)
+        @foreach (var r in Visibles)
         {
             var hecha = r.DiasCompletados.Contains(Hoy);
             <div class="ac-card rutina" data-rutina="@r.Id" @onclick="() => AbrirRecordatorio.EditarAsync(Dialogos, r.Id)">
@@ -36,6 +40,10 @@
     private static readonly string[] DiasCortos = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 
     private IReadOnlyList<Recordatorio> _rutinas = [];
+
+    [Parameter] public Guid? Etiqueta { get; set; }
+
+    private IEnumerable<Recordatorio> Visibles => Etiqueta is { } id ? _rutinas.Where(r => r.Etiquetas.Contains(id)) : _rutinas;
 
     private DateOnly Hoy => DateOnly.FromDateTime(Tiempo.GetLocalNow().DateTime);
 

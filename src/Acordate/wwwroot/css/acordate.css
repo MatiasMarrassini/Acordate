@@ -64,6 +64,19 @@
     --ac-tag-gris: #9fadbc;
 }
 
+/* Selector «Filtrar por etiqueta» de Recordatorios y Notas */
+.ac-filtro {
+    font: inherit;
+    font-size: 14px;
+    padding: 7px 10px;
+    border-radius: 6px;
+    border: none;
+    color: var(--ac-texto);
+    background: var(--ac-card);
+    cursor: pointer;
+    max-width: 220px;
+}
+
 html, body {
     margin: 0;
     font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
