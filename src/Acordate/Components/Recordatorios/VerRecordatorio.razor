@@ -1,0 +1,127 @@
+@* Vista de lectura de un recordatorio: lo que se quiere ver al abrirlo. Editar y borrar son acciones aparte. *@
+@using Acordate.Services
+@implements IDisposable
+@inject RecordatoriosService Svc
+@inject TimeProvider Tiempo
+@inject IDialogService Dialogos
+@inject Acordate.Services.Google.GoogleCalendarService Google
+@inject NavigationManager Nav
+
+<MudDialog>
+    <DialogContent>
+        @if (_r is null)
+        {
+            <MudProgressLinear Indeterminate="true" />
+        }
+        else
+        {
+            <div class="ver" data-test="ver-recordatorio">
+                <div class="encabezado">
+                    <h2 class="titulo">@_r.Titulo</h2>
+                    <span class="importancia">
+                        <span class="punto" style="background:@PresentacionRecordatorio.VariableColor(_r.Importancia)"></span>
+                        @PresentacionRecordatorio.TextoImportancia(_r.Importancia)
+                    </span>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(_r.Descripcion))
+                {
+                    <p class="descripcion" data-test="ver-descripcion">@_r.Descripcion</p>
+                }
+
+                <ul class="datos">
+                    <li><MudIcon Icon="@Icons.Material.Outlined.Event" Size="Size.Small" />
+                        @PresentacionRecordatorio.ResumenCuando(_r.Fecha, _r.Hora, Hoy, _r.HoraFin) · @PresentacionRecordatorio.TextoRepeticion(_r.Repeticion)</li>
+                    <li><MudIcon Icon="@Icons.Material.Outlined.Notifications" Size="Size.Small" />
+                        @PresentacionRecordatorio.ResumenAvisos(_r.Notificar, _r.AvisoAnticipado, GoogleVisible && _r.EnviarAGoogle) · @_r.Tipo</li>
+                </ul>
+
+                @if (_r.Etiquetas.Count > 0)
+                {
+                    <ChipsEtiquetas Ids="_r.Etiquetas" Maximo="10" />
+                }
+
+                <section class="historial">
+                    <h3>Historial de avances</h3>
+                    <div class="nuevo-avance">
+                        <input data-test="nuevo-avance" placeholder="Agregar avance" aria-label="Agregar avance"
+                               @bind="_textoAvance" @bind:event="oninput" @onkeydown="TeclaAvanceAsync" />
+                        <button type="button" class="opcion chico" data-test="agregar-avance" @onclick="AgregarAvanceAsync">Agregar</button>
+                    </div>
+                    <ul data-test="historial">
+                        @if (_r.Historial.Count == 0)
+                        {
+                            <li class="vacio">Sin avances todavía.</li>
+                        }
+                        @foreach (var a in _r.Historial.OrderByDescending(a => a.Fecha))
+                        {
+                            <li><span class="fecha-avance">@a.Fecha.ToString("dd/MM HH:mm")</span> @a.Texto</li>
+                        }
+                    </ul>
+                </section>
+            </div>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton Color="Color.Error" data-test="borrar" OnClick="BorrarAsync" Class="mr-auto">Borrar</MudButton>
+        <MudButton data-test="cerrar" OnClick="() => MudDialog.Cancel()">Cerrar</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" data-test="editar" OnClick="Editar">Editar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+    [Parameter] public Guid Id { get; set; }
+    /// <summary>Al volver del formulario: si desde entonces se cambió de página, la vista no se vuelve a abrir.</summary>
+    [Parameter] public string? UriEsperada { get; set; }
+
+    private Recordatorio? _r;
+    private string _textoAvance = "";
+    // Igual que en el formulario: «Google» solo se menciona si la integración está hecha.
+    private bool GoogleVisible => Google.Estado is Acordate.Services.Google.EstadoGoogle.Conectado
+        or Acordate.Services.Google.EstadoGoogle.Reconectar or Acordate.Services.Google.EstadoGoogle.Error;
+    private DateOnly Hoy => DateOnly.FromDateTime(Tiempo.GetLocalNow().DateTime);
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (UriEsperada is not null && UriEsperada != Nav.Uri) { MudDialog.Cancel(); return; }
+        _r = await Svc.ObtenerAsync(Id);
+        if (_r is null) { MudDialog.Cancel(); return; }
+        Svc.Cambio += AlCambiar;
+    }
+
+    // Si cambia mientras está abierta (por ejemplo, la sincronización), se vuelve a leer.
+    private void AlCambiar() => InvokeAsync(async () =>
+    {
+        if (await Svc.ObtenerAsync(Id) is { } r) { _r = r; StateHasChanged(); }
+    });
+
+    private void Editar() => MudDialog.Close(DialogResult.Ok(new AbrirRecordatorio.PedidoEditar(Nav.Uri)));
+
+    private async Task TeclaAvanceAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await AgregarAvanceAsync();
+    }
+
+    private async Task AgregarAvanceAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_textoAvance)) return;
+        await Svc.AgregarAvanceAsync(Id, _textoAvance);
+        _textoAvance = "";
+        _r = await Svc.ObtenerAsync(Id) ?? _r;
+    }
+
+    private async Task BorrarAsync()
+    {
+        if (_r is null) return;
+        var google = _r.GoogleEventId is not null ? " También se borra de Google Calendar." : "";
+        var confirmado = await Dialogos.ShowMessageBoxAsync("Borrar recordatorio",
+            $"¿Borrar «{_r.Titulo}»? No se puede deshacer.{google}", yesText: "Borrar", cancelText: "Cancelar");
+        if (confirmado != true) return;
+
+        await Svc.BorrarDefinitivoAsync(Id);
+        MudDialog.Close(DialogResult.Ok("borrado"));
+    }
+
+    public void Dispose() => Svc.Cambio -= AlCambiar;
+}

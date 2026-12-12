@@ -1,0 +1,31 @@
+.campo-hora { flex: 1; min-width: 0; }
+.caja {
+    display: flex;
+    align-items: center;
+    margin: 0;
+    padding: 0 6px 0 12px;
+    border: 1px solid var(--mud-palette-lines-inputs, var(--ac-linea));
+    border-radius: 8px;
+    min-height: 56px;
+}
+.caja:hover { border-color: var(--ac-texto); }
+.caja:focus-within { border: 2px solid var(--ac-hoy-texto); padding: 0 5px 0 11px; }
+.caja.con-error { border-color: var(--ac-imp-urgente); }
+legend { font-size: 12px; color: var(--ac-texto2); padding: 0 4px; margin-left: -4px; }
+.caja:focus-within legend { color: var(--ac-hoy-texto); }
+input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--ac-texto);
+    font: inherit;
+    font-size: 16px;
+    padding: 6px 0 10px;
+}
+.reloj { background: none; border: none; color: var(--ac-texto2); cursor: pointer; padding: 6px; border-radius: 50%; display: flex; }
+.reloj:hover { background: rgba(127, 127, 127, .15); color: var(--ac-texto); }
+.error { color: var(--ac-imp-urgente); font-size: 12px; margin: 4px 0 0 12px; }
+.selector { margin-top: 8px; }
+.selector { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }

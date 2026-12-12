@@ -6,4 +6,4 @@ namespace Acordate.Models;
 /// </summary>
 public sealed record EventoRemoto(
     string Id, string Etag, bool Cancelado, string Titulo, DateOnly? Fecha, TimeOnly? Hora,
-    bool EsSerie, bool EsOcurrencia, DateTime Actualizado, Guid? AcordateId);
+    bool EsSerie, bool EsOcurrencia, DateTime Actualizado, Guid? AcordateId, TimeOnly? HoraFin = null);

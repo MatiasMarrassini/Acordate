@@ -105,4 +105,13 @@ public class MapeoRecordatorioTests
         Assert.Equal("Banco", MapeoRecordatorio.SinPrefijo("✓ Banco"));
         Assert.Equal("Banco", MapeoRecordatorio.SinPrefijo("Banco"));
     }
+
+    [Fact]
+    public void Deseado_LlevaHoraFin()
+    {
+        var r = Importante(new(2026, 12, 10), new(18, 0));
+        r.HoraFin = new TimeOnly(20, 0);
+
+        Assert.Equal((TimeOnly?)new TimeOnly(20, 0), MapeoRecordatorio.Deseado(r)!.HoraFin);
+    }
 }

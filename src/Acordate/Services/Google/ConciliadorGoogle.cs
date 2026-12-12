@@ -42,6 +42,7 @@ public static class ConciliadorGoogle
         r.Titulo = MapeoRecordatorio.SinPrefijo(e.Titulo);
         r.Fecha = e.Fecha;
         r.Hora = e.Hora;
+        r.HoraFin = e.Hora is null ? null : e.HoraFin;
         r.GoogleEtag = e.Etag;
         return Hecho(r, ahora, ResultadoRemoto.Actualizado);
     }

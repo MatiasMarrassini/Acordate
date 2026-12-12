@@ -135,7 +135,7 @@ public class RutinasYArchivoTests : MudBunitContext
         var nav = Services.GetRequiredService<NavigationManager>();
         nav.NavigateTo($"recordatorios?abrir={r.Id}");
         Render<RecordatoriosPage>();
-        _dialogos.WaitForElement("input[data-test=titulo]");
+        _dialogos.WaitForElement("[data-test=ver-recordatorio]");
 
         nav.NavigateTo("configuracion");
 

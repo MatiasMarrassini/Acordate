@@ -70,4 +70,20 @@ public class PresentacionRecordatorioTests
         Assert.Equal("1 hora antes · Google", PresentacionRecordatorio.ResumenAvisos(true, AvisoAnticipado.Hora1, true));
         Assert.Equal("Sin aviso · Google", PresentacionRecordatorio.ResumenAvisos(false, AvisoAnticipado.Hora1, true));
     }
+
+    [Fact]
+    public void TextoFecha_ConFin() =>
+        Assert.Equal("Hoy · 18:00 – 20:00", PresentacionRecordatorio.TextoFecha(Hoy, new TimeOnly(18, 0), Hoy, new TimeOnly(20, 0)));
+
+    [Fact]
+    public void TextoFecha_FinSinHora_SeIgnora() =>
+        Assert.Equal("Hoy", PresentacionRecordatorio.TextoFecha(Hoy, null, Hoy, new TimeOnly(20, 0)));
+
+    [Fact]
+    public void ResumenCuando_SinFechaConFin() =>
+        Assert.Equal("De 18:00 a 20:00", PresentacionRecordatorio.ResumenCuando(null, new TimeOnly(18, 0), Hoy, new TimeOnly(20, 0)));
+
+    [Fact]
+    public void TextoHoras_ConSeparador() =>
+        Assert.Equal("18:00–20:00", PresentacionRecordatorio.TextoHoras(new TimeOnly(18, 0), new TimeOnly(20, 0), "–"));
 }

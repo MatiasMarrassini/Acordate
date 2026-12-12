@@ -18,14 +18,16 @@ public static class MapeoRecordatorio
         {
             // Una serie: empieza en la primera ocurrencia real (Google cuenta el inicio como ocurrencia aunque no cumpla la regla).
             if (Recurrencia.ProximaOcurrencia(r, Inicio(r)) is not { } primera) return null;
-            return new EventoGoogleDeseado(r.Id, r.Titulo, r.Descripcion, primera, r.Hora, Rrule(r));
+            return new EventoGoogleDeseado(r.Id, r.Titulo, r.Descripcion, primera, r.Hora, Rrule(r), FinDe(r));
         }
 
         // Un Importante o General (con repetición o no) es un solo evento en su fecha, que ya es la próxima ocurrencia.
         if (r.Fecha is not { } fecha) return null;
         var titulo = r.Estado == EstadoTablero.Finalizado ? PrefijoFinalizado + r.Titulo : r.Titulo;
-        return new EventoGoogleDeseado(r.Id, titulo, r.Descripcion, fecha, r.Hora, null);
+        return new EventoGoogleDeseado(r.Id, titulo, r.Descripcion, fecha, r.Hora, null, FinDe(r));
     }
+
+    private static TimeOnly? FinDe(Recordatorio r) => r.Hora is null ? null : r.HoraFin;
 
     /// <summary>La regla de una rutina en formato RFC 5545; null si no es rutina.</summary>
     public static string? Rrule(Recordatorio r)

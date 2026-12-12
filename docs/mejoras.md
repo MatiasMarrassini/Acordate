@@ -35,7 +35,7 @@ Idea de Matías: la IA es una opción que **no aparece en ningún lado hasta con
 
 ## Tanda D — extras
 
-- **Antes de la tanda D** (ideas de Matías, 2026-12-12, [diseño](superpowers/specs/2026-12-12-acordate-ver-editar-design.md)): abrir un recordatorio existente en una **vista de lectura** con «Editar» y «Borrar»; «Todo el día» como switch con **Desde/Hasta**; hora con **máscara** («2359» → 23:59).
+- ✅ **Antes de la tanda D** (hecho; ideas de Matías, 2026-12-12, [diseño](superpowers/specs/2026-12-12-acordate-ver-editar-design.md)): abrir un recordatorio existente en una **vista de lectura** con «Editar» y «Borrar»; «Todo el día» como switch con **Desde/Hasta**; hora con **máscara** («2359» → 23:59).
 
 - Checklist (subtareas) dentro de una card.
 - Rutinas con racha («7 días seguidos») y un historial simple.

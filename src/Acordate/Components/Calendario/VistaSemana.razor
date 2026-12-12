@@ -38,7 +38,7 @@
                              draggable="@(arrastrable ? "true" : "false")"
                              style="border-left:3px solid @color;background:color-mix(in srgb, @color 20%, transparent)"
                              @ondragstart="() => _arrastrado = r" @ondragend="Limpiar"
-                             @onclick="() => AlAbrir.InvokeAsync(r.Id)" @onclick:stopPropagation>@(r.Hora is { } h ? $"{h:HH:mm} " : "")@r.Titulo</div>
+                             @onclick="() => AlAbrir.InvokeAsync(r.Id)" @onclick:stopPropagation>@(r.Hora is not null ? PresentacionRecordatorio.TextoHoras(r.Hora, r.HoraFin, "–") + " " : "")@r.Titulo</div>
                     }
                     @foreach (var e in externos)
                     {
