@@ -161,6 +161,9 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
     /// <summary>Avisa a las vistas que cambió el día (lo usa el reloj a medianoche).</summary>
     public void AvisarCambioDeDia() => Cambio?.Invoke();
 
+    /// <summary>Avisa a las vistas que los datos cambiaron por fuera (la sincronización con Drive).</summary>
+    public void AvisarCambio() => Cambio?.Invoke();
+
     /// <summary>Saca un tag de todos los recordatorios (al borrarlo). No es un cambio para Google: los tags no viajan.</summary>
     public async Task QuitarEtiquetaAsync(Guid etiqueta)
     {

@@ -28,6 +28,8 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IAlmacenSync, AlmacenSyncIndexedDb>();
 builder.Services.AddSingleton<Acordate.Services.Sync.RegistroBorrados>();
 builder.Services.AddSingleton<Acordate.Services.Sync.IClienteDrive, Acordate.Services.Sync.ClienteDrive>();
+builder.Services.AddSingleton<Acordate.Services.Sync.SincronizacionDrive>();
+builder.Services.AddSingleton<Acordate.Services.Sync.ObservadorVisibilidad>();
 builder.Services.AddSingleton<ConfiguracionService>();
 builder.Services.AddSingleton<ModuloTema>();
 builder.Services.AddSingleton<IPreferenciaSistema, PreferenciaSistemaJs>();
@@ -64,13 +66,19 @@ await host.Services.GetRequiredService<TemaService>().InicializarAsync();
 var google = host.Services.GetRequiredService<GoogleCalendarService>();
 // Cada cambio en un recordatorio se manda a Google a los pocos segundos.
 host.Services.GetRequiredService<RecordatoriosService>().Cambio += google.SolicitarSincronizacion;
-_ = IniciarGoogleAsync(google);
+_ = IniciarGoogleAsync(host.Services.GetRequiredService<Acordate.Services.Sync.SincronizacionDrive>(), google,
+    host.Services.GetRequiredService<Acordate.Services.Sync.ObservadorVisibilidad>());
 host.Services.GetRequiredService<TareasPeriodicas>().Iniciar();
 await host.RunAsync();
 
-// Google no puede frenar el arranque: si falla, la app sigue 100% local.
-static async Task IniciarGoogleAsync(GoogleCalendarService google)
+// Google no puede frenar el arranque: si falla, la app sigue 100% local. Primero Drive y después Calendar.
+static async Task IniciarGoogleAsync(Acordate.Services.Sync.SincronizacionDrive drive, GoogleCalendarService google,
+    Acordate.Services.Sync.ObservadorVisibilidad visibilidad)
 {
+    try { await drive.IniciarAsync(); }
+    catch (Exception e) { Console.Error.WriteLine($"Acordate: no se pudo iniciar la sincronización con Drive: {e.Message}"); }
+    try { await visibilidad.IniciarAsync(); }
+    catch (Exception e) { Console.Error.WriteLine($"Acordate: no se pudo escuchar la vuelta a la pestaña: {e.Message}"); }
     try { await google.IniciarAsync(); }
     catch (Exception e) { Console.Error.WriteLine($"Acordate: no se pudo iniciar Google: {e.Message}"); }
 }

@@ -1,9 +1,11 @@
 using Acordate.Services.Google;
+using Acordate.Services.Sync;
 
 namespace Acordate.Services;
 
 /// <summary>El reloj de la app: cada 60 s archiva lo vencido, chequea los avisos y, cada 5 min, sincroniza con Google.</summary>
-public sealed class TareasPeriodicas(RecordatoriosService recordatorios, NotificacionesService notificaciones, GoogleCalendarService google, TimeProvider tiempo) : IDisposable
+public sealed class TareasPeriodicas(RecordatoriosService recordatorios, NotificacionesService notificaciones, GoogleCalendarService google, TimeProvider tiempo,
+    SincronizacionDrive? drive = null) : IDisposable
 {
     public static readonly TimeSpan Intervalo = TimeSpan.FromSeconds(60);
 
@@ -27,6 +29,12 @@ public sealed class TareasPeriodicas(RecordatoriosService recordatorios, Notific
 
     private async Task SincronizarGoogleAsync()
     {
+        // Primero Drive (así Calendar trabaja sobre lo ya juntado) y después Calendar.
+        if (drive is not null)
+        {
+            try { await drive.SincronizarSiTocaAsync(); }
+            catch (Exception e) { Console.Error.WriteLine($"Acordate: falló la sincronización con Drive: {e}"); }
+        }
         try { await google.SincronizarSiTocaAsync(); }
         catch (Exception e) { Console.Error.WriteLine($"Acordate: falló la sincronización con Google: {e}"); }
     }

@@ -10,3 +10,10 @@ export function descargarArchivo(nombre, contenido, tipo = "application/json") {
     a.remove();
     URL.revokeObjectURL(url);
 }
+
+// Sincronización con Drive: avisa cuando la pestaña o la ventana de Acordate vuelve a estar a la vista.
+export function escucharVisibilidad(dotnet) {
+    document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") dotnet.invokeMethodAsync("AlVolver");
+    });
+}

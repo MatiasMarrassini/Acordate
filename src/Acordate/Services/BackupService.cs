@@ -12,7 +12,8 @@ public sealed class BackupService(
     IRepositorio<Recordatorio> recordatorios,
     IRepositorio<Nota> notas,
     ConfiguracionService cfg,
-    TimeProvider tiempo)
+    TimeProvider tiempo,
+    IAlmacenSync? sync = null)
 {
     private const string ErrorInvalido = "El archivo no es un backup válido de Acordate.";
     private const string ErrorVersion = "Este backup es de una versión más nueva de Acordate.";
@@ -94,6 +95,8 @@ public sealed class BackupService(
         await recordatorios.ReemplazarTodosAsync(backup.Recordatorios ?? []);
         await notas.ReemplazarTodosAsync(backup.Notas ?? []);
         await cfg.ReemplazarAsync(backup.Configuracion ?? new Configuracion());
+        // Con la sincronización activa, lo importado reemplaza también la copia de Drive (sin juntar).
+        if (sync is not null && await sync.LeerAsync() is { Activa: true } e) await sync.GuardarAsync(e with { ReemplazarRemoto = true });
 
         var cantRecordatorios = (await recordatorios.ObtenerTodosAsync()).Count;
         var cantNotas = (await notas.ObtenerTodosAsync()).Count;

@@ -19,6 +19,8 @@ public sealed class ClienteDriveFalso : IClienteDrive
     public string? Version => Id is null ? null : _version.ToString();
     public int Subidas { get; private set; }
     public int Bajadas { get; private set; }
+    /// <summary>Se ejecuta (una vez) justo después de bajar: para simular lo que pasa durante una sincronización.</summary>
+    public Func<Task>? DespuesDeBajar { get; set; }
 
     public Task<bool> PedirTokenAsync(bool interactivo) => Task.FromResult(DaToken);
 
@@ -30,11 +32,17 @@ public sealed class ClienteDriveFalso : IClienteDrive
 
     public Task<string> CuentaAsync() => Task.FromResult(Cuenta);
 
-    public Task<(string? Id, string? Json, string? Version)> BajarAsync()
+    public async Task<(string? Id, string? Json, string? Version)> BajarAsync()
     {
         Bajadas++;
         if (FallaBajada is { } f) throw new ErrorDrive(f == 0 ? null : f, "falla programada");
-        return Task.FromResult((Id, Json, Version));
+        var bajado = (Id, Json, Version);
+        if (DespuesDeBajar is { } despues)
+        {
+            DespuesDeBajar = null;
+            await despues();
+        }
+        return bajado;
     }
 
     public Task<string> SubirAsync(string? id, string json, string? versionEsperada)
@@ -64,6 +72,14 @@ public sealed class ClienteDriveFalso : IClienteDrive
     {
         _fallaSubida = status;
         _fallaSubidaPendiente = true;
+    }
+
+    /// <summary>Pone un archivo como si lo hubiera subido otro dispositivo.</summary>
+    public void PonerArchivo(string json)
+    {
+        Id ??= "archivo-1";
+        Json = json;
+        _version++;
     }
 
     /// <summary>Otro dispositivo subió algo: la versión cambia (el contenido se puede poner con <see cref="Json"/>).</summary>

@@ -24,7 +24,7 @@ public sealed class ConfiguracionService(IAlmacenConfiguracion almacen, TimeProv
     public Task ReemplazarAsync(Configuracion nueva) => GuardarAsync(_ => nueva);
 
     /// <summary>Lo usa la sincronización con Drive: guarda tal cual, sin marcas de cambio ni borrados.</summary>
-    public Task ReemplazarDesdeSyncAsync(Configuracion nueva) => GuardarAsync(_ => nueva, marcar: false);
+    public Task ReemplazarDesdeSyncAsync(Func<Configuracion, Configuracion> cambio) => GuardarAsync(cambio, marcar: false);
 
     private async Task GuardarAsync(Func<Configuracion, Configuracion> cambio, bool marcar = true)
     {

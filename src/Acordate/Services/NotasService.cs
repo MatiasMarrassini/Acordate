@@ -18,6 +18,9 @@ public sealed class NotasService(IRepositorio<Nota> repo, TimeProvider tiempo, R
 
     public Task<Nota?> ObtenerAsync(Guid id) => repo.ObtenerAsync(id);
 
+    /// <summary>Avisa a las vistas que las notas cambiaron por fuera (la sincronización con Drive).</summary>
+    public void AvisarCambio() => Cambio?.Invoke();
+
     /// <summary>Saca un tag de todas las notas (al borrarlo). No toca la fecha de edición.</summary>
     public async Task QuitarEtiquetaAsync(Guid etiqueta)
     {
