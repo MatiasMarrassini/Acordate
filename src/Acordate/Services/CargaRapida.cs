@@ -183,6 +183,10 @@ public static partial class InterpreteRapido
 
     // ---- Hora ----
 
+    private static bool EsRangoDeHoras(Trabajo t, Match rg, int? despuesDe) =>
+        rg.Groups["de"].Success || rg.Groups["min"].Success || rg.Groups["min2"].Success || rg.Groups["hs"].Success || rg.Groups["hs2"].Success
+        || despuesDe is { } d && d <= rg.Index && string.IsNullOrWhiteSpace(t.Original(d, rg.Index - d));
+
     private static TimeOnly? Hora(Trabajo t, int? despuesDe, out TimeOnly? horaFin)
     {
         horaFin = null;
@@ -190,7 +194,8 @@ public static partial class InterpreteRapido
         if (t.Buscar(Mediodia()) is { } md) { t.Quitar(md); return new TimeOnly(12, 0); }
 
         // «de 18 a 20», «18 a 20hs», «de 9:30 a 11»: Desde y Hasta. Un fin que no es posterior no es rango.
-        if (t.Buscar(Rango()) is { } rg && HoraValida(rg) is { } desde
+        // Sin «de», «hs», minutos ni un día justo antes, «capítulos 3 a 5» o «páginas 10 a 20» no son horas.
+        if (t.Buscar(Rango()) is { } rg && EsRangoDeHoras(t, rg, despuesDe) && HoraValida(rg) is { } desde
             && HoraValida(int.Parse(rg.Groups["h2"].Value), rg.Groups["min2"].Success ? int.Parse(rg.Groups["min2"].Value) : 0) is { } hasta
             && hasta > desde)
         {
@@ -289,13 +294,14 @@ public static partial class InterpreteRapido
     [GeneratedRegex(@"\bel\s+(?<n>\d{1,2})\b(?![:./%,\d])")] private static partial Regex ElNumero();
     [GeneratedRegex(@"\b(?:al\s+|del\s+|a\s+)?mediodia\b")] private static partial Regex Mediodia();
     // Los montos («12.000», «$1.200,50») no son horas: ni un dígito, punto, coma o $ antes, ni otro dígito después.
-    private const string NoCantidad = @"(?!\s+(?!(?:horas|menos)\b)[a-z]+(?:as|os)\b)";
+    // «a las 2 primas» es una cantidad; «a las 9 vamos», «9 los chicos» o «7 dos turnos» no.
+    private const string NoCantidad = @"(?!\s+(?!(?:horas|menos|los|las|nos|vos|unos|unas|dos|tres|todos|todas|ambos|vamos|vemos)\b)[a-z]+(?:as|os)\b)";
     [GeneratedRegex(@"\ba\s+las?\s+(?<h>\d{1,2})(?:[:.](?<min>\d{2})(?!\d))?(?:\s*(?:hs|h)\b)?(?![/\d]|[.,]\d)" + NoCantidad)] private static partial Regex ALas();
     [GeneratedRegex(@"(?<![\d.,$])\b(?<h>\d{1,2})[:.](?<min>\d{2})(?![\d]|[.,]\d)(?:\s*(?:hs|h)\b)?")] private static partial Regex HoraConMinutos();
     [GeneratedRegex(@"(?<![\d.,$])\b(?<h>\d{1,2})\s*(?:hs|h)\b")] private static partial Regex HoraConH();
     [GeneratedRegex(@"\G\s+(?<h>\d{1,2})(?:[:.](?<min>\d{2})(?!\d))?(?:\s*(?:hs|h)\b)?\b(?![:./,\d%])" + NoCantidad)] private static partial Regex NumeroInicial();
-    [GeneratedRegex(@"(?<![\d.,$/])\b(?:de\s+)?(?:las\s+)?(?<h>\d{1,2})(?:[:.](?<min>\d{2}))?(?:\s*(?:hs|h)\b)?\s+(?:a|hasta)\s+(?:las\s+)?(?<h2>\d{1,2})(?:[:.](?<min2>\d{2}))?(?:\s*(?:hs|h)\b)?(?![/\d]|[.,]\d)" + NoCantidad)] private static partial Regex Rango();
-    [GeneratedRegex(@"(?<![\d.,$/])\b(?<h>\d{1,2})(?:[:.](?<min>\d{2}))?\s*(?<ap>[ap])\.?\s?m\.?(?![a-z])")] private static partial Regex AmPm();
+    [GeneratedRegex(@"(?<![\d.,$/])\b(?<de>(?:de|desde)\s+)?(?:las\s+)?(?<h>\d{1,2})(?:[:.](?<min>\d{2}))?(?<hs>\s*(?:hs|h)\b)?\s+(?:a|hasta)\s+(?:las\s+)?(?<h2>\d{1,2})(?:[:.](?<min2>\d{2}))?(?<hs2>\s*(?:hs|h)\b)?(?![/\d]|[.,]\d)" + NoCantidad)] private static partial Regex Rango();
+    [GeneratedRegex(@"(?:\ba\s+las?\s+)?(?<![\d.,$/])\b(?<h>\d{1,2})(?:[:.](?<min>\d{2}))?\s*(?<ap>[ap])\.?\s?m\.?(?![a-z])")] private static partial Regex AmPm();
     [GeneratedRegex(@"\b(?:a|por|de)\s+la\s+(?<p>manana|tarde|noche)\b")] private static partial Regex PeriodoSuelto();
     [GeneratedRegex(@"\G\s+(?:y\s+(?<frac>media|cuarto|\d{1,2})|(?<menos>menos\s+cuarto))\b")] private static partial Regex Fraccion();
     [GeneratedRegex(@"\G\s*(?:de|a)\s+la\s+(?<p>manana|tarde|noche|madrugada)\b")] private static partial Regex Periodo();
