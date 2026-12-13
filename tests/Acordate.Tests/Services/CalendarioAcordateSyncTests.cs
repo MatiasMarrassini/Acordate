@@ -123,8 +123,9 @@ public class CalendarioAcordateSyncTests
         await _recordatorios.RestaurarAsync(r.Id);
         await Sync();
 
+        // El id sale del recordatorio (sincronización con Drive): vuelve el mismo evento, no uno nuevo.
         var nuevo = R(r.Id).GoogleEventId!;
-        Assert.NotEqual(viejo, nuevo);
+        Assert.Equal(viejo, nuevo);
         Assert.Equal("Banco", _cliente.Escritos[CalId][nuevo].Titulo);
     }
 
@@ -349,5 +350,51 @@ public class CalendarioAcordateSyncTests
 
         Assert.Equal(2, _cliente.CalendariosCreados);
         Assert.Equal("Banco", _cliente.Escritos[CalId][R(r.Id).GoogleEventId!].Titulo);
+    }
+
+    // ---- Sincronización con Drive, tarea 5 ----
+
+    [Fact]
+    public async Task Crear_UsaIdDerivadoDelRecordatorio()
+    {
+        var r = await Importante();
+        await Sync();
+
+        Assert.Equal(MapeoRecordatorio.IdEventoGoogle(r.Id), R(r.Id).GoogleEventId);
+    }
+
+    [Fact]
+    public async Task Crear_409_ReemplazaYConfirma()
+    {
+        await Sync();
+        var r = await Importante("Banco nuevo");
+        // Otro dispositivo ya lo creó en Google antes de que se juntaran las copias.
+        _cliente.Escritos[CalId][MapeoRecordatorio.IdEventoGoogle(r.Id)] = new EventoGoogleDeseado(r.Id, "Banco viejo", null, new DateOnly(2026, 12, 10), null, null);
+        Despues();
+
+        await Sync();
+
+        Assert.Equal(MapeoRecordatorio.IdEventoGoogle(r.Id), R(r.Id).GoogleEventId);
+        Assert.Equal("Banco nuevo", _cliente.Escritos[CalId][MapeoRecordatorio.IdEventoGoogle(r.Id)].Titulo);
+    }
+
+    [Fact]
+    public async Task Restaurado_TrasBorradoEnGoogle_VuelveAQuedarConfirmado()
+    {
+        var r = await Importante();
+        await Sync();
+        var copia = R(r.Id);
+        Despues();
+        await _recordatorios.BorrarDefinitivoAsync(r.Id);
+        await Sync();
+        Assert.Contains(MapeoRecordatorio.IdEventoGoogle(r.Id), _cliente.Cancelados);
+
+        Despues();
+        await _recordatorios.RestaurarAsync(copia);
+        await Sync();
+
+        Assert.True(_cliente.Escritos[CalId].ContainsKey(MapeoRecordatorio.IdEventoGoogle(r.Id)));
+        Assert.DoesNotContain(MapeoRecordatorio.IdEventoGoogle(r.Id), _cliente.Cancelados);
+        Assert.Equal(MapeoRecordatorio.IdEventoGoogle(r.Id), R(r.Id).GoogleEventId);
     }
 }

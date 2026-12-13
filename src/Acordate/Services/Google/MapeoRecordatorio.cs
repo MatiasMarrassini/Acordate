@@ -7,6 +7,9 @@ public static class MapeoRecordatorio
 {
     /// <summary>El diseño no fija la duración: un recordatorio con hora ocupa media hora en Google.</summary>
     public static readonly TimeSpan DuracionConHora = TimeSpan.FromMinutes(30);
+
+    /// <summary>El id del evento en Google: el del recordatorio en hexadecimal (Google acepta a-v y 0-9, de 5 a 1024 caracteres).</summary>
+    public static string IdEventoGoogle(Guid id) => id.ToString("N");
     public const string PrefijoFinalizado = "✓ ";
 
     /// <summary>Null si el recordatorio no tiene que estar en Google. No mira <see cref="Recordatorio.Archivado"/>.</summary>

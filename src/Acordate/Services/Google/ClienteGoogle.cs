@@ -90,7 +90,7 @@ public sealed class ClienteGoogle(IJSRuntime js, HttpClient http, IConfiguration
     }
 
     public async Task<EventoRemoto> CrearEventoAsync(string calendarioId, EventoGoogleDeseado e) =>
-        MapeoGoogle.Remoto(await EnviarAsync(HttpMethod.Post, Eventos(calendarioId), MapeoGoogle.Cuerpo(e, Zona)), tiempo.LocalTimeZone);
+        MapeoGoogle.Remoto(await EnviarAsync(HttpMethod.Post, Eventos(calendarioId), MapeoGoogle.CuerpoNuevo(e, Zona)), tiempo.LocalTimeZone);
 
     public async Task<EventoRemoto> ReemplazarEventoAsync(string calendarioId, string eventoId, EventoGoogleDeseado e) =>
         MapeoGoogle.Remoto(await EnviarAsync(HttpMethod.Put, $"{Eventos(calendarioId)}/{Uri.EscapeDataString(eventoId)}", MapeoGoogle.Cuerpo(e, Zona)), tiempo.LocalTimeZone);

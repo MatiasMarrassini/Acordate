@@ -138,7 +138,7 @@ public sealed class CalendarioAcordateSync(IClienteGoogle cliente, IRepositorio<
             {
                 var remoto = enviado.GoogleEventId is { } id
                     ? await ReemplazarOCrearAsync(calendario, id, deseado)
-                    : await cliente.CrearEventoAsync(calendario, deseado);
+                    : await CrearAsync(calendario, deseado);
                 (eventoId, etag) = (remoto.Id, remoto.Etag);
             }
 
@@ -164,7 +164,18 @@ public sealed class CalendarioAcordateSync(IClienteGoogle cliente, IRepositorio<
         catch (ErrorGoogle e) when (e.Status is 404 or 410)
         {
             // Ya no existe (por ejemplo, se restauró un recordatorio cuyo evento se borró en Google): se crea de nuevo.
-            return await cliente.CrearEventoAsync(calendario, deseado);
+            return await CrearAsync(calendario, deseado);
+        }
+    }
+
+    // El id sale del recordatorio: si ya existe (otro dispositivo lo creó, o quedó cancelado al borrarlo en Google),
+    // se reemplaza ese mismo evento con lo actual, que además lo vuelve a confirmar.
+    private async Task<EventoRemoto> CrearAsync(string calendario, EventoGoogleDeseado deseado)
+    {
+        try { return await cliente.CrearEventoAsync(calendario, deseado); }
+        catch (ErrorGoogle e) when (e.Status == 409)
+        {
+            return await cliente.ReemplazarEventoAsync(calendario, MapeoRecordatorio.IdEventoGoogle(deseado.AcordateId), deseado);
         }
     }
 }

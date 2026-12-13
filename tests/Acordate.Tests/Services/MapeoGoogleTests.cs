@@ -168,4 +168,25 @@ public class MapeoGoogleTests
             """), BuenosAires);
         Assert.Null(e.HoraFin);
     }
+
+    // ---- Sincronización con Drive, tarea 5: el mismo recordatorio no se duplica en Google ----
+
+    [Fact]
+    public void IdEventoGoogle_EsElGuidEnHexadecimal()
+    {
+        var id = Guid.Parse("0f8fad5b-d9cb-469f-a165-70867728950e");
+        Assert.Equal("0f8fad5bd9cb469fa16570867728950e", MapeoRecordatorio.IdEventoGoogle(id));
+    }
+
+    [Fact]
+    public void CuerpoNuevo_LlevaElIdDerivado_YQuedaConfirmado()
+    {
+        var e = new EventoGoogleDeseado(Guid.NewGuid(), "Banco", null, new DateOnly(2026, 12, 10), null, null);
+
+        var cuerpo = MapeoGoogle.CuerpoNuevo(e, "America/Argentina/Buenos_Aires");
+
+        Assert.Equal(MapeoRecordatorio.IdEventoGoogle(e.AcordateId), (string?)cuerpo["id"]);
+        Assert.Equal("confirmed", (string?)cuerpo["status"]);
+        Assert.Equal("confirmed", (string?)MapeoGoogle.Cuerpo(e, "America/Argentina/Buenos_Aires")["status"]);
+    }
 }
