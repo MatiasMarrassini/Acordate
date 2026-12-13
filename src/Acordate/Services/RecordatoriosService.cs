@@ -147,6 +147,10 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
             r.HoraFin = nueva.ToTimeSpan() + duracion < TimeSpan.FromDays(1) ? nueva.Add(duracion) : null;
         }
         else r.HoraFin = null;
+        // Uno de varios días se corre entero; si ahora tiene hora, deja de durar varios días.
+        r.FechaFin = hora is null && r.Fecha is { } inicio && r.FechaFin is { } ultimo && ultimo > inicio
+            ? fecha.AddDays(ultimo.DayNumber - inicio.DayNumber)
+            : null;
         r.Fecha = fecha;
         r.Hora = hora;
         await GuardarYAvisarAsync(r);

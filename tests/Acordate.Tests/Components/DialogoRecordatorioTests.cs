@@ -600,4 +600,53 @@ public class DialogoRecordatorioTests : MudBunitContext
         Assert.Equal("true", _provider.Find("[data-test=tipo-Importante]").GetAttribute("aria-checked"));
         Assert.Equal("false", _provider.Find("[data-test=tipo-General]").GetAttribute("aria-checked"));
     }
+
+    // ---- Tanda E3, punto 19: varios días ----
+
+    private Recordatorio ViajeGuardado(TimeOnly? hora = null)
+    {
+        var r = RecordatorioFactory.Crear(TipoRecordatorio.Importante, "Viaje", new DateTime(2026, 12, 9, 10, 0, 0));
+        r.Fecha = new DateOnly(2026, 12, 17);
+        r.FechaFin = new DateOnly(2026, 12, 20);
+        r.Hora = hora;
+        _repo.GuardarAsync(r).GetAwaiter().GetResult();
+        return r;
+    }
+
+    [Fact]
+    public async Task VariosDias_MuestraHastaElYLoConserva()
+    {
+        var r = ViajeGuardado();
+        var tarea = AbrirEdicion(r.Id);
+
+        Assert.NotNull(_provider.Find("[data-test=fecha-fin]"));
+        Assert.Contains("17 dic – 20 dic", _provider.Markup);
+        Click("guardar");
+
+        Assert.True(await tarea);
+        Assert.Equal(new DateOnly(2026, 12, 20), (await _repo.ObtenerAsync(r.Id))!.FechaFin);
+    }
+
+    [Fact]
+    public async Task VariosDias_AlRepetir_SeBorraElFin()
+    {
+        var r = ViajeGuardado();
+        var tarea = AbrirEdicion(r.Id);
+
+        Click("repeticion-Diaria");
+        Assert.Empty(_provider.FindAll("[data-test=fecha-fin]"));
+        Click("guardar");
+
+        Assert.True(await tarea);
+        Assert.Null((await _repo.ObtenerAsync(r.Id))!.FechaFin);
+    }
+
+    [Fact]
+    public void ConHora_NoHayHastaEl()
+    {
+        var r = ViajeGuardado(new TimeOnly(9, 0));
+        _ = AbrirEdicion(r.Id);
+
+        Assert.Empty(_provider.FindAll("[data-test=fecha-fin]"));
+    }
 }

@@ -55,6 +55,16 @@
                 {
                     <MudSwitch T="bool" Value="_todoElDia" ValueChanged="CambiarTodoElDia" Label="Todo el día" Color="Color.Primary" data-test="todo-el-dia" />
                 }
+                @if (MostrarFechaFin)
+                {
+                    @* Un evento de todo el día que dura varios días (tanda E3): opcional. *@
+                    <div class="fila">
+                        <MudDatePicker Label="Hasta el (opcional)" Variant="Variant.Outlined" Editable="true" Placeholder="dd/mm/aaaa" data-test="fecha-fin"
+                                       DateFormat="dd/MM/yyyy" MinDate="@_r.Fecha!.Value.ToDateTime(TimeOnly.MinValue)"
+                                       Date="@_r.FechaFin?.ToDateTime(TimeOnly.MinValue)"
+                                       DateChanged="@(d => _r.FechaFin = d is null ? null : DateOnly.FromDateTime(d.Value))" />
+                    </div>
+                }
                 @if (MostrarHoras)
                 {
                     <div class="fila">
@@ -359,7 +369,11 @@
     private bool MostrarGoogle => Google.Estado is Acordate.Services.Google.EstadoGoogle.Conectado
         or Acordate.Services.Google.EstadoGoogle.Reconectar or Acordate.Services.Google.EstadoGoogle.Error;
 
-    private string ResumenCuando => PresentacionRecordatorio.ResumenCuando(_r!.Fecha, _r.Hora, DateOnly.FromDateTime(Ahora), _r.HoraFin, _r.Tipo == TipoRecordatorio.Rutina, !Cfg.Actual.Formato24h);
+    private string ResumenCuando => PresentacionRecordatorio.ResumenCuando(_r!.Fecha, _r.Hora, DateOnly.FromDateTime(Ahora), _r.HoraFin, _r.Tipo == TipoRecordatorio.Rutina, !Cfg.Actual.Formato24h,
+        MostrarFechaFin ? _r.FechaFin : null);
+
+    // «Hasta el» solo para uno de todo el día, con fecha y sin repetición.
+    private bool MostrarFechaFin => _r is { Fecha: not null, Repeticion: null } && _r.Tipo != TipoRecordatorio.Rutina && _todoElDia;
     private string ResumenRepeticion => PresentacionRecordatorio.TextoRepeticion(_r!.Repeticion, _r.Fecha);
     private string ResumenAvisos => PresentacionRecordatorio.ResumenAvisos(_r!.Notificar, _r.AvisoAnticipado, MostrarGoogle && PresentacionRecordatorio.SeMandaAGoogle(_r));
     private string ResumenTipo => _r!.Tipo.ToString();
@@ -482,6 +496,8 @@
     {
         if (_r is null) return;
 
+        // Si ya no es de todo el día, se repite o el fin no es posterior, no dura varios días.
+        if (!MostrarFechaFin || _r.FechaFin <= _r.Fecha) _r.FechaFin = null;
         _errorTitulo = string.IsNullOrWhiteSpace(_r.Titulo);
         _errorHora = _r.Tipo == TipoRecordatorio.Rutina && _r.Hora is null;
         _errorDias = _r.Repeticion is { Frecuencia: FrecuenciaRepeticion.Semanal, Dias: null or { Count: 0 } };

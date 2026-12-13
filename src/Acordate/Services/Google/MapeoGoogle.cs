@@ -73,7 +73,8 @@ public static class MapeoGoogle
         else
         {
             inicio = new JsonObject { ["date"] = e.Fecha.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) };
-            fin = new JsonObject { ["date"] = e.Fecha.AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) };
+            // El fin de un evento de todo el día es exclusivo: el día después del último.
+            fin = new JsonObject { ["date"] = (e.FechaFin ?? e.Fecha).AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) };
         }
 
         var cuerpo = new JsonObject
@@ -94,6 +95,7 @@ public static class MapeoGoogle
     {
         DateOnly? fecha = null;
         TimeOnly? hora = null, horaFin = null;
+        DateOnly? fechaFin = null;
         if (e.TryGetProperty("start", out var start) && Momento(start, zona) is { } inicio)
         {
             fecha = DateOnly.FromDateTime(inicio);
@@ -103,6 +105,10 @@ public static class MapeoGoogle
                 && Momento(end, zona) is { } final && DateOnly.FromDateTime(final) == fecha
                 && final > inicio && final - inicio != MapeoRecordatorio.DuracionConHora)
                 horaFin = TimeOnly.FromDateTime(final);
+            // Todo el día de varios días: el fin es exclusivo.
+            if (hora is null && e.TryGetProperty("end", out var endDia) && Texto(endDia, "date") is { } d
+                && DateOnly.TryParse(d, CultureInfo.InvariantCulture, out var exclusivo) && exclusivo.AddDays(-1) > fecha)
+                fechaFin = exclusivo.AddDays(-1);
         }
 
         var privado = e.TryGetProperty("extendedProperties", out var ext) && ext.TryGetProperty("private", out var p) ? p : default;
@@ -119,7 +125,8 @@ public static class MapeoGoogle
                 ? TimeZoneInfo.ConvertTime(upd, zona).DateTime
                 : default,
             Guid.TryParse(Texto(privado, "acordateId"), out var id) ? id : null,
-            horaFin);
+            horaFin,
+            fechaFin);
     }
 
     public static IEnumerable<JsonElement> ItemsDe(JsonElement respuesta) => Items(respuesta);

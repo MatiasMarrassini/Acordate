@@ -15,6 +15,8 @@ public sealed class Recordatorio : IEntidad
     public TimeOnly? Hora { get; set; }
     /// <summary>Hasta qué hora (mismo día). Solo con <see cref="Hora"/>; sin fin, los textos muestran solo la hora de inicio.</summary>
     public TimeOnly? HoraFin { get; set; }
+    /// <summary>Último día de un recordatorio de todo el día que dura varios días (tanda E3). Solo sin hora y sin repetición.</summary>
+    public DateOnly? FechaFin { get; set; }
     public Repeticion? Repeticion { get; set; }
 
     public bool Notificar { get; set; }

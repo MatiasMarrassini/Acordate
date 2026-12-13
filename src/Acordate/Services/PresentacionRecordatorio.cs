@@ -18,8 +18,8 @@ public static class PresentacionRecordatorio
     };
 
     /// <summary>Resumen de la sección «Cuándo» del diálogo.</summary>
-    public static string ResumenCuando(DateOnly? fecha, TimeOnly? hora, DateOnly hoy, TimeOnly? horaFin = null, bool rutina = false, bool doce = false) =>
-        fecha is not null ? TextoFecha(fecha, hora, hoy, horaFin, doce)
+    public static string ResumenCuando(DateOnly? fecha, TimeOnly? hora, DateOnly hoy, TimeOnly? horaFin = null, bool rutina = false, bool doce = false, DateOnly? fechaFin = null) =>
+        fecha is not null ? TextoFecha(fecha, hora, hoy, horaFin, doce, fechaFin)
         : hora is { } h ? (horaFin is { } fin ? $"De {Hora(h, doce)} a {Hora(fin, doce)}" : $"A las {Hora(h, doce)}")
         : rutina ? "Sin hora"
         : "Sin fecha";
@@ -73,9 +73,11 @@ public static class PresentacionRecordatorio
     public static string ResumenAvisos(bool notificar, AvisoAnticipado aviso, bool google) =>
         (notificar ? TextoAviso(aviso) : "Sin aviso") + (google ? " · Google" : "");
 
-    public static string TextoFecha(DateOnly? fecha, TimeOnly? hora, DateOnly hoy, TimeOnly? horaFin = null, bool doce = false)
+    public static string TextoFecha(DateOnly? fecha, TimeOnly? hora, DateOnly hoy, TimeOnly? horaFin = null, bool doce = false, DateOnly? fechaFin = null)
     {
         if (fecha is not { } f) return "";
+        // De varios días: «17 dic – 20 dic».
+        if (hora is null && fechaFin is { } fin && fin > f) return $"{TextoFecha(f, null, hoy)} – {TextoFecha(fin, null, hoy)}";
 
         var texto = (f.DayNumber - hoy.DayNumber) switch
         {

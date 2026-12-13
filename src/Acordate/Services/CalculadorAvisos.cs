@@ -33,6 +33,8 @@ public static class CalculadorAvisos
             for (var dia = primerDia; dia <= ultimoDia; dia = dia.AddDays(1))
             {
                 if (!Recurrencia.OcurreEn(r, dia)) continue;
+                // Uno de varios días avisa solo el primero.
+                if (r.Repeticion is null && dia != r.Fecha) continue;
                 if (r.Tipo == TipoRecordatorio.Rutina && r.DiasCompletados.Contains(dia)) continue;
 
                 var momento = dia.ToDateTime(r.Hora ?? cfg.HoraAvisoTodoElDia) - Anticipacion(r.AvisoAnticipado);

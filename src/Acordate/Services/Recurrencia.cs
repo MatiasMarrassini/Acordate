@@ -7,9 +7,15 @@ public static class Recurrencia
 {
     private const int DiasMaximosDeBusqueda = 366;
 
+    /// <summary>El último día de un recordatorio sin repetición: su fecha, o su «Hasta el» si es de todo el día y dura varios días.</summary>
+    public static DateOnly? UltimoDia(Recordatorio r) =>
+        r.Fecha is not { } f ? null
+        : r.Repeticion is null && r.Hora is null && r.FechaFin is { } fin && fin > f ? fin
+        : f;
+
     public static bool OcurreEn(Recordatorio r, DateOnly dia)
     {
-        if (r.Repeticion is null) return r.Fecha == dia;
+        if (r.Repeticion is null) return r.Fecha is { } f && dia >= f && dia <= UltimoDia(r);
 
         var inicio = r.Fecha ?? DateOnly.FromDateTime(r.CreadoEn);
         if (dia < inicio) return false;

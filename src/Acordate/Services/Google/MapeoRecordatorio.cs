@@ -24,7 +24,8 @@ public static class MapeoRecordatorio
         // Un Importante o General (con repetición o no) es un solo evento en su fecha, que ya es la próxima ocurrencia.
         if (r.Fecha is not { } fecha) return null;
         var titulo = r.Estado == EstadoTablero.Finalizado ? PrefijoFinalizado + r.Titulo : r.Titulo;
-        return new EventoGoogleDeseado(r.Id, titulo, r.Descripcion, fecha, r.Hora, null, FinDe(r));
+        return new EventoGoogleDeseado(r.Id, titulo, r.Descripcion, fecha, r.Hora, null, FinDe(r),
+            Recurrencia.UltimoDia(r) is { } ultimo && ultimo > fecha ? ultimo : null);
     }
 
     private static TimeOnly? FinDe(Recordatorio r) => r.Hora is null ? null : r.HoraFin;
