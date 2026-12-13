@@ -12,6 +12,8 @@ public sealed record CargaRapida(string Titulo, TipoRecordatorio Tipo, DateOnly?
     public bool DiaExplicito { get; init; }
     /// <summary>Los «#tags» escritos, como se escribieron (sin el #, sin repetir).</summary>
     public IReadOnlyList<string> Etiquetas { get; init; } = Array.Empty<string>();
+    /// <summary>El fin de un rango («de 18 a 20»): la hora «Hasta». Null si no se escribió un rango.</summary>
+    public TimeOnly? HoraFin { get; init; }
 }
 
 /// <summary>
@@ -37,7 +39,10 @@ public static partial class InterpreteRapido
             : (Importancia?)null;
         var fecha = Fecha(t, hoy, out var finFecha);
         var diaExplicito = fecha is not null;
-        var hora = Hora(t, finFecha ?? finRepeticion);
+        var hora = Hora(t, finFecha ?? finRepeticion, out var horaFin);
+
+        // Una rutina siempre lleva hora: sin una escrita, a las 9 (la vista previa lo muestra).
+        if (repeticion is not null && hora is null) hora = new TimeOnly(9, 0);
 
         // Una hora sin día es para hoy, o para mañana si esa hora ya pasó: si no, el recordatorio nunca avisaría.
         if (fecha is null && repeticion is null && hora is { } h)
@@ -47,7 +52,7 @@ public static partial class InterpreteRapido
             : fecha is not null || importancia >= Importancia.Alta ? TipoRecordatorio.Importante
             : TipoRecordatorio.General;
 
-        return new CargaRapida(t.Titulo(), tipo, fecha, hora, repeticion, importancia) { DiaExplicito = diaExplicito, Etiquetas = etiquetas.Count > 0 ? etiquetas : Array.Empty<string>() };
+        return new CargaRapida(t.Titulo(), tipo, fecha, hora, repeticion, importancia) { DiaExplicito = diaExplicito, Etiquetas = etiquetas.Count > 0 ? etiquetas : Array.Empty<string>(), HoraFin = horaFin };
     }
 
     // ---- Tags ----
@@ -110,8 +115,17 @@ public static partial class InterpreteRapido
             return hoy.AddDays(en.Groups["unidad"].Value.StartsWith("semana") ? n * 7 : n);
         }
 
-        if (t.Buscar(Barra()) is { } b && FechaConBarra(b, hoy) is { } fb) { t.Quitar(b); fin = b.Index + b.Length; return fb; }
-        if (t.Buscar(DeMes()) is { } dm && FechaDeMes(dm, hoy) is { } fdm) { t.Quitar(dm); fin = dm.Index + dm.Length; return fdm; }
+        // Una fecha que no existe («29 de febrero», «31/02») queda en el título y no se busca otra: nunca adivina.
+        if (t.Buscar(Barra()) is { } b)
+        {
+            if (FechaConBarra(b, hoy) is not { } fb) return null;
+            t.Quitar(b); fin = b.Index + b.Length; return fb;
+        }
+        if (t.Buscar(DeMes()) is { } dm)
+        {
+            if (FechaDeMes(dm, hoy) is not { } fdm) return null;
+            t.Quitar(dm); fin = dm.Index + dm.Length; return fdm;
+        }
 
         if (t.Quitar(DiaSuelto()) is { } ds)
         {
@@ -169,10 +183,30 @@ public static partial class InterpreteRapido
 
     // ---- Hora ----
 
-    private static TimeOnly? Hora(Trabajo t, int? despuesDe)
+    private static TimeOnly? Hora(Trabajo t, int? despuesDe, out TimeOnly? horaFin)
     {
+        horaFin = null;
         Match? m = null;
         if (t.Buscar(Mediodia()) is { } md) { t.Quitar(md); return new TimeOnly(12, 0); }
+
+        // «de 18 a 20», «18 a 20hs», «de 9:30 a 11»: Desde y Hasta. Un fin que no es posterior no es rango.
+        if (t.Buscar(Rango()) is { } rg && HoraValida(rg) is { } desde
+            && HoraValida(int.Parse(rg.Groups["h2"].Value), rg.Groups["min2"].Success ? int.Parse(rg.Groups["min2"].Value) : 0) is { } hasta
+            && hasta > desde)
+        {
+            t.Quitar(rg);
+            horaFin = hasta;
+            return desde;
+        }
+
+        // «8 pm», «8pm», «8:30 p. m.», «9 am».
+        if (t.Buscar(AmPm()) is { } ap && int.Parse(ap.Groups["h"].Value) is var h12 and >= 1 and <= 12
+            && (ap.Groups["min"].Success ? int.Parse(ap.Groups["min"].Value) : 0) is var mi and >= 0 and <= 59)
+        {
+            t.Quitar(ap);
+            var pm = ap.Groups["ap"].Value == "p";
+            return new TimeOnly(pm ? (h12 % 12) + 12 : h12 % 12, mi);
+        }
 
         foreach (var regex in new[] { ALas(), HoraConMinutos(), HoraConH() })
             if (t.Buscar(regex) is { } candidata && HoraValida(candidata) is not null) { m = candidata; break; }
@@ -180,7 +214,13 @@ public static partial class InterpreteRapido
         if (m is null && despuesDe is { } inicio && t.BuscarDesde(NumeroInicial(), inicio) is { } suelto && HoraValida(suelto) is not null)
             m = suelto;
 
-        if (m is null || HoraValida(m) is not { } hora) return null;
+        if (m is null || HoraValida(m) is not { } hora)
+        {
+            // Sin hora escrita, «el lunes a la mañana» da una hora típica. Sin un día («llamar a la mañana»), no adivina.
+            if (despuesDe is not null && t.Quitar(PeriodoSuelto()) is { } ps)
+                return ps.Groups["p"].Value switch { "manana" => new TimeOnly(9, 0), "tarde" => new TimeOnly(16, 0), _ => new TimeOnly(20, 0) };
+            return null;
+        }
         t.Quitar(m);
         var fin = m.Index + m.Length;
 
@@ -202,17 +242,17 @@ public static partial class InterpreteRapido
         if (t.BuscarDesde(Periodo(), fin) is { } p)
         {
             t.Quitar(p);
-            if (p.Groups["p"].Value is "tarde" or "noche" && hora.Hour < 12) hora = hora.AddHours(12);
+            if (p.Groups["p"].Value == "noche" && hora.Hour == 12) hora = new TimeOnly(0, hora.Minute); // «12 de la noche» es medianoche
+            else if (p.Groups["p"].Value is "tarde" or "noche" && hora.Hour < 12) hora = hora.AddHours(12);
         }
         return hora;
     }
 
-    private static TimeOnly? HoraValida(Match m)
-    {
-        var h = int.Parse(m.Groups["h"].Value);
-        var min = m.Groups["min"].Success ? int.Parse(m.Groups["min"].Value) : 0;
-        return h is >= 0 and <= 23 && min is >= 0 and <= 59 ? new TimeOnly(h, min) : null;
-    }
+    private static TimeOnly? HoraValida(Match m) =>
+        HoraValida(int.Parse(m.Groups["h"].Value), m.Groups["min"].Success ? int.Parse(m.Groups["min"].Value) : 0);
+
+    private static TimeOnly? HoraValida(int h, int min) =>
+        h is >= 0 and <= 23 && min is >= 0 and <= 59 ? new TimeOnly(h, min) : null;
 
     // ---- Auxiliares ----
 
@@ -249,10 +289,14 @@ public static partial class InterpreteRapido
     [GeneratedRegex(@"\bel\s+(?<n>\d{1,2})\b(?![:./%,\d])")] private static partial Regex ElNumero();
     [GeneratedRegex(@"\b(?:al\s+|del\s+|a\s+)?mediodia\b")] private static partial Regex Mediodia();
     // Los montos («12.000», «$1.200,50») no son horas: ni un dígito, punto, coma o $ antes, ni otro dígito después.
-    [GeneratedRegex(@"\ba\s+las?\s+(?<h>\d{1,2})(?:[:.](?<min>\d{2})(?!\d))?(?:\s*(?:hs|h)\b)?(?![/\d]|[.,]\d)")] private static partial Regex ALas();
+    private const string NoCantidad = @"(?!\s+(?!(?:horas|menos)\b)[a-z]+(?:as|os)\b)";
+    [GeneratedRegex(@"\ba\s+las?\s+(?<h>\d{1,2})(?:[:.](?<min>\d{2})(?!\d))?(?:\s*(?:hs|h)\b)?(?![/\d]|[.,]\d)" + NoCantidad)] private static partial Regex ALas();
     [GeneratedRegex(@"(?<![\d.,$])\b(?<h>\d{1,2})[:.](?<min>\d{2})(?![\d]|[.,]\d)(?:\s*(?:hs|h)\b)?")] private static partial Regex HoraConMinutos();
     [GeneratedRegex(@"(?<![\d.,$])\b(?<h>\d{1,2})\s*(?:hs|h)\b")] private static partial Regex HoraConH();
-    [GeneratedRegex(@"\G\s+(?<h>\d{1,2})(?:[:.](?<min>\d{2})(?!\d))?(?:\s*(?:hs|h)\b)?\b(?![:./,\d%])")] private static partial Regex NumeroInicial();
+    [GeneratedRegex(@"\G\s+(?<h>\d{1,2})(?:[:.](?<min>\d{2})(?!\d))?(?:\s*(?:hs|h)\b)?\b(?![:./,\d%])" + NoCantidad)] private static partial Regex NumeroInicial();
+    [GeneratedRegex(@"(?<![\d.,$/])\b(?:de\s+)?(?:las\s+)?(?<h>\d{1,2})(?:[:.](?<min>\d{2}))?(?:\s*(?:hs|h)\b)?\s+(?:a|hasta)\s+(?:las\s+)?(?<h2>\d{1,2})(?:[:.](?<min2>\d{2}))?(?:\s*(?:hs|h)\b)?(?![/\d]|[.,]\d)" + NoCantidad)] private static partial Regex Rango();
+    [GeneratedRegex(@"(?<![\d.,$/])\b(?<h>\d{1,2})(?:[:.](?<min>\d{2}))?\s*(?<ap>[ap])\.?\s?m\.?(?![a-z])")] private static partial Regex AmPm();
+    [GeneratedRegex(@"\b(?:a|por|de)\s+la\s+(?<p>manana|tarde|noche)\b")] private static partial Regex PeriodoSuelto();
     [GeneratedRegex(@"\G\s+(?:y\s+(?<frac>media|cuarto|\d{1,2})|(?<menos>menos\s+cuarto))\b")] private static partial Regex Fraccion();
     [GeneratedRegex(@"\G\s*(?:de|a)\s+la\s+(?<p>manana|tarde|noche|madrugada)\b")] private static partial Regex Periodo();
 
@@ -293,17 +337,39 @@ public static partial class InterpreteRapido
 
         public string Titulo()
         {
-            var resto = new StringBuilder();
-            for (var i = 0; i < _original.Length; i++) resto.Append(_quitado[i] ? ' ' : _original[i]);
-            var palabras = resto.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
+            var quitado = (bool[])_quitado.Clone();
+            var palabras = new List<(int Inicio, int Fin)>();
+            for (var i = 0; i < _original.Length;)
+            {
+                if (quitado[i] || char.IsWhiteSpace(_original[i])) { i++; continue; }
+                var inicio = i;
+                while (i < _original.Length && !quitado[i] && !char.IsWhiteSpace(_original[i])) i++;
+                palabras.Add((inicio, i));
+            }
 
-            // Conectores que quedan colgando al sacar la fecha o la hora: «el», «a», «para», «,».
-            static bool Colgado(string p) => p.Trim(',', ';', '-').Length == 0
-                || Normalizado(p) is "a" or "el" or "la" or "para" or "de" or "y" or "al";
-            while (palabras.Count > 0 && Colgado(palabras[0])) palabras.RemoveAt(0);
-            while (palabras.Count > 0 && Colgado(palabras[^1])) palabras.RemoveAt(palabras.Count - 1);
+            // Lo que queda colgando al sacar la fecha o la hora: «,», «:» o «-» sueltos, siempre; «el», «a», «para»…,
+            // solo si tocan algo que se sacó (así «La Plata viaje» no pierde el «La»).
+            bool Colgado((int Inicio, int Fin) p)
+            {
+                var texto = _original[p.Inicio..p.Fin];
+                if (texto.Trim(',', ';', '-', ':', '.').Length == 0) return true;
+                if (Normalizado(texto) is not ("a" or "el" or "la" or "para" or "de" or "y" or "al")) return false;
+                return Toca(p.Inicio - 1, -1) || Toca(p.Fin, 1);
+            }
+            bool Toca(int i, int paso)
+            {
+                while (i >= 0 && i < _original.Length && !quitado[i] && char.IsWhiteSpace(_original[i])) i += paso;
+                return i >= 0 && i < _original.Length && quitado[i];
+            }
+            void Sacar((int Inicio, int Fin) p)
+            {
+                for (var k = p.Inicio; k < p.Fin; k++) quitado[k] = true;
+                palabras.Remove(p);
+            }
+            while (palabras.Count > 0 && Colgado(palabras[0])) Sacar(palabras[0]);
+            while (palabras.Count > 0 && Colgado(palabras[^1])) Sacar(palabras[^1]);
 
-            var titulo = string.Join(' ', palabras);
+            var titulo = string.Join(' ', palabras.Select(p => _original[p.Inicio..p.Fin]));
             return titulo.Length == 0 ? "" : char.ToUpper(titulo[0], CultureInfo.CurrentCulture) + titulo[1..];
         }
 
