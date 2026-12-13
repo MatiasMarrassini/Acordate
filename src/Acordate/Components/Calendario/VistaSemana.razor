@@ -96,11 +96,12 @@
     private static int? FranjaExterno(EventoExterno e, DateOnly dia) =>
         e.TodoElDia || dia != e.PrimerDia ? null : AgendaCalendario.Franja(TimeOnly.FromDateTime(e.Inicio));
 
-    private static string Etiqueta(int? franja) => franja switch
+    private string Etiqueta(int? franja) => (franja, PresentacionRecordatorio.Doce(ServiciosHora)) switch
     {
-        null => "Todo el día",
-        0 => "00–06",
-        { } h => $"{h:00}:00",
+        (null, _) => "Todo el día",
+        (0, false) => "00–06",
+        (0, true) => "12–6 a. m.",
+        ({ } h, var doce) => PresentacionRecordatorio.Hora(new TimeOnly(h, 0), doce),
     };
 
     private bool Arrastrable(Recordatorio r) =>

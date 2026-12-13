@@ -8,7 +8,7 @@
     <div class="filtro-etiquetas" data-test="filtro-etiquetas">
         <button type="button" class="ac-filtro abrir @(vigente.Vacio ? "" : "activo")" data-test="abrir-filtro-etiquetas"
                 aria-haspopup="true" aria-expanded="@(_abierto ? "true" : "false")" title="Filtrar por etiquetas"
-                @onclick="() => _abierto = !_abierto">@Resumen(vigente) ▾</button>
+                @onclick="() => _abierto = !_abierto" @onkeydown="Tecla">@Resumen(vigente) ▾</button>
         @if (_abierto)
         {
             <div class="fondo" @onclick="() => _abierto = false"></div>

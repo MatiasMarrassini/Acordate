@@ -491,4 +491,18 @@ public class CalendarioTests : MudBunitContext
 
         Assert.Equal(r.Id, abierto);
     }
+
+    // ---- Revisión de E2 ----
+
+    [Fact]
+    public async Task Semana_Con12Horas_LasFranjasTambien()
+    {
+        await _cfg.ActualizarAsync(c => c with { Formato24h = false });
+
+        var etiquetas = Semana().FindAll(".etiqueta").Select(e => e.TextContent.Trim()).ToList();
+
+        Assert.Contains("1:00 p. m.", etiquetas);
+        Assert.Contains("12–6 a. m.", etiquetas);
+        Assert.DoesNotContain("13:00", etiquetas);
+    }
 }

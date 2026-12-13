@@ -21,7 +21,7 @@
     {
         var clave = p.Clave;
         var inicio = clave == Acordate.Layout.NavItems.ClaveInicio;
-        var visible = inicio || !Actual.PestanasOcultas.Contains(clave);
+        var visible = inicio || !(Actual.PestanasOcultas ?? []).Contains(clave);
         <li class="@(visible ? "" : "oculta")">
             <label>
                 <input type="checkbox" data-test="mostrar-@clave" checked="@visible" disabled="@inicio"
@@ -46,7 +46,7 @@
 @code {
     private Task MostrarAsync(string clave, bool mostrar) => Cfg.ActualizarAsync(c => c with
     {
-        PestanasOcultas = mostrar ? c.PestanasOcultas.Where(x => x != clave).ToList() : [.. c.PestanasOcultas.Where(x => x != clave), clave],
+        PestanasOcultas = mostrar ? (c.PestanasOcultas ?? []).Where(x => x != clave).ToList() : [.. (c.PestanasOcultas ?? []).Where(x => x != clave), clave],
     });
 
     private Task MoverAsync(string clave, int paso) => Cfg.ActualizarAsync(c =>

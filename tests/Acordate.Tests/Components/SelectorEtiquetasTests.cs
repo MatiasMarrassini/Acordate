@@ -220,4 +220,18 @@ public class SelectorEtiquetasTests : MudBunitContext
         Assert.Equal("+ Etiqueta", Render().Find("[data-test=agregar-etiqueta]").TextContent.Trim());
         Assert.Equal("+ Otra", Render(facu!.Id).Find("[data-test=agregar-etiqueta]").TextContent.Trim());
     }
+
+    // ---- Revisión de E2 ----
+
+    [Fact]
+    public async Task Filtro_EscapeRecienAbierto_LoCierra()
+    {
+        await _svc.ObtenerOCrearAsync("Facultad");
+        var cut = Render<FiltroEtiquetas>();
+        cut.Find("[data-test=abrir-filtro-etiquetas]").Click();
+
+        cut.Find("[data-test=abrir-filtro-etiquetas]").KeyDown(new KeyboardEventArgs { Key = "Escape" });
+
+        Assert.Empty(cut.FindAll("[data-test=panel-filtro-etiquetas]"));
+    }
 }

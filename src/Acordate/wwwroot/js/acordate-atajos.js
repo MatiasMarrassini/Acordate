@@ -35,7 +35,7 @@ export function suscribir(dotnet) {
         if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing || e.repeat) return;
         if (!teclas.has(e.key)) return;
         if (enCampo(e.target)) return;
-        if (document.querySelector(".mud-dialog-container, .mud-popover-open")) return;
+        if (document.querySelector(".mud-dialog-container, .mud-popover-open, .filtro-etiquetas .panel")) return;
         e.preventDefault(); // así "/" no se escribe en el campo que se abre
         dotnet.invokeMethodAsync("AlPresionarAsync", {
             tecla: e.key, ctrl: false, alt: false, meta: false, enCampo: false, hayDialogo: false,
