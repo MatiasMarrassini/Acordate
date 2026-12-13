@@ -14,7 +14,7 @@
         </button>
     }
 </div>
-<p class="etiqueta">Pestañas de la barra lateral</p>
+<p class="etiqueta separada">Pestañas de la barra lateral</p>
 <ul class="pestanas" aria-label="Pestañas de la barra lateral">
     @{ var ordenadas = Acordate.Layout.NavItems.Ordenadas(Actual); }
     @foreach (var (p, i) in ordenadas.Select((p, i) => (p, i)))

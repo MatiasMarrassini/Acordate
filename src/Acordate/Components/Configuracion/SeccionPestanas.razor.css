@@ -5,3 +5,4 @@
 .mover { display: flex; gap: 4px; }
 .mover button { font: inherit; width: 28px; height: 28px; border-radius: 6px; border: 1px solid rgba(127,127,127,.4); background: transparent; color: inherit; cursor: pointer; }
 .mover button:disabled { opacity: .35; cursor: default; }
+.separada { margin-top: 18px; }
