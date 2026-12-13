@@ -1,5 +1,12 @@
 .encabezado { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
 .encabezado .titulo-pagina { margin: 0; }
 .vistas .opcion { padding: 6px 14px; }
-.nuevo { margin-left: auto; padding: 8px 14px; border-radius: 8px; border: none; background: var(--ac-hoy-texto); color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.nuevo { padding: 8px 14px; border-radius: 8px; border: none; background: var(--ac-hoy-texto); color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .nuevo:hover { filter: brightness(1.1); }
+.plantillas { position: relative; }
+.abrir-plantillas { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--ac-linea); background: transparent; color: var(--ac-texto); font: inherit; font-size: 14px; cursor: pointer; }
+.plantillas .fondo { position: fixed; inset: 0; z-index: 20; }
+.plantillas .menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 21; min-width: 200px; padding: 4px; border-radius: 8px;
+    background: var(--ac-panel); box-shadow: 0 6px 20px rgba(0,0,0,.25); display: flex; flex-direction: column; }
+.plantillas .menu button { text-align: left; padding: 8px 10px; border: none; border-radius: 6px; background: transparent; color: var(--ac-texto); font: inherit; font-size: 14px; cursor: pointer; }
+.plantillas .menu button:hover, .plantillas .menu button:focus-visible { background: var(--ac-card); }

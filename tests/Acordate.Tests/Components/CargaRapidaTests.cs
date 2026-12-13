@@ -197,4 +197,16 @@ public class CargaRapidaTests : MudBunitContext
         _provider.Find("input[data-test=texto-rapido]").Input("mañana de 18 a 20 reunión");
         Assert.Contains("18:00 – 20:00", _provider.Find("[data-test=vista-previa]").TextContent);
     }
+
+    // ---- Tanda E4, punto 23 ----
+
+    [Fact]
+    public async Task MasOpciones_DesdePlantilla()
+    {
+        await _cfg.ActualizarAsync(c => c with { Plantillas = [new Plantilla { Nombre = "Gym", Titulo = "Gimnasio", Tipo = TipoRecordatorio.General }] });
+
+        MasOpciones("", "plantilla-Gym");
+
+        _provider.WaitForAssertion(() => Assert.Equal("Gimnasio", _provider.Find("input[data-test=titulo]").GetAttribute("value")));
+    }
 }

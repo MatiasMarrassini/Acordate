@@ -253,4 +253,19 @@ public class VerRecordatorioTests : MudBunitContext
         Assert.Empty(_provider.FindAll("[data-test=racha-resumen]"));
         Assert.Empty(_provider.FindAll("[data-test=grilla-racha]"));
     }
+
+    // ---- Tanda E4, punto 23 ----
+
+    [Fact]
+    public async Task GuardarComoPlantilla_LaAgregaEnConfiguracion()
+    {
+        var avisos = Render<MudSnackbarProvider>();
+        var r = await Guardado();
+        _ = Abrir(r.Id);
+
+        Click("guardar-plantilla");
+
+        _provider.WaitForAssertion(() => Assert.Equal("Fiesta Lula", Assert.Single(_cfg.Actual.Plantillas).Nombre));
+        avisos.WaitForAssertion(() => Assert.Contains("Plantilla guardada", avisos.Markup));
+    }
 }

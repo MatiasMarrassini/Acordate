@@ -649,4 +649,22 @@ public class DialogoRecordatorioTests : MudBunitContext
 
         Assert.Empty(_provider.FindAll("[data-test=fecha-fin]"));
     }
+
+    // ---- Tanda E4, punto 23: plantillas ----
+
+    [Fact]
+    public async Task NuevoDesdePlantilla_LlegaCargado()
+    {
+        var p = new Plantilla { Nombre = "Gym", Titulo = "Gimnasio", Importancia = Importancia.Alta, Tipo = TipoRecordatorio.General, Checklist = ["Agua"] };
+        var tarea = _provider.InvokeAsync(() => AbrirRecordatorio.NuevoAsync(Dialogos, TipoRecordatorio.Importante, plantilla: p));
+        _provider.WaitForElement("input[data-test=titulo]");
+
+        Assert.Equal("Gimnasio", _provider.Find("input[data-test=titulo]").GetAttribute("value"));
+        Click("guardar");
+
+        Assert.True(await tarea);
+        var r = Assert.Single(await _repo.ObtenerTodosAsync());
+        Assert.Equal((TipoRecordatorio.General, Importancia.Alta), (r.Tipo, r.Importancia));
+        Assert.Equal("Agua", Assert.Single(r.Checklist).Texto);
+    }
 }

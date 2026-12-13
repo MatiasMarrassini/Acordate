@@ -315,4 +315,26 @@ public class RutinasYArchivoTests : MudBunitContext
 
         Assert.Contains("Esta semana", cut.Find("[data-test=resumen-rutina]").TextContent);
     }
+
+    // ---- Tanda E4, punto 23 ----
+
+    [Fact]
+    public void Tablero_DesdePlantilla()
+    {
+        var cfg = Services.GetRequiredService<ConfiguracionService>();
+        cfg.ActualizarAsync(c => c with { Plantillas = [new Plantilla { Nombre = "Gym", Titulo = "Gimnasio", Tipo = TipoRecordatorio.General }] }).GetAwaiter().GetResult();
+        var cut = Render<RecordatoriosPage>();
+
+        cut.Find("[data-test=desde-plantilla] button").Click();
+        cut.WaitForElement("[data-test=usar-plantilla-Gym]").Click();
+
+        _dialogos.WaitForAssertion(() => Assert.Equal("Gimnasio", _dialogos.Find("input[data-test=titulo]").GetAttribute("value")));
+    }
+
+    [Fact]
+    public void Tablero_SinPlantillas_NoHayMenu()
+    {
+        var cut = Render<RecordatoriosPage>();
+        Assert.Empty(cut.FindAll("[data-test=desde-plantilla]"));
+    }
 }

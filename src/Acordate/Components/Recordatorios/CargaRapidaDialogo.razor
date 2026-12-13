@@ -8,6 +8,7 @@
 @inject EtiquetasService Etiquetas
 @inject IDialogService Dialogos
 @inject TimeProvider Tiempo
+@inject ConfiguracionService Cfg
 
 <MudDialog>
     <DialogContent>
@@ -64,6 +65,16 @@
             <MudMenuItem data-test="mas-evento" Icon="@Icons.Material.Outlined.CalendarMonth" OnClick="EventoAsync">Nuevo evento en el calendario</MudMenuItem>
             <MudMenuItem data-test="mas-recordatorio" Icon="@Icons.Material.Outlined.ViewKanban" OnClick="RecordatorioAsync">Nuevo recordatorio</MudMenuItem>
             <MudMenuItem data-test="mas-nota" Icon="@Icons.Material.Outlined.StickyNote2" OnClick="NotaAsync">Nueva nota</MudMenuItem>
+            @if (Cfg.Actual.Plantillas.Count > 0)
+            {
+                @* Tanda E4, punto 23. *@
+                <MudDivider />
+                @foreach (var p in Cfg.Actual.Plantillas)
+                {
+                    var plantilla = p;
+                    <MudMenuItem data-test="@($"plantilla-{p.Nombre}")" Icon="@Icons.Material.Outlined.ContentCopy" OnClick="() => DesdePlantillaAsync(plantilla)">Desde plantilla: @p.Nombre</MudMenuItem>
+                }
+            }
         </MudMenu>
         <MudButton Color="Color.Primary" Variant="Variant.Filled" data-test="crear-rapido" OnClick="CrearAsync">Crear</MudButton>
     </DialogActions>
@@ -176,6 +187,14 @@
         await AbrirRecordatorio.NuevoAsync(Dialogos, c.Tipo, c.Fecha, c.Hora, TituloONull(c), c.Repeticion, c.Importancia, etiquetas, c.HoraFin);
     }
 
+    // La plantilla manda; lo que se escribió aporta la fecha y la hora, si las tiene.
+    private async Task DesdePlantillaAsync(Plantilla p)
+    {
+        var c = Carga;
+        MudDialog.Cancel();
+        await AbrirRecordatorio.NuevoAsync(Dialogos, p.Tipo, c.Fecha, p.Hora is null ? c.Hora : null, plantilla: p);
+    }
+
     // Como crear desde el Calendario: un Importante con fecha (hoy si no se dijo otra).
     private async Task EventoAsync()
     {
@@ -195,10 +214,5 @@
 
     private static string? TituloONull(CargaRapida c) => c.Titulo.Length > 0 ? c.Titulo : null;
 
-    private static string TextoTipo(TipoRecordatorio t) => t switch
-    {
-        TipoRecordatorio.Rutina => "Rutina",
-        TipoRecordatorio.Importante => "Importante",
-        _ => "General",
-    };
+    private static string TextoTipo(TipoRecordatorio t) => PresentacionRecordatorio.TextoTipo(t);
 }

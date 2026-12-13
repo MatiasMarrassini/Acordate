@@ -17,6 +17,8 @@ public sealed class Recordatorio : IEntidad
     public TimeOnly? HoraFin { get; set; }
     /// <summary>Último día de un recordatorio de todo el día que dura varios días (tanda E3). Solo sin hora y sin repetición.</summary>
     public DateOnly? FechaFin { get; set; }
+    /// <summary>La descripción con formato (Delta de Quill, tanda E4). <see cref="Descripcion"/> sigue siendo el texto plano.</summary>
+    public string? DescripcionFormato { get; set; }
     public Repeticion? Repeticion { get; set; }
 
     public bool Notificar { get; set; }

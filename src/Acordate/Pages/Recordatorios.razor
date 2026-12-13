@@ -3,6 +3,7 @@
 @inject IDialogService Dialogos
 @inject NavigationManager Nav
 @inject EtiquetasService Etiquetas
+@inject ConfiguracionService Cfg
 @implements IDisposable
 
 <PageTitle>Recordatorios · Acordate</PageTitle>
@@ -19,6 +20,25 @@
     @if (_vista != "archivo")
     {
         <FiltroEtiquetas @bind-Valor="_filtro" />
+    }
+    @if (Cfg.Actual.Plantillas.Count > 0)
+    {
+        @* Tanda E4, punto 23. *@
+        <div class="plantillas" data-test="desde-plantilla">
+            <button type="button" class="abrir-plantillas" aria-haspopup="true" aria-expanded="@(_plantillasAbiertas ? "true" : "false")"
+                    @onclick="() => _plantillasAbiertas = !_plantillasAbiertas">Desde plantilla ▾</button>
+            @if (_plantillasAbiertas)
+            {
+                <div class="fondo" @onclick="() => _plantillasAbiertas = false"></div>
+                <div class="menu" role="menu" @onkeydown="CerrarConEscape">
+                    @foreach (var p in Cfg.Actual.Plantillas)
+                    {
+                        var plantilla = p;
+                        <button type="button" role="menuitem" data-test="usar-plantilla-@p.Nombre" @onclick="() => DesdePlantillaAsync(plantilla)">@p.Nombre</button>
+                    }
+                </div>
+            }
+        </div>
     }
     <button class="nuevo" data-test="nuevo" @onclick="NuevoAsync">+ Nuevo recordatorio</button>
 </div>
@@ -54,6 +74,20 @@
         etiquetas: Filtro.Vacio ? null : [.. Filtro.Ids]);
 
     private Task EditarAsync(Guid id) => AbrirRecordatorio.EditarAsync(Dialogos, id);
+
+    private bool _plantillasAbiertas;
+
+    private void CerrarConEscape(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") _plantillasAbiertas = false;
+    }
+
+    private Task DesdePlantillaAsync(Plantilla p)
+    {
+        _plantillasAbiertas = false;
+        return AbrirRecordatorio.NuevoAsync(Dialogos, p.Tipo, plantilla: p,
+            etiquetas: Filtro.Vacio ? null : [.. Filtro.Ids]);
+    }
 
     private Guid? _abrirPendiente;
 

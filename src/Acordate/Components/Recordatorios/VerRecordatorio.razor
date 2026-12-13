@@ -90,7 +90,9 @@
         }
     </DialogContent>
     <DialogActions>
-        <MudButton Color="Color.Error" data-test="borrar" OnClick="BorrarAsync" Class="mr-auto">Borrar</MudButton>
+        <MudButton Color="Color.Error" data-test="borrar" OnClick="BorrarAsync">Borrar</MudButton>
+        <MudButton data-test="guardar-plantilla" OnClick="GuardarPlantillaAsync" Class="mr-auto"
+                   StartIcon="@Icons.Material.Outlined.ContentCopy">Guardar como plantilla</MudButton>
         <MudButton data-test="cerrar" OnClick="() => MudDialog.Cancel()">Cerrar</MudButton>
         <MudButton Color="Color.Primary" Variant="Variant.Filled" data-test="editar" OnClick="Editar">Editar</MudButton>
     </DialogActions>
@@ -154,4 +156,13 @@
     }
 
     public void Dispose() => Svc.Cambio -= AlCambiar;
+
+    // Tanda E4, punto 23: se guarda con el título como nombre; se renombra en Configuración → Plantillas.
+    private async Task GuardarPlantillaAsync()
+    {
+        if (_r is null || ServiciosHora.GetService<ConfiguracionService>() is not { } cfg) return;
+        var p = Plantillas.Desde(_r, _r.Titulo);
+        await cfg.ActualizarAsync(c => c with { Plantillas = [.. c.Plantillas, p] });
+        Snackbar.Add($"Plantilla guardada: «{p.Nombre}». La podés renombrar en Configuración → Plantillas.", Severity.Success);
+    }
 }

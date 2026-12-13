@@ -250,6 +250,9 @@
     [Parameter] public Repeticion? RepeticionInicial { get; set; }
     [Parameter] public Importancia? ImportanciaInicial { get; set; }
     [Parameter] public IReadOnlyList<Guid>? EtiquetasIniciales { get; set; }
+    /// <summary>Tanda E4: un recordatorio nuevo que arranca con lo de la plantilla (la fecha, si viene, se mantiene).</summary>
+    [Parameter] public Plantilla? PlantillaInicial { get; set; }
+    [Inject] private IServiceProvider Servicios { get; set; } = default!;
 
     private static readonly (string Clave, string Texto)[] OpcionesRepeticion =
         [("Ninguna", "Sin repetir"), ("Diaria", "Diaria"), ("Semanal", "Semanal"), ("Mensual", "Mensual")];
@@ -396,12 +399,19 @@
         }
 
         _r = Nuevo(TipoInicial, TituloInicial ?? "");
+        if (PlantillaInicial is { } plantilla)
+        {
+            // Sin el servicio de etiquetas (pruebas) se dejan todas.
+            var tags = Servicios.GetService<EtiquetasService>();
+            Plantillas.Aplicar(plantilla, _r, id => tags is null || tags.Obtener(id) is not null);
+        }
         if (FechaInicial is not null) _r.Fecha = FechaInicial;
         if (HoraInicial is not null) _r.Hora = HoraInicial;
         if (HoraInicial is not null && HoraFinInicial is { } fin && fin > HoraInicial) _r.HoraFin = fin;
         if (RepeticionInicial is not null) _r.Repeticion = RepeticionInicial;
         if (ImportanciaInicial is { } importancia) _r.Importancia = importancia;
-        if (EtiquetasIniciales is { } etiquetas) _r.Etiquetas = [.. etiquetas.Distinct()];
+        // Las de la plantilla y las pedidas (el filtro de la página) se suman.
+        if (EtiquetasIniciales is { } etiquetas) _r.Etiquetas = [.. _r.Etiquetas.Concat(etiquetas).Distinct()];
         _todoElDia = _r.Hora is null;
     }
 
