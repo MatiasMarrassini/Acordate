@@ -43,6 +43,7 @@ public static class ConciliadorGoogle
         r.Fecha = e.Fecha;
         r.Hora = e.Hora;
         r.HoraFin = e.Hora is null ? null : e.HoraFin;
+        r.FechaFin = e.Hora is null ? e.FechaFin : null;
         r.GoogleEtag = e.Etag;
         return Hecho(r, ahora, ResultadoRemoto.Actualizado);
     }

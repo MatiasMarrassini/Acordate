@@ -1,0 +1,62 @@
+using Acordate.Models;
+using Acordate.Services;
+using Acordate.Services.Google;
+using Acordate.Storage;
+using Acordate.Tests.Fakes;
+using Bunit;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+using MudBlazor;
+using HoyPage = Acordate.Pages.Hoy;
+
+namespace Acordate.Tests.Pages;
+
+public class HoyPageTests : MudBunitContext
+{
+    private static readonly DateTime Ahora = new(2026, 12, 9, 10, 0, 0);
+    private readonly RepositorioEnMemoria<Recordatorio> _repo = new();
+
+    public HoyPageTests()
+    {
+        var cfg = new ConfiguracionService(new AlmacenConfiguracionEnMemoria());
+        cfg.InicializarAsync().GetAwaiter().GetResult();
+        var tiempo = new FakeTimeProvider(new DateTimeOffset(Ahora, TimeSpan.Zero));
+        Services.AddSingleton<TimeProvider>(tiempo);
+        Services.AddSingleton(cfg);
+        Services.AddSingleton(new RecordatoriosService(_repo, cfg, tiempo));
+        Services.AddSingleton(new GoogleCalendarService(new ClienteGoogleFalso(tiempo, configurado: false), new RepositorioEnMemoria<EventoExterno>(), cfg, tiempo));
+        Render<MudPopoverProvider>();
+        Render<MudDialogProvider>();
+    }
+
+    private void Guardar(string titulo, int dia, int? hora = null)
+    {
+        var r = RecordatorioFactory.Crear(TipoRecordatorio.Importante, titulo, Ahora);
+        r.Fecha = new DateOnly(2026, 12, dia);
+        r.Hora = hora is { } h ? new TimeOnly(h, 0) : null;
+        _repo.GuardarAsync(r).GetAwaiter().GetResult();
+    }
+
+    [Fact]
+    public void MuestraCadaSeccion()
+    {
+        Guardar("Banco", 8);
+        Guardar("Dentista", 9, 18);
+        Guardar("Cumple", 9);
+        Guardar("Viaje", 11);
+
+        var cut = Render<HoyPage>();
+
+        cut.WaitForAssertion(() => Assert.Contains("Banco", cut.Find("[data-test=hoy-atrasados]").TextContent));
+        Assert.Contains("Dentista", cut.Find("[data-test=hoy-con-hora]").TextContent);
+        Assert.Contains("Cumple", cut.Find("[data-test=hoy-todo-el-dia]").TextContent);
+        Assert.DoesNotContain("Viaje", cut.Markup);
+    }
+
+    [Fact]
+    public void SinNada_LoDice()
+    {
+        var cut = Render<HoyPage>();
+        Assert.Contains("No tenés nada para hoy", cut.Markup);
+    }
+}

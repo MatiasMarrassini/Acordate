@@ -10,7 +10,7 @@
 <div class="opciones" role="radiogroup" aria-label="Tema">
     @foreach (var (tema, clave, texto, icono) in Opciones)
     {
-        <button type="button" role="radio" aria-checked="@(Actual.Tema == tema)" data-test="tema-@clave"
+        <button type="button" role="radio" aria-checked="@(Actual.Tema == tema ? "true" : "false")" data-test="tema-@clave"
                 class="opcion @(Actual.Tema == tema ? "elegida" : "")"
                 @onclick="() => Cfg.ActualizarAsync(c => c with { Tema = tema })">
             <MudIcon Icon="@icono" />
@@ -60,7 +60,7 @@
     @foreach (var (fijada, minimizada, clave, texto, icono) in Barras)
     {
         var elegida = Actual.BarraLateralFijada == fijada && (fijada || Actual.BarraLateralMinimizada == minimizada);
-        <button type="button" role="radio" aria-checked="@elegida" data-test="barra-@clave"
+        <button type="button" role="radio" aria-checked="@(elegida ? "true" : "false")" data-test="barra-@clave"
                 class="opcion @(elegida ? "elegida" : "")"
                 @onclick="() => Cfg.ActualizarAsync(c => c with { BarraLateralFijada = fijada, BarraLateralMinimizada = minimizada })">
             <MudIcon Icon="@icono" />

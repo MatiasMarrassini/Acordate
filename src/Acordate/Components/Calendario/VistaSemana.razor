@@ -1,3 +1,4 @@
+@inject IServiceProvider ServiciosHora
 @using Acordate.Services
 
 <div class="contenedor">
@@ -39,8 +40,8 @@
                              @onkeydown="k => TeclaChipAsync(k, () => AlAbrir.InvokeAsync(r.Id))" @onkeydown:stopPropagation
                              draggable="@(arrastrable ? "true" : "false")"
                              style="border-left:3px solid @color;background:color-mix(in srgb, @color 20%, transparent)"
-                             @ondragstart="() => _arrastrado = r" @ondragend="Limpiar"
-                             @onclick="() => AlAbrir.InvokeAsync(r.Id)" @onclick:stopPropagation>@(r.Hora is not null ? PresentacionRecordatorio.TextoHoras(r.Hora, r.HoraFin, "–") + " " : "")@r.Titulo</div>
+                             @ondragstart="() => { _arrastrado = r; _diaOrigen = dia; }" @ondragend="Limpiar"
+                             @onclick="() => AlAbrir.InvokeAsync(r.Id)" @onclick:stopPropagation>@(r.Hora is not null ? PresentacionRecordatorio.TextoHoras(r.Hora, r.HoraFin, "–", PresentacionRecordatorio.Doce(ServiciosHora)) + " " : "")@r.Titulo</div>
                     }
                     @foreach (var e in externos)
                     {
@@ -50,7 +51,7 @@
                              tabindex="0" role="button" data-chip-teclado
                              @onkeydown="k => TeclaChipAsync(k, () => AlAbrirExterno.InvokeAsync(ev))" @onkeydown:stopPropagation
                              style="border-left:3px solid @color;background:color-mix(in srgb, @color 20%, transparent)"
-                             @onclick="() => AlAbrirExterno.InvokeAsync(ev)" @onclick:stopPropagation>@(FranjaExterno(e, dia) is null ? "" : $"{e.Inicio:HH:mm} ")@e.Titulo</div>
+                             @onclick="() => AlAbrirExterno.InvokeAsync(ev)" @onclick:stopPropagation>@(FranjaExterno(e, dia) is null ? "" : $"{PresentacionRecordatorio.Hora(e.Inicio, PresentacionRecordatorio.Doce(ServiciosHora))} ")@e.Titulo</div>
                     }
                 </div>
             }
@@ -83,6 +84,7 @@
     private IReadOnlyDictionary<DateOnly, IReadOnlyList<Recordatorio>> _eventos = new Dictionary<DateOnly, IReadOnlyList<Recordatorio>>();
     private IReadOnlyDictionary<DateOnly, IReadOnlyList<EventoExterno>> _externos = new Dictionary<DateOnly, IReadOnlyList<EventoExterno>>();
     private Recordatorio? _arrastrado;
+    private DateOnly _diaOrigen;
     private (DateOnly, int?)? _sobre;
 
     protected override void OnParametersSet()
@@ -95,11 +97,12 @@
     private static int? FranjaExterno(EventoExterno e, DateOnly dia) =>
         e.TodoElDia || dia != e.PrimerDia ? null : AgendaCalendario.Franja(TimeOnly.FromDateTime(e.Inicio));
 
-    private static string Etiqueta(int? franja) => franja switch
+    private string Etiqueta(int? franja) => (franja, PresentacionRecordatorio.Doce(ServiciosHora)) switch
     {
-        null => "Todo el día",
-        0 => "00–06",
-        { } h => $"{h:00}:00",
+        (null, _) => "Todo el día",
+        (0, false) => "00–06",
+        (0, true) => "12–6 a. m.",
+        ({ } h, var doce) => PresentacionRecordatorio.Hora(new TimeOnly(h, 0), doce),
     };
 
     private bool Arrastrable(Recordatorio r) =>
@@ -121,9 +124,11 @@
     {
         var r = _arrastrado;
         Limpiar();
-        if (r is null || !AlMover.HasDelegate) return;
-        if (r.Fecha == dia && AgendaCalendario.Franja(r.Hora) == franja) return;
-        await AlMover.InvokeAsync((r.Id, dia, franja));
+        if (r is null || !AlMover.HasDelegate || r.Fecha is not { } inicio) return;
+        // Uno de varios días se corre lo mismo que se movió el chip agarrado.
+        var nuevo = inicio.AddDays(dia.DayNumber - _diaOrigen.DayNumber);
+        if (nuevo == inicio && AgendaCalendario.Franja(r.Hora) == franja) return;
+        await AlMover.InvokeAsync((r.Id, nuevo, franja));
     }
 
     private void Limpiar()

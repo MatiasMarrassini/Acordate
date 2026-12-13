@@ -169,7 +169,7 @@ public class TableroTests : MudBunitContext
     public async Task Agregar_ConFiltro_LePoneElTag()
     {
         var facu = await Services.GetRequiredService<EtiquetasService>().ObtenerOCrearAsync("Facultad");
-        var cut = Render<Tablero>(p => p.Add(x => x.Etiqueta, facu!.Id));
+        var cut = Render<Tablero>(p => p.Add(x => x.Filtro, new FiltroTags([facu!.Id])));
         cut.Find("[data-test=agregar-Pendiente]").Click();
         var input = cut.Find("input[data-test=alta-Pendiente]");
         input.Input("leer apunte");

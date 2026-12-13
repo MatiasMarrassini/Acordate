@@ -83,12 +83,16 @@ public sealed class ClienteGoogleFalso(TimeProvider tiempo, bool configurado = t
         return Task.FromResult(id);
     }
 
-    public Task<EventoRemoto> CrearEventoAsync(string calendarioId, EventoGoogleDeseado e)
+    /// <summary>Si no es null, crear un evento espera a que se complete (una escritura lenta en Google).</summary>
+    public TaskCompletionSource? PausaEscritura { get; set; }
+
+    public async Task<EventoRemoto> CrearEventoAsync(string calendarioId, EventoGoogleDeseado e)
     {
+        if (PausaEscritura is { } pausa) await pausa.Task;
         Escribir();
         var id = $"ev{Escrituras}";
         Calendario(calendarioId)[id] = e;
-        return Task.FromResult(Remoto(id, e));
+        return Remoto(id, e);
     }
 
     public Task<EventoRemoto> ReemplazarEventoAsync(string calendarioId, string eventoId, EventoGoogleDeseado e)

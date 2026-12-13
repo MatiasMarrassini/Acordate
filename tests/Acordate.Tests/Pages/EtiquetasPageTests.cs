@@ -115,4 +115,38 @@ public class EtiquetasPageTests : MudBunitContext
         Assert.NotNull(cut.Find("[data-test=elegir-Facultad]"));
         Assert.Empty(cut.FindAll("[data-test=seccion-recordatorios]"));
     }
+
+    // ---- Tanda E2, punto 16: varias etiquetas ----
+
+    [Fact]
+    public void VariasElegidas_CualquieraYTodas()
+    {
+        var facu = Tag("Facultad");
+        var urgente = Tag("Urgente");
+        var r = RecordatorioFactory.Crear(TipoRecordatorio.Importante, "Examen", Ahora);
+        r.Fecha = new DateOnly(2026, 12, 11);
+        r.Etiquetas = [facu.Id, urgente.Id];
+        _recordatorios.GuardarAsync(r).GetAwaiter().GetResult();
+        Recordatorio("Apuntes", facu.Id);
+        Nota("Banco", urgente.Id);
+        Nav.NavigateTo($"etiquetas?id={facu.Id}");
+        var cut = Render<EtiquetasPage>();
+
+        cut.Find("[data-test=elegir-Urgente]").Click();
+
+        Assert.EndsWith($"etiquetas?id={facu.Id}&id={urgente.Id}", Nav.Uri);
+        cut.WaitForAssertion(() => Assert.Contains("Apuntes", cut.Find("[data-test=seccion-recordatorios]").TextContent));
+        Assert.Contains("Banco", cut.Find("[data-test=seccion-notas]").TextContent);
+
+        cut.Find("[data-test=etiquetas-todas]").Click();
+
+        Assert.EndsWith("&modo=todas", Nav.Uri);
+        cut.WaitForAssertion(() => Assert.DoesNotContain("Apuntes", cut.Find("[data-test=seccion-recordatorios]").TextContent));
+        Assert.Contains("Examen", cut.Find("[data-test=seccion-recordatorios]").TextContent);
+        Assert.DoesNotContain("Banco", cut.Find("[data-test=seccion-notas]").TextContent);
+
+        cut.Find("[data-test=elegir-Facultad]").Click();
+
+        Assert.EndsWith($"etiquetas?id={urgente.Id}&modo=todas", Nav.Uri);
+    }
 }

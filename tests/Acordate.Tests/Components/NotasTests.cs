@@ -314,7 +314,7 @@ public class NotasTests : MudBunitContext
         Guardar("Recetas");
         var cut = Pagina();
 
-        cut.Find("select[data-test=filtro-etiqueta]").Change(facu.Id.ToString());
+        FiltroUi.Tildar(cut, "Facultad");
 
         cut.WaitForAssertion(() => Assert.DoesNotContain("Recetas", cut.Markup));
         Assert.Contains("Capítulo 3", cut.Markup);
@@ -326,10 +326,56 @@ public class NotasTests : MudBunitContext
         var facu = Services.GetRequiredService<EtiquetasService>().ObtenerOCrearAsync("Facultad").GetAwaiter().GetResult()!;
         Guardar("Capítulo 3");
         var cut = Pagina();
-        cut.Find("select[data-test=filtro-etiqueta]").Change(facu.Id.ToString());
+        FiltroUi.Tildar(cut, "Facultad");
 
         cut.Find("[data-test=nueva-nota]").Click();
 
         _dialogos.WaitForElement("[data-test=chip-Facultad]");
+    }
+
+    [Fact]
+    public void Editor_Colores_SonUnGrupoDeOpciones()
+    {
+        var n = Guardar("Ideas");
+        AbrirExistente(n.Id);
+        En("color-azul").Click();
+
+        Assert.Equal("radiogroup", _dialogos.Find(".colores").GetAttribute("role"));
+        var azul = En("color-azul");
+        Assert.Equal(("radio", "true", "azul"), (azul.GetAttribute("role"), azul.GetAttribute("aria-checked"), azul.GetAttribute("aria-label")));
+        Assert.Equal("false", En("color-ninguno").GetAttribute("aria-checked"));
+    }
+
+    // ---- Tanda E3, punto 20: deshacer ----
+
+    [Fact]
+    public async Task Nota_Borrar_SinConfirmar_YSePuedeDeshacer()
+    {
+        var avisos = Render<MudSnackbarProvider>();
+        var n = Guardar("Recetas", "harina");
+        AbrirExistente(n.Id);
+
+        _dialogos.WaitForElement("[data-test=borrar-nota]").Click();
+
+        _dialogos.WaitForAssertion(() => Assert.Null(_repo.ObtenerAsync(n.Id).Result));
+        avisos.WaitForAssertion(() => avisos.FindAll("button").Single(b => b.TextContent.Contains("Deshacer")).Click());
+
+        avisos.WaitForAssertion(() => Assert.NotNull(_repo.ObtenerAsync(n.Id).Result));
+        Assert.Equal("Recetas", (await _repo.ObtenerAsync(n.Id))!.Titulo);
+    }
+
+    // ---- Tanda E4, punto 24 ----
+
+    [Fact]
+    public async Task ImagenPesada_SeAvisa()
+    {
+        var avisos = Render<MudSnackbarProvider>();
+        var n = Guardar("Recetas", "harina");
+        AbrirExistente(n.Id);
+        var editor = _dialogos.FindComponent<Acordate.Components.Notas.EditorNota>();
+
+        await _dialogos.InvokeAsync(() => editor.Instance.AlAvisar("La imagen es muy pesada"));
+
+        avisos.WaitForAssertion(() => Assert.Contains("La imagen es muy pesada", avisos.Markup));
     }
 }

@@ -13,7 +13,10 @@ public sealed class NotificadorFalso : INotificadorNavegador
     public PermisoNotificaciones Permiso { get; set; } = PermisoNotificaciones.Concedido;
     public PermisoNotificaciones PermisoTrasPedir { get; set; } = PermisoNotificaciones.Concedido;
     public int PedidosDePermiso { get; private set; }
-    public List<(string Titulo, string Cuerpo, string Tag, Guid? AbrirId)> Mostradas { get; } = [];
+    public List<(string Titulo, string Cuerpo, string Tag, string Destino)> Mostradas { get; } = [];
+    /// <summary>Los tags de las notificaciones que se mostraron con los botones para posponer (tanda E3).</summary>
+    public List<string> Posponibles { get; } = [];
+    public Dictionary<string, string> DatosPosponer { get; } = [];
 
     public Task<PermisoNotificaciones> PermisoAsync() => Task.FromResult(Permiso);
 
@@ -24,9 +27,12 @@ public sealed class NotificadorFalso : INotificadorNavegador
         return Task.FromResult(Permiso);
     }
 
-    public Task MostrarAsync(string titulo, string cuerpo, string tag, Guid? abrirId)
+    public Task MostrarAsync(string titulo, string cuerpo, string tag, string destino) => MostrarAsync(titulo, cuerpo, tag, destino, null);
+
+    public Task MostrarAsync(string titulo, string cuerpo, string tag, string destino, string? datosPosponer)
     {
-        Mostradas.Add((titulo, cuerpo, tag, abrirId));
+        Mostradas.Add((titulo, cuerpo, tag, destino));
+        if (datosPosponer is not null) { Posponibles.Add(tag); DatosPosponer[tag] = datosPosponer; }
         return Task.CompletedTask;
     }
 }
@@ -85,7 +91,7 @@ public class NotificacionesServiceTests
         Assert.Equal("🟠 Acordate: Comida perro", n.Titulo);
         Assert.Equal("Hoy · 10:30", n.Cuerpo);
         Assert.Equal($"{r.Id}:2026-12-09", n.Tag);
-        Assert.Equal(r.Id, n.AbrirId);
+        Assert.Equal($"recordatorios?abrir={r.Id}", n.Destino);
     }
 
     [Fact]
@@ -104,7 +110,7 @@ public class NotificacionesServiceTests
         Assert.Equal("resumen", n.Tag);
         Assert.Equal("Acordate: te perdiste 3 avisos", n.Titulo);
         Assert.Equal("Comida perro, Llamar al banco, Turno médico", n.Cuerpo);
-        Assert.Null(n.AbrirId);
+        Assert.Equal("recordatorios", n.Destino);
         Assert.Equal(3, svc.EnPantalla.Count);
     }
 
@@ -218,7 +224,64 @@ public class NotificacionesServiceTests
 
         var n = Assert.Single(_notificador.Mostradas);
         Assert.Equal("📅 Acordate: Dentista", n.Titulo);
-        Assert.Null(n.AbrirId);
+        Assert.Equal("calendario?dia=2026-12-09", n.Destino); // tanda E1, punto 4: abre el Calendario en ese día
+    }
+
+    // ---- Posponer desde la notificación de Windows (tanda E3, punto 18) ----
+
+    [Fact]
+    public async Task CadaAviso_SeMuestraConLosBotonesDePosponer_ElResumenNo()
+    {
+        var r = await Importante("Banco", 8, 30);
+        var svc = Nuevo();
+        IrA(8, 0);
+        await svc.ChequearAsync();
+        IrA(8, 31);
+        await svc.ChequearAsync();
+
+        Assert.Equal([svc.EnPantalla[0].Clave], _notificador.Posponibles);
+    }
+
+    [Fact]
+    public async Task DesdeLaNotificacion_PosponerUnaHora()
+    {
+        var (svc, _) = await AvisoMostradoAsync();
+
+        await svc.PosponerDesdeNotificacionAsync(svc.EnPantalla[0].Clave, 60);
+
+        Assert.Empty(svc.EnPantalla);
+        IrA(9, 30);
+        await svc.ChequearAsync();
+        Assert.Empty(_notificador.Mostradas);
+        IrA(9, 32);
+        await svc.ChequearAsync();
+        Assert.Single(_notificador.Mostradas);
+    }
+
+    [Fact]
+    public async Task DesdeLaNotificacion_DespuesDeRecargar_IgualPospone()
+    {
+        var (svc, _) = await AvisoMostradoAsync();
+        var datos = _notificador.DatosPosponer.Single().Value;
+        var clave = svc.EnPantalla[0].Clave;
+        // Recargar la app: el panel arranca vacío.
+        var otro = Nuevo();
+
+        await otro.PosponerDesdeNotificacionAsync(clave, 10, datos);
+
+        IrA(8, 42);
+        await otro.ChequearAsync();
+        Assert.Single(_notificador.Mostradas);
+    }
+
+    [Fact]
+    public async Task DesdeLaNotificacion_MinutosRaros_NoHaceNada()
+    {
+        var (svc, _) = await AvisoMostradoAsync();
+
+        await svc.PosponerDesdeNotificacionAsync(svc.EnPantalla[0].Clave, 7);
+
+        Assert.Single(svc.EnPantalla);
     }
 
     // ---- Posponer (tanda A) ----
@@ -253,6 +316,21 @@ public class NotificacionesServiceTests
         await svc.ChequearAsync();
         Assert.Contains("Banco", Assert.Single(_notificador.Mostradas).Titulo);
         Assert.Single(svc.EnPantalla);
+    }
+
+    [Fact]
+    public async Task OlvidarPospuestos_BorraLosPospuestosYLoQueHayEnPantalla()
+    {
+        var (svc, _) = await AvisoMostradoAsync();
+        await svc.PosponerAsync(svc.EnPantalla[0].Clave, Posponer.Minutos10);
+
+        await svc.OlvidarPospuestosAsync();
+
+        Assert.Empty((await _almacen.CargarAsync()).Pospuestos);
+        Assert.Empty(svc.EnPantalla);
+        IrA(8, 41);
+        await svc.ChequearAsync();
+        Assert.Empty(_notificador.Mostradas);
     }
 
     [Fact]
@@ -457,7 +535,7 @@ public sealed class NotificadorQueFrena : INotificadorNavegador
 
     public Task<PermisoNotificaciones> PedirPermisoAsync() => Task.FromResult(PermisoNotificaciones.Concedido);
 
-    public async Task MostrarAsync(string titulo, string cuerpo, string tag, Guid? abrirId)
+    public async Task MostrarAsync(string titulo, string cuerpo, string tag, string destino)
     {
         if (_soltar is { } soltar)
         {

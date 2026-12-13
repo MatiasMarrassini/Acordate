@@ -1,3 +1,5 @@
+@inject ISnackbar Snackbar
+@inject IServiceProvider ServiciosHora
 @using System.Text.Json
 @using Acordate.Services
 @implements IAsyncDisposable
@@ -42,7 +44,7 @@
                         <button type="button" class="sugerencia" data-test="sugerencia-@s.Linea" title="Crear un recordatorio con «@s.TextoLinea»"
                                 @onclick="() => CrearDesdeSugerenciaAsync(sugerencia)">
                             <MudIcon Icon="@Icons.Material.Outlined.EventAvailable" Size="Size.Small" />
-                            <span>@s.Carga.Titulo · @Acordate.Services.PresentacionRecordatorio.TextoFecha(s.Carga.Fecha, s.Carga.Hora, Hoy)</span>
+                            <span>@s.Carga.Titulo · @Acordate.Services.PresentacionRecordatorio.TextoFecha(s.Carga.Fecha, s.Carga.Hora, Hoy, doce: Acordate.Services.PresentacionRecordatorio.Doce(ServiciosHora))</span>
                         </button>
                     }
                     @for (var i = 0; i < SugerenciasIa.Count; i++)
@@ -51,7 +53,7 @@
                         <button type="button" class="sugerencia ia" data-test="sugerencia-ia-@i" title="Crear un recordatorio con «@sugerencia.TextoLinea» (lo entendió la IA)"
                                 @onclick="() => CrearDesdeSugerenciaAsync(sugerencia)">
                             <span aria-hidden="true">✨</span>
-                            <span>@sugerencia.Carga.Titulo · @Acordate.Services.PresentacionRecordatorio.TextoFecha(sugerencia.Carga.Fecha, sugerencia.Carga.Hora, Hoy)</span>
+                            <span>@sugerencia.Carga.Titulo · @Acordate.Services.PresentacionRecordatorio.TextoFecha(sugerencia.Carga.Fecha, sugerencia.Carga.Hora, Hoy, doce: Acordate.Services.PresentacionRecordatorio.Doce(ServiciosHora))</span>
                         </button>
                     }
                     @if (PuedeBuscarFechas)
@@ -71,14 +73,14 @@
     <DialogActions>
         @if (_n is not null)
         {
-            <div class="colores" role="group" aria-label="Color">
-                <button type="button" class="color ninguno" data-test="color-ninguno" title="Sin color"
-                        aria-pressed="@(_n.Color is null ? "true" : "false")" @onclick="() => ColorAsync(null)"></button>
+            <div class="colores" role="radiogroup" aria-label="Color">
+                <button type="button" class="color ninguno" data-test="color-ninguno" title="Sin color" aria-label="Sin color"
+                        role="radio" aria-checked="@(_n.Color is null ? "true" : "false")" @onclick="() => ColorAsync(null)"></button>
                 @foreach (var c in NotasService.Colores)
                 {
                     var clave = c;
-                    <button type="button" class="color" data-test="color-@clave" title="@clave" style="background:var(--ac-nota-@clave)"
-                            aria-pressed="@(_n.Color == clave ? "true" : "false")" @onclick="() => ColorAsync(clave)"></button>
+                    <button type="button" class="color" data-test="color-@clave" title="@clave" aria-label="@clave" style="background:var(--ac-nota-@clave)"
+                            role="radio" aria-checked="@(_n.Color == clave ? "true" : "false")" @onclick="() => ColorAsync(clave)"></button>
                 }
             </div>
             <MudIconButton Icon="@(_n.Fijada ? Icons.Material.Filled.PushPin : Icons.Material.Outlined.PushPin)"
@@ -161,6 +163,10 @@
             StateHasChanged();
         }
     }
+
+    /// <summary>El editor avisa algo que no pudo hacer (por ejemplo, una imagen demasiado pesada).</summary>
+    [JSInvokable]
+    public void AlAvisar(string mensaje) => Snackbar.Add(mensaje, Severity.Warning);
 
     /// <summary>Quill avisa cada cambio con el documento nuevo y su texto plano.</summary>
     [JSInvokable]
@@ -300,7 +306,7 @@
         _timer?.Dispose();
         _timer = null;
         await Svc.GuardarAsync(Copia(_n)!);
-        _existe = !string.IsNullOrWhiteSpace(_n.Titulo) || !string.IsNullOrWhiteSpace(_n.Cuerpo);
+        _existe = !string.IsNullOrWhiteSpace(_n.Titulo) || !string.IsNullOrWhiteSpace(_n.Cuerpo) || DocumentoNota.TieneImagen(_n.Formato);
         StateHasChanged();
     }
 
@@ -332,14 +338,14 @@
 
     private async Task BorrarAsync()
     {
-        var nombre = string.IsNullOrWhiteSpace(_n!.Titulo) ? "esta nota" : _n.Titulo.Trim();
-        var ok = await Dialogos.ShowMessageBoxAsync("Borrar nota", $"Se va a borrar «{nombre}». No se puede deshacer.",
-            yesText: "Borrar", cancelText: "Cancelar");
-        if (ok != true) return;
+        // Sin confirmación: abajo aparece «Deshacer» durante unos segundos (con lo último escrito).
+        var nombre = string.IsNullOrWhiteSpace(_n!.Titulo) ? "la nota" : $"«{_n.Titulo.Trim()}»";
+        var copia = _n;
         _pendiente = false;
         _timer?.Dispose();
         await Svc.BorrarAsync(_n.Id);
         MudDialog.Close();
+        Acordate.Components.Deshacer.Ofrecer(Snackbar, $"Se borró {nombre}", () => Svc.RestaurarAsync(copia));
     }
 
     /// <summary>Cerrar con la X, Escape o click afuera también guarda lo último escrito.</summary>

@@ -37,4 +37,15 @@ public class CardRecordatorioTests : MudBunitContext
 
         Assert.Empty(RenderCard(r).FindAll("[data-test=progreso-checklist]"));
     }
+
+    [Fact]
+    public async Task Card_Con12Horas_MuestraAmPm()
+    {
+        await Services.GetRequiredService<ConfiguracionService>().ActualizarAsync(c => c with { Formato24h = false });
+        var r = RecordatorioFactory.Crear(TipoRecordatorio.Importante, "Cena", Ahora);
+        r.Fecha = DateOnly.FromDateTime(Ahora);
+        r.Hora = new TimeOnly(18, 0);
+
+        Assert.Contains("6:00 p. m.", RenderCard(r).Markup);
+    }
 }

@@ -1,14 +1,15 @@
 @using Acordate.Services
 <section class="grilla-racha">
     <h3 data-test="racha-resumen">Racha actual: @_racha.Actual · Mejor: @_racha.Mejor</h3>
-    <div class="dias" data-test="grilla-racha" role="img" aria-label="Últimas 4 semanas">
+    <div class="dias" data-test="grilla-racha" role="group" aria-label="Últimas 4 semanas">
         @foreach (var n in new[] { "L", "M", "M", "J", "V", "S", "D" })
         {
-            <span class="encabezado">@n</span>
+            <span class="encabezado" aria-hidden="true">@n</span>
         }
         @foreach (var (dia, estado) in _dias)
         {
-            <span class="dia @Clase(estado)" data-dia="@dia.ToString("yyyy-MM-dd")" title="@dia.ToString("dd/MM") · @Texto(estado)"></span>
+            var texto = $"{dia:dd/MM} · {Texto(estado)}";
+            <span class="dia @Clase(estado)" data-dia="@dia.ToString("yyyy-MM-dd")" role="img" aria-label="@texto" title="@texto"></span>
         }
     </div>
 </section>

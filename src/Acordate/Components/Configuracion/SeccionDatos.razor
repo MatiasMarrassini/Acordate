@@ -10,6 +10,7 @@
 @inject IJSRuntime JS
 @inject IDialogService Dialogos
 @inject ISnackbar Snackbar
+@inject IServiceProvider Servicios
 
 <h2 class="seccion-titulo">Datos</h2>
 
@@ -27,6 +28,13 @@
     </label>
 </div>
 <p class="ayuda">El backup guarda todos tus recordatorios, notas y configuración en un archivo JSON.</p>
+
+<p class="etiqueta" style="margin-top:24px">Calendario</p>
+<button type="button" class="opcion" data-test="exportar-ics" @onclick="ExportarIcsAsync">
+    <MudIcon Icon="@Icons.Material.Outlined.EventNote" />
+    <span>Exportar calendario (.ics)</span>
+</button>
+<p class="ayuda">Para importar tus recordatorios con fecha en otro calendario (Outlook, Apple, Google). Las rutinas van como eventos que se repiten; los eventos traídos de Google no van.</p>
 
 <p class="etiqueta" style="margin-top:24px">Archivo</p>
 <a class="opcion" href="recordatorios?vista=archivo" data-test="ir-archivo" style="display:inline-flex; text-decoration:none">
@@ -51,6 +59,15 @@
         var modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./js/acordate-util.js");
         await modulo.InvokeVoidAsync("descargarArchivo", nombre, json);
         Snackbar.Add("Backup exportado", Severity.Success);
+    }
+
+    private async Task ExportarIcsAsync()
+    {
+        var ics = ExportarIcs.Generar(await Recordatorios.ObtenerTodosAsync(), Tiempo.GetUtcNow().UtcDateTime);
+        var nombre = $"acordate-calendario-{Tiempo.GetLocalNow():yyyy-MM-dd}.ics";
+        var modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./js/acordate-util.js");
+        await modulo.InvokeVoidAsync("descargarArchivo", nombre, ics, "text/calendar");
+        Snackbar.Add("Calendario exportado", Severity.Success);
     }
 
     private const string ErrorGuardado = "No se pudieron guardar los datos en el navegador. Probá de nuevo.";
@@ -105,7 +122,8 @@
     {
         var primero = await Dialogos.ShowMessageBoxAsync(
             "Borrar todo",
-            "Se van a borrar todos tus recordatorios, notas y configuración. Esto no se puede deshacer.",
+            "Se van a borrar todos tus recordatorios, notas, avisos pospuestos y configuración, y se desconectan Google y la IA en este navegador. " +
+            "Los eventos que ya están en tu calendario «Acordate» de Google no se tocan. Esto no se puede deshacer.",
             yesText: "Continuar", cancelText: "Cancelar");
         if (primero != true) return;
 
@@ -117,6 +135,9 @@
 
         try
         {
+            // Google y los avisos son opcionales (en las pruebas pueden no estar registrados).
+            if (Servicios.GetService<Acordate.Services.Google.GoogleCalendarService>() is { } google) await google.DesconectarAsync();
+            if (Servicios.GetService<NotificacionesService>() is { } avisos) await avisos.OlvidarPospuestosAsync();
             await Recordatorios.ReemplazarTodosAsync([]);
             await Notas.ReemplazarTodosAsync([]);
             await Cfg.ReemplazarAsync(new Acordate.Models.Configuracion());

@@ -56,7 +56,7 @@ public sealed class NotificacionesService(
         var todos = await repo.ObtenerTodosAsync();
         var avisos = CalculadorAvisos.Calcular(todos, desde, ahora, cfg.Actual, estado.Avisados);
         if (google is not null && cfg.Actual.AvisarEventosGoogle)
-            avisos = [.. avisos.Concat(CalculadorAvisos.CalcularExternos(await google.EventosAsync(), desde, ahora, estado.Avisados)).OrderBy(a => a.Momento)];
+            avisos = [.. avisos.Concat(CalculadorAvisos.CalcularExternos(await google.EventosAsync(), desde, ahora, estado.Avisados, !cfg.Actual.Formato24h)).OrderBy(a => a.Momento)];
         avisos = [.. avisos.Concat(PospuestosVencidos(estado, todos, ahora)).OrderBy(a => a.Momento)];
 
         if (avisos.Count > 0)
@@ -102,9 +102,11 @@ public sealed class NotificacionesService(
             : r.Estado != EstadoTablero.Finalizado);
 
     /// <summary>Saca el aviso del panel y lo vuelve a avisar más tarde. No cambia el recordatorio.</summary>
-    public async Task PosponerAsync(string clave, Posponer cuanto)
+    public Task PosponerAsync(string clave, Posponer cuanto) =>
+        _enPantalla.FirstOrDefault(a => a.Clave == clave) is { } a ? PosponerAsync(a, cuanto) : Task.CompletedTask;
+
+    private async Task PosponerAsync(Aviso a, Posponer cuanto)
     {
-        if (_enPantalla.FirstOrDefault(a => a.Clave == clave) is not { } a) return;
 
         var ahora = tiempo.GetLocalNow().DateTime;
         var momento = cuanto switch
@@ -123,7 +125,7 @@ public sealed class NotificacionesService(
         }
         finally { _estadoOcupado.Release(); }
 
-        _enPantalla.Remove(a);
+        _enPantalla.RemoveAll(e => e.Clave == a.Clave);
         Cambio?.Invoke();
     }
 
@@ -135,12 +137,12 @@ public sealed class NotificacionesService(
         foreach (var a in avisos.Except(atrasados))
             await notificador.MostrarAsync(
                 a.Externo ? $"📅 Acordate: {a.Titulo}" : $"{PresentacionRecordatorio.Marca(a.Importancia)} Acordate: {a.Titulo}",
-                a.Detalle, a.Clave, a.Externo ? null : a.RecordatorioId);
+                a.Detalle, a.Clave, Destino(a), System.Text.Json.JsonSerializer.Serialize(a));
 
         if (atrasados.Count > 0)
             await notificador.MostrarAsync(
                 $"Acordate: te perdiste {atrasados.Count} {(atrasados.Count == 1 ? "aviso" : "avisos")}",
-                CuerpoResumen(atrasados), "resumen", null);
+                CuerpoResumen(atrasados), "resumen", "recordatorios");
     }
 
     private static string CuerpoResumen(List<Aviso> atrasados)
@@ -164,7 +166,45 @@ public sealed class NotificacionesService(
         Cambio?.Invoke();
     }
 
+    /// <summary>«10 min» o «1 hora» tocados en la notificación de Windows (tanda E3, punto 18).</summary>
+    /// Si el aviso ya no está en el panel (se recargó la app o se descartó), se usa lo que trajo la notificación.
+    public Task PosponerDesdeNotificacionAsync(string clave, int minutos, string? datos = null)
+    {
+        Posponer? cuanto = minutos switch { 10 => Posponer.Minutos10, 60 => Posponer.Hora1, _ => null };
+        if (cuanto is not { } c) return Task.CompletedTask;
+        var aviso = _enPantalla.FirstOrDefault(a => a.Clave == clave) ?? Leer(datos);
+        return aviso is not null && aviso.Clave == clave ? PosponerAsync(aviso, c) : Task.CompletedTask;
+    }
+
+    private static Aviso? Leer(string? datos)
+    {
+        if (string.IsNullOrEmpty(datos)) return null;
+        try { return System.Text.Json.JsonSerializer.Deserialize<Aviso>(datos); }
+        catch (System.Text.Json.JsonException) { return null; }
+    }
+
+    public Task EscucharNotificacionesAsync() => notificador.EscucharAccionesAsync(PosponerDesdeNotificacionAsync);
+
     public Task ProbarAsync() =>
         // Un tag nuevo cada vez: con el mismo, el navegador reemplaza la anterior sin volver a mostrarla.
-        notificador.MostrarAsync("Acordate: notificación de prueba", "Si ves esto, los avisos funcionan.", $"prueba-{Guid.NewGuid():N}", null);
+        notificador.MostrarAsync("Acordate: notificación de prueba", "Si ves esto, los avisos funcionan.", $"prueba-{Guid.NewGuid():N}", "recordatorios");
+
+    /// <summary>Adónde lleva tocar la notificación: el recordatorio, o el Calendario en el día del evento de Google.</summary>
+    private static string Destino(Aviso a) =>
+        a.Externo ? $"calendario?dia={a.Ocurrencia:yyyy-MM-dd}" : $"recordatorios?abrir={a.RecordatorioId}";
+
+    /// <summary>«Borrar todos los datos»: los pospuestos y lo que hay en pantalla se olvidan.</summary>
+    public async Task OlvidarPospuestosAsync()
+    {
+        await _estadoOcupado.WaitAsync();
+        try
+        {
+            var estado = await almacen.CargarAsync();
+            estado.Pospuestos.Clear();
+            await almacen.GuardarAsync(estado);
+        }
+        finally { _estadoOcupado.Release(); }
+        _enPantalla.Clear();
+        Cambio?.Invoke();
+    }
 }

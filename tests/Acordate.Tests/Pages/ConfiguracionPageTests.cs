@@ -27,13 +27,13 @@ public class ConfiguracionPageTests : MudBunitContext
     }
 
     [Fact]
-    public void MuestraLasSieteCategoriasEnOrden()
+    public void MuestraLasCategoriasEnOrden()
     {
         var cut = Render<ConfiguracionPage>();
 
         var claves = cut.FindAll("[data-test^=cat-]").Select(e => e.GetAttribute("data-test")).ToList();
 
-        Assert.Equal(["cat-general", "cat-pestanas", "cat-diseno", "cat-etiquetas", "cat-notificaciones", "cat-integraciones", "cat-ia", "cat-datos"], claves);
+        Assert.Equal(["cat-general", "cat-pestanas", "cat-diseno", "cat-etiquetas", "cat-plantillas", "cat-notificaciones", "cat-integraciones", "cat-ia", "cat-datos"], claves);
     }
 
     [Fact]
@@ -427,5 +427,34 @@ public class ConfiguracionPageTests : MudBunitContext
 
         cut.WaitForAssertion(() => Assert.True(Ia.UsoCargaRapida));
         Assert.True(Ia.UsoMejorarNotas);
+    }
+
+    [Fact]
+    public void FormatoDeHora_12GuardaYVolverA24()
+    {
+        var cut = Render<ConfiguracionPage>();
+
+        cut.Find("[data-test=formato-12]").Click();
+        Assert.False(_cfg.Actual.Formato24h);
+
+        cut.Find("[data-test=formato-24]").Click();
+        Assert.True(_cfg.Actual.Formato24h);
+    }
+
+    [Fact]
+    public void Pestanas_OcultarYReordenar()
+    {
+        var cut = Render<ConfiguracionPage>();
+        cut.Find("[data-test=cat-pestanas]").Click();
+
+        Assert.True(cut.Find("input[data-test=mostrar-inicio]").HasAttribute("disabled"));
+        cut.Find("input[data-test=mostrar-calendario]").Change(false);
+        Assert.Equal(["calendario"], _cfg.Actual.PestanasOcultas);
+
+        cut.Find("[data-test=bajar-recordatorios]").Click();
+        Assert.Equal(["inicio", "calendario", "notas", "recordatorios", "etiquetas", "hoy"], _cfg.Actual.OrdenPestanas);
+
+        cut.Find("input[data-test=mostrar-calendario]").Change(true);
+        Assert.Empty(_cfg.Actual.PestanasOcultas);
     }
 }

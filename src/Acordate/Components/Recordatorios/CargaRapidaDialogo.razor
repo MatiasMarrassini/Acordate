@@ -1,3 +1,4 @@
+@inject IServiceProvider ServiciosHora
 @using Acordate.Models
 @using Acordate.Services
 @using Acordate.Services.Ia
@@ -7,6 +8,7 @@
 @inject EtiquetasService Etiquetas
 @inject IDialogService Dialogos
 @inject TimeProvider Tiempo
+@inject ConfiguracionService Cfg
 
 <MudDialog>
     <DialogContent>
@@ -27,7 +29,7 @@
                 <span class="chip">@TextoTipo(Carga.Tipo)</span>
                 @if (Carga.Fecha is not null || Carga.Hora is not null)
                 {
-                    <span class="chip">@PresentacionRecordatorio.TextoFecha(Carga.Fecha, Carga.Hora, Hoy)</span>
+                    <span class="chip">@PresentacionRecordatorio.TextoFecha(Carga.Fecha, Carga.Hora, Hoy, Carga.HoraFin, PresentacionRecordatorio.Doce(ServiciosHora))</span>
                 }
                 @if (Carga.Repeticion is { } rep)
                 {
@@ -63,6 +65,16 @@
             <MudMenuItem data-test="mas-evento" Icon="@Icons.Material.Outlined.CalendarMonth" OnClick="EventoAsync">Nuevo evento en el calendario</MudMenuItem>
             <MudMenuItem data-test="mas-recordatorio" Icon="@Icons.Material.Outlined.ViewKanban" OnClick="RecordatorioAsync">Nuevo recordatorio</MudMenuItem>
             <MudMenuItem data-test="mas-nota" Icon="@Icons.Material.Outlined.StickyNote2" OnClick="NotaAsync">Nueva nota</MudMenuItem>
+            @if (Cfg.Actual.Plantillas.Count > 0)
+            {
+                @* Tanda E4, punto 23. *@
+                <MudDivider />
+                @foreach (var p in Cfg.Actual.Plantillas)
+                {
+                    var plantilla = p;
+                    <MudMenuItem data-test="@($"plantilla-{p.Nombre}")" Icon="@Icons.Material.Outlined.ContentCopy" OnClick="() => DesdePlantillaAsync(plantilla)">Desde plantilla: @p.Nombre</MudMenuItem>
+                }
+            }
         </MudMenu>
         <MudButton Color="Color.Primary" Variant="Variant.Filled" data-test="crear-rapido" OnClick="CrearAsync">Crear</MudButton>
     </DialogActions>
@@ -112,8 +124,14 @@
                 _errorIa = RespuestasIa.Invalida;
                 return;
             }
+            // Los #tags no van en el título (la IA a veces los devuelve igual).
+            carga = carga with { Titulo = SinTags(carga.Titulo) };
+            // Si el intérprete propio entendió una repetición («todos los lunes…»), sigue siendo una rutina:
+            // la IA aporta el título y la hora.
+            if (Propia.Repeticion is { } repeticion)
+                carga = carga with { Repeticion = repeticion, Tipo = TipoRecordatorio.Rutina, Fecha = null, Hora = carga.Hora ?? Propia.Hora };
             // Una hora sin día, como en el intérprete propio: hoy, o mañana si esa hora ya pasó.
-            if (carga is { Fecha: null, Hora: { } h })
+            else if (carga is { Fecha: null, Hora: { } h })
             {
                 var ahora = TimeOnly.FromDateTime(Tiempo.GetLocalNow().DateTime);
                 carga = carga with { Fecha = h < ahora ? Hoy.AddDays(1) : Hoy, Tipo = TipoRecordatorio.Importante };
@@ -145,10 +163,17 @@
         if (e.Key == "Enter") await CrearAsync();
     }
 
+    private static string SinTags(string titulo) =>
+        string.Join(' ', titulo.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(p => !p.StartsWith('#')));
+
+    // Un doble Enter mientras se guarda no crea dos: el segundo no hace nada.
+    private bool _creando;
+
     private async Task CrearAsync()
     {
         var carga = Carga;
-        if (carga.Titulo.Length == 0) return;
+        if (carga.Titulo.Length == 0 || _creando) return;
+        _creando = true;
         await Svc.CrearDesdeCargaAsync(carga, etiquetas: await Etiquetas.ResolverAsync(carga.Etiquetas));
         MudDialog.Close(DialogResult.Ok(true));
     }
@@ -159,7 +184,15 @@
         var c = Carga;
         var etiquetas = await Etiquetas.ResolverAsync(c.Etiquetas);
         MudDialog.Cancel();
-        await AbrirRecordatorio.NuevoAsync(Dialogos, c.Tipo, c.Fecha, c.Hora, TituloONull(c), c.Repeticion, c.Importancia, etiquetas);
+        await AbrirRecordatorio.NuevoAsync(Dialogos, c.Tipo, c.Fecha, c.Hora, TituloONull(c), c.Repeticion, c.Importancia, etiquetas, c.HoraFin);
+    }
+
+    // La plantilla manda; lo que se escribió aporta la fecha y la hora, si las tiene.
+    private async Task DesdePlantillaAsync(Plantilla p)
+    {
+        var c = Carga;
+        MudDialog.Cancel();
+        await AbrirRecordatorio.NuevoAsync(Dialogos, p.Tipo, c.Fecha, p.Hora is null ? c.Hora : null, plantilla: p);
     }
 
     // Como crear desde el Calendario: un Importante con fecha (hoy si no se dijo otra).
@@ -168,7 +201,7 @@
         var c = Carga;
         var etiquetas = await Etiquetas.ResolverAsync(c.Etiquetas);
         MudDialog.Cancel();
-        await AbrirRecordatorio.NuevoAsync(Dialogos, TipoRecordatorio.Importante, c.Fecha ?? Hoy, c.Hora, TituloONull(c), null, c.Importancia, etiquetas);
+        await AbrirRecordatorio.NuevoAsync(Dialogos, TipoRecordatorio.Importante, c.Fecha ?? Hoy, c.Hora, TituloONull(c), null, c.Importancia, etiquetas, c.HoraFin);
     }
 
     // Una nota no tiene fecha: se lleva el texto tal cual se escribió.
@@ -181,10 +214,5 @@
 
     private static string? TituloONull(CargaRapida c) => c.Titulo.Length > 0 ? c.Titulo : null;
 
-    private static string TextoTipo(TipoRecordatorio t) => t switch
-    {
-        TipoRecordatorio.Rutina => "Rutina",
-        TipoRecordatorio.Importante => "Importante",
-        _ => "General",
-    };
+    private static string TextoTipo(TipoRecordatorio t) => PresentacionRecordatorio.TextoTipo(t);
 }

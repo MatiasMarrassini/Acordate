@@ -1,0 +1,95 @@
+@using Acordate.Services
+@* Dibuja las líneas de una nota o de una descripción con formato (tanda B y E4). Nunca usa HTML crudo. *@
+@{ var numero = 0; var i = 0; }
+@foreach (var linea in Lineas)
+{
+    var indice = i++;
+    numero = linea.Tipo == TipoLinea.Numerada ? numero + 1 : 0;
+    switch (linea.Tipo)
+    {
+        case TipoLinea.Titulo:
+            <div class="linea-titulo">@Tramos(linea)</div>
+            break;
+        case TipoLinea.Subtitulo:
+            <div class="linea-subtitulo">@Tramos(linea)</div>
+            break;
+        case TipoLinea.Vineta:
+            <div class="vineta">@Tramos(linea)</div>
+            break;
+        case TipoLinea.Numerada:
+            <div class="numerada" data-n="@numero">@Tramos(linea)</div>
+            break;
+        case TipoLinea.Tildable:
+            <div class="tildable @(linea.Tildada ? "tildada" : "")">
+                @if (AlTildar.HasDelegate)
+                {
+                    <button type="button" class="tilde" role="checkbox" aria-checked="@(linea.Tildada ? "true" : "false")"
+                            aria-label="@linea.Texto" data-test="tilde-@indice"
+                            @onclick="() => AlTildar.InvokeAsync(indice)" @onclick:stopPropagation="true">
+                        <MudIcon Icon="@(linea.Tildada ? Icons.Material.Filled.CheckBox : Icons.Material.Outlined.CheckBoxOutlineBlank)" Size="Size.Small" />
+                    </button>
+                }
+                else
+                {
+                    <MudIcon Icon="@(linea.Tildada ? Icons.Material.Filled.CheckBox : Icons.Material.Outlined.CheckBoxOutlineBlank)" Size="Size.Small" />
+                }
+                <span>@Tramos(linea)</span>
+            </div>
+            break;
+        default:
+            if (linea.Tramos.Count == 0)
+            {
+                <div class="vacia"></div>
+            }
+            else
+            {
+                <div>@Tramos(linea)</div>
+            }
+            break;
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<LineaNota> Lineas { get; set; } = [];
+    [Parameter] public EventCallback<int> AlTildar { get; set; }
+
+    // El texto nunca va como HTML: cada tramo se arma con elementos y el texto escapado.
+    private static RenderFragment Tramos(LineaNota linea) => b =>
+    {
+        foreach (var t in linea.Tramos)
+        {
+            if (t.Imagen is not null)
+            {
+                b.OpenElement(0, "img");
+                b.AddAttribute(1, "src", t.Imagen);
+                b.AddAttribute(2, "alt", "Imagen");
+                b.AddAttribute(3, "class", "imagen-nota");
+                b.AddAttribute(4, "loading", "lazy");
+                b.CloseElement();
+                continue;
+            }
+            var etiquetas = new List<string>();
+            if (t.Enlace is not null) etiquetas.Add("a");
+            if (t.Color is not null) etiquetas.Add("span");
+            if (t.Negrita) etiquetas.Add("strong");
+            if (t.Cursiva) etiquetas.Add("em");
+            if (t.Subrayado) etiquetas.Add("u");
+            if (t.Tachado) etiquetas.Add("s");
+            foreach (var e in etiquetas)
+            {
+                b.OpenElement(10, e);
+                if (e == "a")
+                {
+                    b.AddAttribute(11, "href", t.Enlace);
+                    b.AddAttribute(12, "target", "_blank");
+                    b.AddAttribute(13, "rel", "noopener noreferrer");
+                    b.AddEventStopPropagationAttribute(14, "onclick", true);
+                }
+                // El color ya se validó contra la paleta: no puede traer otra cosa.
+                if (e == "span") b.AddAttribute(15, "style", $"color:{t.Color}");
+            }
+            b.AddContent(20, t.Texto);
+            foreach (var _ in etiquetas) b.CloseElement();
+        }
+    };
+}

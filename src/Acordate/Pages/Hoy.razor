@@ -1,0 +1,99 @@
+@page "/hoy"
+@using Acordate.Components.Calendario
+@using Acordate.Components.Inicio
+@using Acordate.Components.Recordatorios
+@implements IDisposable
+@inject RecordatoriosService Svc
+@inject IDialogService Dialogos
+@inject TimeProvider Tiempo
+@inject IServiceProvider Servicios
+
+<PageTitle>Hoy · Acordate</PageTitle>
+
+@* Una columna angosta con todo lo de hoy, para tener al costado (tanda E3, punto 21). *@
+<div class="hoy">
+    <h1 class="titulo-pagina">Hoy <span class="fecha">@Dia.ToString("dddd d 'de' MMMM", new System.Globalization.CultureInfo("es-AR"))</span></h1>
+
+    @{ var a = AgendaHoy.Armar(_activos, Dia); var externos = ExternosDeHoy; }
+    @if (a.Vacia && externos.Count == 0)
+    {
+        <div class="ac-panel vacio">No tenés nada para hoy. 🎉</div>
+    }
+    @Seccion("Atrasado", "hoy-atrasados", a.Atrasados)
+    @Seccion("Con hora", "hoy-con-hora", a.ConHora)
+    @Seccion("Todo el día", "hoy-todo-el-dia", a.TodoElDia)
+    @if (a.Rutinas.Count > 0)
+    {
+        <PanelRutinaHoy Recordatorios="_activos" Hoy="Dia" AlAbrir="AbrirAsync" />
+    }
+    @if (externos.Count > 0)
+    {
+        <section class="seccion" data-test="hoy-google">
+            <h2>Google Calendar</h2>
+            @foreach (var e in externos)
+            {
+                var ev = e;
+                <button type="button" class="externo" @onclick="() => AbrirExternoAsync(ev)">
+                    <span class="punto" style="background:@(e.Color ?? "var(--ac-texto2)")"></span>
+                    <span>@(e.TodoElDia ? "Todo el día" : PresentacionRecordatorio.Hora(e.Inicio, PresentacionRecordatorio.Doce(Servicios)))</span>
+                    <span class="titulo">@e.Titulo</span>
+                </button>
+            }
+        </section>
+    }
+</div>
+
+@code {
+    private IReadOnlyList<Recordatorio> _activos = [];
+    private IReadOnlyList<EventoExterno> _externos = [];
+    private ITimer? _reloj;
+
+    private DateOnly Dia => DateOnly.FromDateTime(Tiempo.GetLocalNow().DateTime);
+
+    private Acordate.Services.Google.GoogleCalendarService? Google => Servicios.GetService<Acordate.Services.Google.GoogleCalendarService>();
+
+    private IReadOnlyList<EventoExterno> ExternosDeHoy =>
+        AgendaInicio.ExternosPorDia(_externos, Dia, Dia).TryGetValue(Dia, out var l) ? l.OrderBy(e => !e.TodoElDia).ThenBy(e => e.Inicio).ToList() : [];
+
+    private RenderFragment Seccion(string titulo, string dataTest, IReadOnlyList<Recordatorio> lista) => @<text>
+        @if (lista.Count > 0)
+        {
+            <section class="seccion" data-test="@dataTest">
+                <h2>@titulo</h2>
+                <div class="cards">
+                    @foreach (var r in lista)
+                    {
+                        var id = r.Id;
+                        <CardRecordatorio @key="id" Recordatorio="r" Hoy="Dia" AlClick="() => AbrirAsync(id)" />
+                    }
+                </div>
+            </section>
+        }
+    </text>;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Svc.Cambio += Recargar;
+        if (Google is { } g) g.Cambio += RecargarExternos;
+        // A medianoche cambia el día.
+        _reloj = Tiempo.CreateTimer(_ => InvokeAsync(StateHasChanged), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
+        _activos = await Svc.ObtenerActivosAsync();
+        if (Google is { } google) _externos = await google.EventosAsync();
+    }
+
+    private Task AbrirAsync(Guid id) => AbrirRecordatorio.EditarAsync(Dialogos, id);
+
+    private Task AbrirExternoAsync(EventoExterno e) =>
+        AbrirEventoGoogle.MostrarAsync(Dialogos, e, Google?.Calendarios.FirstOrDefault(c => c.Id == e.CalendarioId)?.Nombre, Dia);
+
+    private void Recargar() => InvokeAsync(async () => { _activos = await Svc.ObtenerActivosAsync(); StateHasChanged(); });
+
+    private void RecargarExternos() => InvokeAsync(async () => { if (Google is { } g) _externos = await g.EventosAsync(); StateHasChanged(); });
+
+    public void Dispose()
+    {
+        Svc.Cambio -= Recargar;
+        if (Google is { } g) g.Cambio -= RecargarExternos;
+        _reloj?.Dispose();
+    }
+}

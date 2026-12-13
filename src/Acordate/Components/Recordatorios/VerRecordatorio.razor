@@ -1,3 +1,5 @@
+@inject ISnackbar Snackbar
+@inject IServiceProvider ServiciosHora
 @* Vista de lectura de un recordatorio: lo que se quiere ver al abrirlo. Editar y borrar son acciones aparte. *@
 @using Acordate.Services
 @implements IDisposable
@@ -26,14 +28,16 @@
 
                 @if (!string.IsNullOrWhiteSpace(_r.Descripcion))
                 {
-                    <p class="descripcion" data-test="ver-descripcion">@_r.Descripcion</p>
+                    <div class="descripcion" data-test="ver-descripcion">
+                        <Acordate.Components.Documento.CuerpoDocumento Lineas="DocumentoNota.LeerFormato(_r.DescripcionFormato, _r.Descripcion)" />
+                    </div>
                 }
 
                 <ul class="datos">
                     <li><MudIcon Icon="@Icons.Material.Outlined.Event" Size="Size.Small" />
-                        @PresentacionRecordatorio.ResumenCuando(_r.Fecha, _r.Hora, Hoy, _r.HoraFin) · @PresentacionRecordatorio.TextoRepeticion(_r.Repeticion)</li>
+                        @PresentacionRecordatorio.ResumenCuando(_r.Fecha, _r.Hora, Hoy, _r.HoraFin, _r.Tipo == TipoRecordatorio.Rutina, PresentacionRecordatorio.Doce(ServiciosHora), _r.FechaFin) · @PresentacionRecordatorio.TextoRepeticion(_r.Repeticion, _r.Fecha)</li>
                     <li><MudIcon Icon="@Icons.Material.Outlined.Notifications" Size="Size.Small" />
-                        @PresentacionRecordatorio.ResumenAvisos(_r.Notificar, _r.AvisoAnticipado, GoogleVisible && _r.EnviarAGoogle) · @_r.Tipo</li>
+                        @PresentacionRecordatorio.ResumenAvisos(_r.Notificar, _r.AvisoAnticipado, GoogleVisible && PresentacionRecordatorio.SeMandaAGoogle(_r)) · @_r.Tipo</li>
                 </ul>
 
                 @if (_r.Etiquetas.Count > 0)
@@ -63,6 +67,7 @@
                 @if (_r.Tipo == TipoRecordatorio.Rutina)
                 {
                     <GrillaRacha Rutina="_r" Hoy="Hoy" />
+                    <p class="resumen-rutina" data-test="resumen-rutina">@Rachas.TextoResumen(Rachas.Resumen(_r, Hoy))</p>
                 }
 
                 <section class="historial">
@@ -87,7 +92,9 @@
         }
     </DialogContent>
     <DialogActions>
-        <MudButton Color="Color.Error" data-test="borrar" OnClick="BorrarAsync" Class="mr-auto">Borrar</MudButton>
+        <MudButton Color="Color.Error" data-test="borrar" OnClick="BorrarAsync">Borrar</MudButton>
+        <MudButton data-test="guardar-plantilla" OnClick="GuardarPlantillaAsync" Class="mr-auto"
+                   StartIcon="@Icons.Material.Outlined.ContentCopy">Guardar como plantilla</MudButton>
         <MudButton data-test="cerrar" OnClick="() => MudDialog.Cancel()">Cerrar</MudButton>
         <MudButton Color="Color.Primary" Variant="Variant.Filled" data-test="editar" OnClick="Editar">Editar</MudButton>
     </DialogActions>
@@ -141,17 +148,23 @@
         _r = await Svc.ObtenerAsync(Id) ?? _r;
     }
 
+    // Sin confirmación: abajo aparece «Deshacer» durante unos segundos.
     private async Task BorrarAsync()
     {
-        if (_r is null) return;
-        var google = _r.GoogleEventId is not null ? " También se borra de Google Calendar." : "";
-        var confirmado = await Dialogos.ShowMessageBoxAsync("Borrar recordatorio",
-            $"¿Borrar «{_r.Titulo}»? No se puede deshacer.{google}", yesText: "Borrar", cancelText: "Cancelar");
-        if (confirmado != true) return;
-
+        if (await Svc.ObtenerAsync(Id) is not { } copia) return;
         await Svc.BorrarDefinitivoAsync(Id);
         MudDialog.Close(DialogResult.Ok("borrado"));
+        Acordate.Components.Deshacer.Ofrecer(Snackbar, $"Se borró «{copia.Titulo}»", () => Svc.RestaurarAsync(copia));
     }
 
     public void Dispose() => Svc.Cambio -= AlCambiar;
+
+    // Tanda E4, punto 23: se guarda con el título como nombre; se renombra en Configuración → Plantillas.
+    private async Task GuardarPlantillaAsync()
+    {
+        if (_r is null || ServiciosHora.GetService<ConfiguracionService>() is not { } cfg) return;
+        var p = Plantillas.Desde(_r, _r.Titulo);
+        await cfg.ActualizarAsync(c => c with { Plantillas = [.. c.Plantillas, p] });
+        Snackbar.Add($"Plantilla guardada: «{p.Nombre}». La podés renombrar en Configuración → Plantillas.", Severity.Success);
+    }
 }

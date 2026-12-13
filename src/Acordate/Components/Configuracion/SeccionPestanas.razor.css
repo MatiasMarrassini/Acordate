@@ -1,0 +1,8 @@
+.pestanas { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 4px; max-width: 360px; }
+.pestanas li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border-radius: 6px; background: var(--ac-card); }
+.pestanas li.oculta { opacity: .55; }
+.pestanas label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.mover { display: flex; gap: 4px; }
+.mover button { font: inherit; width: 28px; height: 28px; border-radius: 6px; border: 1px solid rgba(127,127,127,.4); background: transparent; color: inherit; cursor: pointer; }
+.mover button:disabled { opacity: .35; cursor: default; }
+.separada { margin-top: 18px; }

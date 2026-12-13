@@ -7,7 +7,10 @@ namespace Acordate.Services;
 
 public enum TipoLinea { Texto, Titulo, Subtitulo, Vineta, Numerada, Tildable }
 
-public sealed record Tramo(string Texto, bool Negrita = false, bool Cursiva = false, bool Subrayado = false, bool Tachado = false, string? Enlace = null);
+/// <summary>Un pedazo de texto con su formato. <see cref="Color"/> es uno de <see cref="DocumentoNota.ColoresTexto"/>;
+/// <see cref="Imagen"/>, si está, es una imagen (data:image/…) en lugar de texto (tanda E4).</summary>
+public sealed record Tramo(string Texto, bool Negrita = false, bool Cursiva = false, bool Subrayado = false, bool Tachado = false, string? Enlace = null,
+    string? Color = null, string? Imagen = null);
 
 public sealed record LineaNota(TipoLinea Tipo, IReadOnlyList<Tramo> Tramos, bool Tildada = false)
 {
@@ -21,6 +24,17 @@ public sealed record LineaNota(TipoLinea Tipo, IReadOnlyList<Tramo> Tramos, bool
 public static partial class DocumentoNota
 {
     private static readonly string[] EsquemasSeguros = ["http:", "https:", "mailto:"];
+
+    /// <summary>Los 6 colores de texto (tanda E4): rojo, naranja, verde, azul, violeta y gris. Tienen que coincidir con acordate-editor.js.</summary>
+    public static readonly IReadOnlyList<string> ColoresTexto = ["#e53935", "#fb8c00", "#43a047", "#1e88e5", "#8e24aa", "#757575"];
+
+    /// <summary>Si el documento tiene alguna imagen válida: una nota con solo imágenes no está vacía (getText no las cuenta).</summary>
+    public static bool TieneImagen(string? formato) =>
+        formato is { } f && Ops(f) is { } ops && ops.Any(op => ImagenDe(op) is not null);
+
+    /// <summary>Una descripción de recordatorio: con formato si lo tiene; si no, el texto como en una nota vieja.</summary>
+    public static IReadOnlyList<LineaNota> LeerFormato(string? formato, string? textoPlano) =>
+        formato is { } f && Ops(f) is { } ops ? LeerDelta(ops) : LeerTextoViejo(textoPlano);
 
     public static IReadOnlyList<LineaNota> Leer(Nota n)
     {
@@ -97,7 +111,12 @@ public static partial class DocumentoNota
         var tramos = new List<Tramo>();
         foreach (var op in ops)
         {
-            if (Insert(op) is not { } texto) continue;   // imágenes y otros embeds: se ignoran
+            if (Insert(op) is not { } texto)
+            {
+                // Las imágenes van como un tramo propio; otros embeds se ignoran.
+                if (ImagenDe(op) is { } img) tramos.Add(new Tramo("", Imagen: img));
+                continue;
+            }
             var atributos = op!["attributes"] as JsonObject;
             var partes = texto.Split('\n');
             for (var i = 0; i < partes.Length; i++)
@@ -117,7 +136,15 @@ public static partial class DocumentoNota
     private static Tramo TramoDe(string texto, JsonObject? a) => new(
         texto,
         Negrita: Bool(a, "bold"), Cursiva: Bool(a, "italic"), Subrayado: Bool(a, "underline"), Tachado: Bool(a, "strike"),
-        Enlace: a?["link"] is JsonValue l && l.TryGetValue<string>(out var url) ? EnlaceSeguro(url) : null);
+        Enlace: a?["link"] is JsonValue l && l.TryGetValue<string>(out var url) ? EnlaceSeguro(url) : null,
+        Color: a?["color"] is JsonValue c && c.TryGetValue<string>(out var color)
+            ? ColoresTexto.FirstOrDefault(x => string.Equals(x, color.Trim(), StringComparison.OrdinalIgnoreCase)) : null);
+
+    private static readonly string[] TiposImagen = ["data:image/jpeg;base64,", "data:image/png;base64,", "data:image/webp;base64,", "data:image/gif;base64,"];
+
+    private static string? ImagenDe(JsonNode? op) =>
+        op is JsonObject o && o["insert"] is JsonObject e && e["image"] is JsonValue v && v.TryGetValue<string>(out var src)
+        && TiposImagen.Any(t => src.StartsWith(t, StringComparison.OrdinalIgnoreCase)) ? src : null;
 
     private static LineaNota LineaDe(List<Tramo> tramos, JsonObject? a)
     {

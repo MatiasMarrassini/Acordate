@@ -35,7 +35,7 @@ public sealed class NotasService(IRepositorio<Nota> repo, TimeProvider tiempo)
 
     public async Task GuardarAsync(Nota nota)
     {
-        if (string.IsNullOrWhiteSpace(nota.Titulo) && string.IsNullOrWhiteSpace(nota.Cuerpo))
+        if (string.IsNullOrWhiteSpace(nota.Titulo) && string.IsNullOrWhiteSpace(nota.Cuerpo) && !DocumentoNota.TieneImagen(nota.Formato))
         {
             // Como en Keep: vaciar una nota la elimina, y una nueva vacía nunca se guarda.
             if (await repo.ObtenerAsync(nota.Id) is null) return;
@@ -58,6 +58,13 @@ public sealed class NotasService(IRepositorio<Nota> repo, TimeProvider tiempo)
     public async Task BorrarAsync(Guid id)
     {
         await repo.BorrarAsync(id);
+        Cambio?.Invoke();
+    }
+
+    /// <summary>Deshacer un borrado: la vuelve a guardar tal cual.</summary>
+    public async Task RestaurarAsync(Nota copia)
+    {
+        await repo.GuardarAsync(copia);
         Cambio?.Invoke();
     }
 

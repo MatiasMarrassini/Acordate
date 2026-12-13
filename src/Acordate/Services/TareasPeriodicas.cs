@@ -34,8 +34,15 @@ public sealed class TareasPeriodicas(RecordatoriosService recordatorios, Notific
     public void Iniciar()
     {
         if (_timer is not null) return;
+        _ = EscucharAsync();
         _ = TickSeguroAsync();
         _timer = tiempo.CreateTimer(_ => _ = TickSeguroAsync(), null, Intervalo, Intervalo);
+    }
+
+    private async Task EscucharAsync()
+    {
+        try { await notificaciones.EscucharNotificacionesAsync(); }
+        catch (Exception e) { Console.Error.WriteLine($"Acordate: no se pudieron escuchar los botones de las notificaciones: {e}"); }
     }
 
     // Un error en un tick no puede cortar el reloj; tampoco se pisan dos ticks si uno tarda.

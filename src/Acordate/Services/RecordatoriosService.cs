@@ -69,7 +69,11 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
         var nuevo = RecordatorioFactory.Crear(carga.Tipo, titulo, Ahora);
         nuevo.AvisoAnticipado = cfg.Actual.AvisoPorDefecto;
         if (carga.Fecha is { } fecha) nuevo.Fecha = fecha;
-        if (carga.Hora is { } hora) nuevo.Hora = hora;
+        if (carga.Hora is { } hora)
+        {
+            nuevo.Hora = hora;
+            if (carga.HoraFin is { } fin && fin > hora) nuevo.HoraFin = fin;
+        }
         if (carga.Repeticion is { } repeticion) nuevo.Repeticion = repeticion;
         if (carga.Importancia is { } importancia) nuevo.Importancia = importancia;
         nuevo.Etiquetas = etiquetas?.Distinct().ToList() ?? [];
@@ -143,6 +147,10 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
             r.HoraFin = nueva.ToTimeSpan() + duracion < TimeSpan.FromDays(1) ? nueva.Add(duracion) : null;
         }
         else r.HoraFin = null;
+        // Uno de varios días se corre entero; si ahora tiene hora, deja de durar varios días.
+        r.FechaFin = hora is null && r.Fecha is { } inicio && r.FechaFin is { } ultimo && ultimo > inicio
+            ? fecha.AddDays(ultimo.DayNumber - inicio.DayNumber)
+            : null;
         r.Fecha = fecha;
         r.Hora = hora;
         await GuardarYAvisarAsync(r);
@@ -270,6 +278,18 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
             await cfg.ActualizarAsync(c => c with { EventosGoogleABorrar = [.. c.EventosGoogleABorrar, evento] });
         await repo.BorrarAsync(id);
         Cambio?.Invoke();
+    }
+
+    /// <summary>
+    /// Deshacer un borrado: lo vuelve a guardar tal cual. Si estaba en Google, su evento ya quedó anotado para borrarse,
+    /// así que vuelve sin id y se manda de nuevo en la próxima sincronización.
+    /// </summary>
+    public async Task RestaurarAsync(Recordatorio copia)
+    {
+        copia.GoogleEventId = null;
+        copia.GoogleEtag = null;
+        copia.UltimaSync = null;
+        await GuardarYAvisarAsync(copia);
     }
 
     // ---- Rutinas ----

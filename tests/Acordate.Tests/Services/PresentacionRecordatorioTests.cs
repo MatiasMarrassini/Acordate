@@ -95,4 +95,48 @@ public class PresentacionRecordatorioTests
     public void ResumenChecklist_CuentaLosHechos() =>
         Assert.Equal("1/3", PresentacionRecordatorio.ResumenChecklist(
             [new ItemChecklist { Hecho = true }, new ItemChecklist(), new ItemChecklist()]));
+
+    // ---- Tanda E1, punto 8 ----
+
+    [Fact]
+    public void TextoRepeticion_MensualSinDia_UsaElDiaDeLaFecha() =>
+        Assert.Equal("Todos los meses, el 15", PresentacionRecordatorio.TextoRepeticion(new Repeticion(FrecuenciaRepeticion.Mensual), new DateOnly(2026, 12, 15)));
+
+    [Fact]
+    public void ResumenCuando_RutinaSinHora_DiceSinHora() =>
+        Assert.Equal("Sin hora", PresentacionRecordatorio.ResumenCuando(null, null, Hoy, rutina: true));
+
+    [Theory]
+    [InlineData(TipoRecordatorio.General, null, true, false)]
+    [InlineData(TipoRecordatorio.General, "2026-12-10", true, true)]
+    [InlineData(TipoRecordatorio.Rutina, null, true, true)]
+    [InlineData(TipoRecordatorio.Importante, "2026-12-10", false, false)]
+    public void SeMandaAGoogle(TipoRecordatorio tipo, string? fecha, bool enviar, bool esperado)
+    {
+        var r = RecordatorioFactory.Crear(tipo, "X", new DateTime(2026, 12, 9));
+        r.Fecha = fecha is null ? null : DateOnly.Parse(fecha);
+        r.EnviarAGoogle = enviar;
+        Assert.Equal(esperado, PresentacionRecordatorio.SeMandaAGoogle(r));
+    }
+
+    // ---- Tanda E2, punto 10: formato de 12 horas ----
+
+    [Theory]
+    [InlineData("09:30", true, "9:30 a. m.")]
+    [InlineData("00:30", true, "12:30 a. m.")]
+    [InlineData("12:00", true, "12:00 p. m.")]
+    [InlineData("18:05", true, "6:05 p. m.")]
+    [InlineData("18:05", false, "18:05")]
+    [InlineData("09:30", false, "09:30")]
+    public void Hora_En12Y24(string hora, bool doce, string texto) =>
+        Assert.Equal(texto, PresentacionRecordatorio.Hora(TimeOnly.Parse(hora), doce));
+
+    [Fact]
+    public void TextosConHora_En12()
+    {
+        var hoy = new DateOnly(2026, 12, 9);
+        Assert.Equal("Hoy · 6:00 p. m.", PresentacionRecordatorio.TextoFecha(hoy, new TimeOnly(18, 0), hoy, doce: true));
+        Assert.Equal("6:00 p. m. – 8:00 p. m.", PresentacionRecordatorio.TextoHoras(new TimeOnly(18, 0), new TimeOnly(20, 0), doce: true));
+        Assert.Equal("A las 9:00 a. m.", PresentacionRecordatorio.ResumenCuando(null, new TimeOnly(9, 0), hoy, rutina: true, doce: true));
+    }
 }

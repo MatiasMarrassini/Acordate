@@ -9,6 +9,7 @@
 @inject IDialogService Dialogos
 @inject TimeProvider Tiempo
 @inject Acordate.Services.Google.GoogleCalendarService Google
+@inject IJSRuntime JS
 
 <PageTitle>Calendario · Acordate</PageTitle>
 
@@ -27,6 +28,8 @@
                     aria-pressed="@(_vista == VistaCalendario.Semana ? "true" : "false")" @onclick="() => _vista = VistaCalendario.Semana">Semana</button>
         </div>
         <MudSwitch T="bool" @bind-Value="_mostrarRutinas" Label="Mostrar rutinas" Color="Color.Primary" Class="interruptor" data-test="mostrar-rutinas" />
+        @* Tanda E4, punto 25: imprime la vista actual; el CSS de impresión deja solo el calendario. *@
+        <button type="button" class="vb" data-test="imprimir" title="Imprimir esta vista" @onclick="ImprimirAsync">🖨 Imprimir</button>
     </div>
 </header>
 
@@ -108,6 +111,12 @@
 
     private Task MoverEnSemanaAsync((Guid Id, DateOnly Dia, int? Franja) m) =>
         Svc.ReprogramarAsync(m.Id, m.Dia, AgendaCalendario.HoraAlSoltar(_activos.FirstOrDefault(r => r.Id == m.Id)?.Hora, m.Franja));
+
+    private async Task ImprimirAsync()
+    {
+        try { await JS.InvokeVoidAsync("print"); }
+        catch (JSException) { /* el navegador no deja imprimir: no pasa nada */ }
+    }
 
     private void Refrescar() => InvokeAsync(StateHasChanged);
 

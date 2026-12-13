@@ -1,3 +1,4 @@
+@inject IServiceProvider ServiciosHora
 @using Acordate.Components.Recordatorios
 @using Acordate.Services
 @inject RecordatoriosService Svc
@@ -16,7 +17,7 @@
             <div class="ac-card fila" data-rutina-hoy="@r.Id" @onclick="() => AlAbrir.InvokeAsync(r.Id)">
                 <input type="checkbox" aria-label="Hecha hoy" data-test="tildar-@r.Id" checked="@hecha"
                        @onclick:stopPropagation @onchange="e => Svc.MarcarRutinaAsync(r.Id, Hoy, e.Value is true)" />
-                <span class="hora">@(r.Hora?.ToString("HH:mm") ?? "—")</span>
+                <span class="hora">@(r.Hora is { } h ? PresentacionRecordatorio.Hora(h, PresentacionRecordatorio.Doce(ServiciosHora)) : "—")</span>
                 <span class="rutina-titulo @(hecha ? "hecha" : "")">@r.Titulo</span>
                 <FueguitoRacha Rutina="r" Hoy="Hoy" />
             </div>

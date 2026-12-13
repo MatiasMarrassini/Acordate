@@ -13,6 +13,7 @@ public static class RespuestasIa
     public const string Invalida = "La IA no devolvió una respuesta válida.";
     public const int MaxPasos = 10;
     public const int LargoMaximoPaso = 200;
+    public const int MaxFechas = 10;
 
     private static readonly string[] Dias = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 
@@ -23,7 +24,7 @@ public static class RespuestasIa
         $"Hoy es {Hoy(hoy)}. Convertí el texto del usuario en un recordatorio. " +
         "Respondé solo con un objeto JSON, sin texto alrededor: " +
         "{\"titulo\": string, \"fecha\": \"yyyy-MM-dd\" o null, \"hora\": \"HH:mm\" o null, \"importancia\": \"baja\"|\"media\"|\"alta\"|\"urgente\" o null}. " +
-        "El título es la tarea, corta y en castellano, sin la fecha ni la hora. Si el texto no dice un día, la fecha es null. No inventes nada.";
+        "El título es la tarea, corta y en castellano, sin la fecha ni la hora y sin palabras que empiecen con #. Si el texto no dice un día, la fecha es null. No inventes nada.";
 
     public const string InstruccionesPasos =
         "Proponé los pasos concretos para cumplir este recordatorio, en castellano rioplatense. " +
@@ -49,7 +50,10 @@ public static class RespuestasIa
         var pasos = new List<string>();
         foreach (var crudo in (respuesta ?? "").Split('\n'))
         {
-            var paso = SinVineta(crudo.Trim());
+            var linea = crudo.Trim();
+            // Cercos de código («```») e introducciones («Estos son los pasos:») no son pasos.
+            if (linea.StartsWith("```") || linea.EndsWith(':')) continue;
+            var paso = SinVineta(linea.Replace("**", "").Replace("__", ""));
             if (paso.Length is 0 or > LargoMaximoPaso || !vistos.Add(paso)) continue;
             pasos.Add(paso);
             if (pasos.Count == MaxPasos) break;
@@ -62,26 +66,35 @@ public static class RespuestasIa
         using var doc = Parsear(respuesta, '[', ']');
         if (doc?.RootElement is not { ValueKind: JsonValueKind.Array } arreglo) return [];
         var lista = new List<SugerenciaNota>();
+        var vistas = new HashSet<(string, DateOnly?)>();
         foreach (var e in arreglo.EnumerateArray())
         {
             if (e.ValueKind != JsonValueKind.Object || Texto(e, "linea") is not { } linea) continue;
-            if (Carga(e) is not { Fecha: not null } carga) continue;
+            if (Carga(e) is not { Fecha: not null } carga || !vistas.Add((linea, carga.Fecha))) continue;
             lista.Add(new SugerenciaNota(lista.Count, linea, carga));
+            if (lista.Count == MaxFechas) break;
         }
         return lista;
     }
 
     // ---- Lectura ----
 
-    /// <summary>Del primer «{» (o «[») al último «}» (o «]»): saca los ```json y el texto que la IA agregue alrededor.</summary>
+    private static readonly JsonDocumentOptions Tolerante = new() { AllowTrailingCommas = true };
+
+    /// <summary>
+    /// Desde cada «{» (o «[») hasta el último «}» (o «]»), el primero que se pueda leer: saca los ```json y el texto
+    /// que la IA agregue alrededor, aunque ese texto tenga llaves. Acepta comas finales.
+    /// </summary>
     private static JsonDocument? Parsear(string? respuesta, char abre, char cierra)
     {
         var s = respuesta ?? "";
-        var i = s.IndexOf(abre);
         var j = s.LastIndexOf(cierra);
-        if (i < 0 || j <= i) return null;
-        try { return JsonDocument.Parse(s[i..(j + 1)]); }
-        catch (JsonException) { return null; }
+        for (var i = s.IndexOf(abre); i >= 0 && i < j; i = s.IndexOf(abre, i + 1))
+        {
+            try { return JsonDocument.Parse(s[i..(j + 1)], Tolerante); }
+            catch (JsonException) { }
+        }
+        return null;
     }
 
     private static CargaRapida? Carga(JsonElement o)
@@ -89,7 +102,7 @@ public static class RespuestasIa
         var titulo = Texto(o, "titulo");
         if (titulo is null) return null;
         var fecha = DateOnly.TryParseExact(Texto(o, "fecha"), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var f) ? f : (DateOnly?)null;
-        var hora = TimeOnly.TryParseExact(Texto(o, "hora"), ["HH:mm", "H:mm"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var h) ? h : (TimeOnly?)null;
+        var hora = TimeOnly.TryParseExact(Texto(o, "hora"), ["HH:mm", "H:mm", "HH:mm:ss", "H:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var h) ? h : (TimeOnly?)null;
         var importancia = Texto(o, "importancia")?.ToLowerInvariant() switch
         {
             "baja" => Importancia.Baja,
@@ -110,7 +123,8 @@ public static class RespuestasIa
         var s = linea.TrimStart('-', '•', '*', '·', ' ', '\t');
         var k = 0;
         while (k < s.Length && char.IsDigit(s[k])) k++;
-        if (k > 0 && k < s.Length && (s[k] == '.' || s[k] == ')')) s = s[(k + 1)..];
+        // «1. Paso» o «2) Paso»; «3.5 kg» no es un número de lista.
+        if (k > 0 && k < s.Length && (s[k] == '.' || s[k] == ')') && (k + 1 == s.Length || char.IsWhiteSpace(s[k + 1]))) s = s[(k + 1)..];
         return s.Trim();
     }
 }

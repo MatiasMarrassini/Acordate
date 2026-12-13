@@ -18,9 +18,9 @@
         <span class="texto">Nuevo</span>
     </button>
 
-    @foreach (var item in NavItems.Principales)
+    @foreach (var (item, i) in NavItems.Visibles(Cfg.Actual).Select((p, i) => (p, i)))
     {
-        <NavLink class="item" href="@item.Ruta" data-seccion="@item.Ruta" title="@($"{item.Titulo} ({item.Tecla})")"
+        <NavLink class="item" href="@item.Ruta" data-seccion="@item.Ruta" title="@($"{item.Titulo} ({i + 1})")"
                  Match="@(item.Ruta == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)">
             <MudIcon Icon="@item.Icono" />
             <span class="texto">@item.Titulo</span>

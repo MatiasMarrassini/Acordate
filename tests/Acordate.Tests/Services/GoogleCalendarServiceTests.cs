@@ -271,6 +271,60 @@ public class GoogleCalendarServiceTests
         Assert.Equal(EstadoGoogle.Error, _svc.Estado);
         Assert.Equal("Google no dio permiso para escribir en tu calendario. Desconectá y volvé a conectar aceptando todos los permisos.", _svc.MensajeError);
     }
+
+    // ---- Tanda E1, punto 5: lo que se guarda mientras se sincroniza no espera 5 minutos ----
+
+    private async Task<(GoogleCalendarService Svc, RecordatoriosService Recordatorios, Recordatorio R)> ConEscrituraLentaAsync()
+    {
+        var repo = new RepositorioEnMemoria<Recordatorio>();
+        var recordatorios = new RecordatoriosService(repo, _cfg, _tiempo);
+        var svc = new GoogleCalendarService(_cliente, _cache, _cfg, _tiempo, new CalendarioAcordateSync(_cliente, repo, recordatorios, _cfg, _tiempo));
+        await svc.ConectarAsync();
+        _tiempo.Advance(TimeSpan.FromMinutes(1));
+        var r = RecordatorioFactory.Crear(TipoRecordatorio.Importante, "Banco", _tiempo.GetLocalNow().DateTime);
+        await recordatorios.CrearAsync(r);
+        _cliente.PausaEscritura = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        return (svc, recordatorios, r);
+    }
+
+    [Fact]
+    public async Task CambioDuranteLaSincronizacion_SeMandaALos3Segundos()
+    {
+        var (svc, recordatorios, r) = await ConEscrituraLentaAsync();
+        var sync = svc.SincronizarAsync();
+
+        _tiempo.Advance(TimeSpan.FromSeconds(1));
+        var editado = (await recordatorios.ObtenerAsync(r.Id))!;
+        editado.Titulo = "Banco Nación";
+        await recordatorios.GuardarAsync(editado);
+        svc.SolicitarSincronizacion();
+        _cliente.PausaEscritura!.SetResult();
+        await sync;
+        _cliente.PausaEscritura = null;
+        Assert.Equal(1, svc.Pendientes);
+
+        var antes = _cliente.LlamadasEventos;
+        _tiempo.Advance(TimeSpan.FromSeconds(3));
+        await Task.Delay(50);
+        Assert.Equal(antes + 1, _cliente.LlamadasEventos);
+    }
+
+    [Fact]
+    public async Task PedidoDuranteLaSincronizacion_SinPendientes_NoVuelveASincronizar()
+    {
+        var (svc, _, _) = await ConEscrituraLentaAsync();
+        var sync = svc.SincronizarAsync();
+
+        svc.SolicitarSincronizacion(); // como el aviso que dispara la propia sincronización al guardar
+        _cliente.PausaEscritura!.SetResult();
+        await sync;
+        Assert.Equal(0, svc.Pendientes);
+
+        var antes = _cliente.LlamadasEventos;
+        _tiempo.Advance(TimeSpan.FromSeconds(10));
+        await Task.Delay(50);
+        Assert.Equal(antes, _cliente.LlamadasEventos);
+    }
 }
 
 /// <summary>Repositorio en memoria que cuenta las escrituras de a una (guardar/borrar) frente al reemplazo atómico.</summary>

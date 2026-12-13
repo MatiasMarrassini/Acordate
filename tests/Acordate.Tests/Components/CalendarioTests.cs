@@ -491,4 +491,47 @@ public class CalendarioTests : MudBunitContext
 
         Assert.Equal(r.Id, abierto);
     }
+
+    // ---- Revisión de E2 ----
+
+    [Fact]
+    public async Task Semana_Con12Horas_LasFranjasTambien()
+    {
+        await _cfg.ActualizarAsync(c => c with { Formato24h = false });
+
+        var etiquetas = Semana().FindAll(".etiqueta").Select(e => e.TextContent.Trim()).ToList();
+
+        Assert.Contains("1:00 p. m.", etiquetas);
+        Assert.Contains("12–6 a. m.", etiquetas);
+        Assert.DoesNotContain("13:00", etiquetas);
+    }
+
+    // ---- Revisión de la tanda E3: arrastrar uno de varios días desde un día del medio ----
+
+    [Fact]
+    public void Grilla_VariosDias_ArrastrarDesdeElMedio_CorreLoMismo()
+    {
+        var r = Guardar("Viaje", new DateOnly(2026, 12, 17));
+        r.FechaFin = new DateOnly(2026, 12, 20);
+        (Guid, DateOnly)? movido = null;
+        var cut = Grilla(p => p.Add(c => c.AlMover, ((Guid Id, DateOnly Dia) m) => movido = m));
+
+        cut.Find($".celda[data-dia='2026-12-19'] [data-evento='{r.Id}']").DragStart();
+        cut.Find(".celda[data-dia='2026-12-20']").Drop();
+
+        Assert.Equal((r.Id, new DateOnly(2026, 12, 18)), movido);
+    }
+
+    // ---- Tanda E4, punto 25 ----
+
+    [Fact]
+    public void Imprimir_LlamaAImprimirLaVista()
+    {
+        JSInterop.SetupVoid("print");
+        var cut = Pagina();
+
+        cut.Find("[data-test=imprimir]").Click();
+
+        Assert.Single(JSInterop.Invocations, i => i.Identifier == "print");
+    }
 }

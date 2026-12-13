@@ -17,6 +17,17 @@
                    AmPm="false" Time="@Actual.HoraAvisoTodoElDia.ToTimeSpan()"
                    TimeChanged="@(t => t is null ? Task.CompletedTask : Cfg.ActualizarAsync(c => c with { HoraAvisoTodoElDia = TimeOnly.FromTimeSpan(t.Value) }))" />
 
+    <div>
+        <p class="etiqueta">Formato de la hora</p>
+        <div class="opciones" role="radiogroup" aria-label="Formato de la hora">
+            <button type="button" role="radio" data-test="formato-24" class="opcion @(Actual.Formato24h ? "elegida" : "")"
+                    aria-checked="@(Actual.Formato24h ? "true" : "false")" @onclick="@(() => Cfg.ActualizarAsync(c => c with { Formato24h = true }))">18:30</button>
+            <button type="button" role="radio" data-test="formato-12" class="opcion @(Actual.Formato24h ? "" : "elegida")"
+                    aria-checked="@(Actual.Formato24h ? "false" : "true")" @onclick="@(() => Cfg.ActualizarAsync(c => c with { Formato24h = false }))">6:30 p. m.</button>
+        </div>
+        <p class="ayuda">Cambia cómo se muestran las horas. Para escribirlas se sigue usando 18:30.</p>
+    </div>
+
     <MudSelect T="DayOfWeek" Label="Primer día de la semana" Variant="Variant.Outlined"
                Value="@Actual.PrimerDiaSemana"
                ValueChanged="@(d => Cfg.ActualizarAsync(c => c with { PrimerDiaSemana = d }))">

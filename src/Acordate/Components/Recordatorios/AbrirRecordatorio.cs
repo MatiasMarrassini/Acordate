@@ -15,16 +15,18 @@ public static class AbrirRecordatorio
     };
 
     public static Task<bool> NuevoAsync(IDialogService d, TipoRecordatorio tipo, DateOnly? fecha = null, TimeOnly? hora = null, string? titulo = null,
-        Repeticion? repeticion = null, Importancia? importancia = null, IReadOnlyList<Guid>? etiquetas = null) =>
+        Repeticion? repeticion = null, Importancia? importancia = null, IReadOnlyList<Guid>? etiquetas = null, TimeOnly? horaFin = null, Plantilla? plantilla = null) =>
         MostrarAsync(d, "Nuevo recordatorio", new DialogParameters<DialogoRecordatorio>
         {
             { x => x.TipoInicial, tipo },
             { x => x.FechaInicial, fecha },
             { x => x.HoraInicial, hora },
+            { x => x.HoraFinInicial, horaFin },
             { x => x.TituloInicial, titulo },
             { x => x.RepeticionInicial, repeticion },
             { x => x.ImportanciaInicial, importancia },
             { x => x.EtiquetasIniciales, etiquetas },
+            { x => x.PlantillaInicial, plantilla },
         });
 
     /// <summary>

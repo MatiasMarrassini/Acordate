@@ -1,9 +1,10 @@
 @using Acordate.Services
+@inject IServiceProvider Servicios
 
 <MudDialog>
     <DialogContent>
         <table class="tabla-atajos">
-            @foreach (var (tecla, descripcion) in Atajos.Lista)
+            @foreach (var (tecla, descripcion) in Atajos.Lista(Servicios.GetService<ConfiguracionService>()?.Actual ?? new()))
             {
                 <tr><td><kbd>@tecla</kbd></td><td>@descripcion</td></tr>
             }

@@ -43,4 +43,13 @@ public class SeccionPlegableTests : MudBunitContext
         Assert.Contains("Cuándo", encabezado);
         Assert.Contains("Mañana · 09:00", encabezado);
     }
+
+    [Fact]
+    public void Encabezado_DiceQueContenidoControla()
+    {
+        var cut = Seccion();
+        var id = cut.Find("[data-test=seccion-cuando]").GetAttribute("aria-controls");
+        Assert.False(string.IsNullOrEmpty(id));
+        Assert.Equal(id, cut.Find(".contenido").Id);
+    }
 }

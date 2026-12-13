@@ -83,7 +83,7 @@
     }
 
     private string TextoUltimaSync => Google.UltimaSync is { } u
-        ? PresentacionRecordatorio.TextoFecha(DateOnly.FromDateTime(u), TimeOnly.FromDateTime(u), DateOnly.FromDateTime(Tiempo.GetLocalNow().DateTime))
+        ? PresentacionRecordatorio.TextoFecha(DateOnly.FromDateTime(u), TimeOnly.FromDateTime(u), DateOnly.FromDateTime(Tiempo.GetLocalNow().DateTime), doce: !Actual.Formato24h)
         : "todavía no";
 
     private void Refrescar() => InvokeAsync(StateHasChanged);

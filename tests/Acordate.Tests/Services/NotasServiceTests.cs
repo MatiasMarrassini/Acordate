@@ -129,4 +129,17 @@ public class NotasServiceTests
 
         Assert.Null((await _repo.ObtenerAsync(n.Id))!.Formato);
     }
+
+    // ---- Revisión de la tanda E4: una nota con solo una imagen ----
+
+    [Fact]
+    public async Task SoloImagen_SeGuarda()
+    {
+        var n = _svc.Nueva();
+        n.Formato = """{"ops":[{"insert":{"image":"data:image/jpeg;base64,AAAA"}},{"insert":"\n"}]}""";
+
+        await _svc.GuardarAsync(n);
+
+        Assert.NotNull(await _repo.ObtenerAsync(n.Id));
+    }
 }

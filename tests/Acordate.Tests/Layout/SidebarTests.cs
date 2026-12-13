@@ -24,7 +24,7 @@ public class SidebarTests : MudBunitContext
         var cut = Render<Sidebar>();
 
         var titulos = cut.FindAll("a.item[data-seccion]").Select(a => a.TextContent.Trim()).ToList();
-        Assert.Equal(["Inicio", "Calendario", "Recordatorios", "Notas", "Etiquetas"], titulos);
+        Assert.Equal(["Inicio", "Calendario", "Recordatorios", "Notas", "Etiquetas", "Hoy"], titulos);
         Assert.Equal(NavItems.Principales.Select(n => n.Titulo), titulos);
         Assert.Equal("configuracion", cut.Find("[data-test=configuracion]").GetAttribute("href"));
     }
@@ -73,5 +73,18 @@ public class SidebarTests : MudBunitContext
         Assert.DoesNotContain("fijada", cut.Find("nav.sidebar").ClassList);
         // Sin texto visible, cada ícono dice qué es al pasar el mouse.
         Assert.Equal("Configuración", cut.Find("[data-test=configuracion]").GetAttribute("title"));
+    }
+
+    [Fact]
+    public async Task Pestanas_OcultasYReordenadas()
+    {
+        await _cfg.InicializarAsync();
+        await _cfg.ActualizarAsync(c => c with { PestanasOcultas = ["calendario"], OrdenPestanas = ["notas"] });
+        var cut = Render<Sidebar>();
+
+        var titulos = cut.FindAll("a.item[data-seccion]").Select(a => a.TextContent.Trim()).ToList();
+
+        Assert.Equal(["Inicio", "Notas", "Recordatorios", "Etiquetas", "Hoy"], titulos);
+        Assert.Equal("Notas (2)", cut.Find("[data-seccion=notas]").GetAttribute("title"));
     }
 }

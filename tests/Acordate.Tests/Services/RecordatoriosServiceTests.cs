@@ -508,4 +508,11 @@ public class RecordatoriosServiceTests
         Assert.Equal(3, guardado.Checklist.Count);
         Assert.Equal(antes, guardado.ActualizadoEn);
     }
+
+    [Fact]
+    public async Task CrearDesdeCarga_GuardaElFinDelRango()
+    {
+        await _svc.CrearDesdeCargaAsync(new CargaRapida("Reunión", TipoRecordatorio.Importante, new DateOnly(2026, 12, 10), new TimeOnly(18, 0), null, null) { HoraFin = new TimeOnly(20, 0) });
+        Assert.Equal(new TimeOnly(20, 0), Assert.Single(await _repo.ObtenerTodosAsync()).HoraFin);
+    }
 }

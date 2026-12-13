@@ -120,12 +120,16 @@ public class RutinasYArchivoTests : MudBunitContext
         var r = Archivado("Compras");
         var cut = Render<VistaArchivo>();
 
+        var avisos = Render<MudSnackbarProvider>();
         cut.Find($"[data-test=borrar-{r.Id}]").Click();
-        _dialogos.WaitForAssertion(() => Assert.Contains("Se va a borrar «Compras» para siempre", _dialogos.Markup));
-        _dialogos.FindAll(".mud-dialog button").Single(b => b.TextContent.Trim().Equals("Borrar", StringComparison.OrdinalIgnoreCase)).Click();
 
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-archivado]")));
         Assert.Null(await _repo.ObtenerAsync(r.Id));
+
+        avisos.WaitForAssertion(() => avisos.FindAll("button").Single(b => b.TextContent.Contains("Deshacer")).Click());
+
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("[data-archivado]")));
+        Assert.True((await _repo.ObtenerAsync(r.Id))!.Archivado);
     }
 
     [Fact]
@@ -170,7 +174,7 @@ public class RutinasYArchivoTests : MudBunitContext
         var cut = Render<RecordatoriosPage>();
         Assert.Contains("Banco", cut.Markup);
 
-        cut.Find("select[data-test=filtro-etiqueta]").Change(facu.Id.ToString());
+        FiltroUi.Tildar(cut, "Facultad");
 
         cut.WaitForAssertion(() => Assert.DoesNotContain("Banco", cut.Markup));
         Assert.Contains("Examen", cut.Markup);
@@ -178,7 +182,7 @@ public class RutinasYArchivoTests : MudBunitContext
         Assert.Contains("Clases", cut.Markup);
         Assert.DoesNotContain("Regar", cut.Markup);
 
-        cut.Find("select[data-test=filtro-etiqueta]").Change("");
+        FiltroUi.Tildar(cut, "Facultad");
         Assert.Contains("Regar", cut.Markup);
     }
 
@@ -187,7 +191,7 @@ public class RutinasYArchivoTests : MudBunitContext
     {
         var cut = Render<RecordatoriosPage>();
 
-        Assert.Empty(cut.FindAll("select[data-test=filtro-etiqueta]"));
+        Assert.Empty(cut.FindAll("[data-test=filtro-etiquetas]"));
     }
 
     [Fact]
@@ -195,7 +199,7 @@ public class RutinasYArchivoTests : MudBunitContext
     {
         var facu = Services.GetRequiredService<EtiquetasService>().ObtenerOCrearAsync("Facultad").GetAwaiter().GetResult()!;
         var cut = Render<RecordatoriosPage>();
-        cut.Find("select[data-test=filtro-etiqueta]").Change(facu.Id.ToString());
+        FiltroUi.Tildar(cut, "Facultad");
 
         cut.Find("[data-test=nuevo]").Click();
 
@@ -246,5 +250,91 @@ public class RutinasYArchivoTests : MudBunitContext
         var cut = Render<Acordate.Components.Inicio.PanelRutinaHoy>(p => p.Add(c => c.Recordatorios, [r]).Add(c => c.Hoy, Hoy));
 
         Assert.Equal("🔥 3", cut.Find($"[data-test=racha-{r.Id}]").TextContent.Trim());
+    }
+
+    // ---- Tanda E2, punto 16: varias etiquetas ----
+
+    [Fact]
+    public void Recordatorios_VariasEtiquetas_CualquieraOTodas()
+    {
+        var tags = Services.GetRequiredService<EtiquetasService>();
+        var facu = tags.ObtenerOCrearAsync("Facultad").GetAwaiter().GetResult()!;
+        var urgente = tags.ObtenerOCrearAsync("Urgente").GetAwaiter().GetResult()!;
+        void Card(string titulo, params Guid[] etiquetas)
+        {
+            var r = RecordatorioFactory.Crear(TipoRecordatorio.General, titulo, Ahora);
+            r.Etiquetas = [.. etiquetas];
+            _repo.GuardarAsync(r).GetAwaiter().GetResult();
+        }
+        Card("Examen", facu.Id, urgente.Id);
+        Card("Apuntes", facu.Id);
+        Card("Banco", urgente.Id);
+        Card("Regar");
+        var cut = Render<RecordatoriosPage>();
+
+        FiltroUi.Tildar(cut, "Facultad");
+        FiltroUi.Tildar(cut, "Urgente");
+
+        cut.WaitForAssertion(() => Assert.DoesNotContain("Regar", cut.Markup));
+        Assert.Contains("Apuntes", cut.Markup);
+        Assert.Contains("Banco", cut.Markup);
+
+        FiltroUi.Modo(cut, "todas");
+
+        cut.WaitForAssertion(() => Assert.DoesNotContain("Apuntes", cut.Markup));
+        Assert.DoesNotContain("Banco", cut.Markup);
+        Assert.Contains("Examen", cut.Markup);
+        Assert.Contains("2 etiquetas", cut.Find("[data-test=abrir-filtro-etiquetas]").TextContent);
+    }
+
+    [Fact]
+    public void Recordatorios_ConVariasEnElFiltro_ElNuevoLlevaTodas()
+    {
+        var tags = Services.GetRequiredService<EtiquetasService>();
+        tags.ObtenerOCrearAsync("Facultad").GetAwaiter().GetResult();
+        tags.ObtenerOCrearAsync("Urgente").GetAwaiter().GetResult();
+        var cut = Render<RecordatoriosPage>();
+        FiltroUi.Tildar(cut, "Facultad");
+        FiltroUi.Tildar(cut, "Urgente");
+
+        cut.Find("[data-test=nuevo]").Click();
+
+        _dialogos.WaitForElement("[data-test=chip-Facultad]");
+        Assert.NotNull(_dialogos.Find("[data-test=chip-Urgente]"));
+    }
+
+    // ---- Tanda E3, punto 22 ----
+
+    [Fact]
+    public void Rutinas_MuestranSuResumen()
+    {
+        RutinaConRacha(7, 8);
+        var cut = Render<RecordatoriosPage>();
+
+        cut.Find("[data-test=vista-rutinas]").Click();
+
+        Assert.Contains("Esta semana", cut.Find("[data-test=resumen-rutina]").TextContent);
+    }
+
+    // ---- Tanda E4, punto 23 ----
+
+    [Fact]
+    public void Tablero_DesdePlantilla()
+    {
+        var cfg = Services.GetRequiredService<ConfiguracionService>();
+        cfg.ActualizarAsync(c => c with { Plantillas = [new Plantilla { Nombre = "Gym", Titulo = "Gimnasio", Tipo = TipoRecordatorio.General }] }).GetAwaiter().GetResult();
+        var cut = Render<RecordatoriosPage>();
+
+        cut.Find("[data-test=desde-plantilla] button").Click();
+        cut.WaitForElement("[data-test=usar-plantilla-Gym]").Click();
+
+        _dialogos.WaitForAssertion(() => Assert.Equal("Gimnasio", _dialogos.Find("input[data-test=titulo]").GetAttribute("value")));
+    }
+
+    [Fact]
+    public void Tablero_SinPlantillas_NoHayMenu()
+    {
+        var cut = Render<RecordatoriosPage>();
+        Assert.Empty(cut.FindAll("[data-test=desde-plantilla]"));
     }
 }

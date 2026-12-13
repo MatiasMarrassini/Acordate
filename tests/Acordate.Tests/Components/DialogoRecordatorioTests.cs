@@ -554,4 +554,166 @@ public class DialogoRecordatorioTests : MudBunitContext
             Assert.Equal(["Comprar la torta"], _repo.ObtenerTodosAsync().Result.Single().Checklist.Select(i => i.Texto)));
         await Task.CompletedTask;
     }
+
+    // ---- Tanda E1, punto 1: cambiar el tipo de uno nuevo no borra lo escrito ----
+
+    [Fact]
+    public async Task Nuevo_CambiarTipo_ConservaImportanciaElegidaChecklistYEtiquetas()
+    {
+        var facu = await Services.GetRequiredService<EtiquetasService>().ObtenerOCrearAsync("Facultad");
+        var tarea = _provider.InvokeAsync(() => AbrirRecordatorio.NuevoAsync(Dialogos, TipoRecordatorio.Importante, titulo: "Examen", etiquetas: [facu!.Id]));
+        _provider.WaitForElement("input[data-test=titulo]");
+
+        Click("importancia-Urgente");
+        var item = _provider.Find("input[data-test=nuevo-item]");
+        item.Input("Repasar capítulo 3");
+        item.KeyDown(new KeyboardEventArgs { Key = "Enter" });
+        Click("tipo-General");
+        Click("guardar");
+
+        Assert.True(await tarea);
+        var r = Assert.Single(await _repo.ObtenerTodosAsync());
+        Assert.Equal(TipoRecordatorio.General, r.Tipo);
+        Assert.Equal(Importancia.Urgente, r.Importancia);
+        Assert.Equal("Repasar capítulo 3", Assert.Single(r.Checklist).Texto);
+        Assert.Equal([facu.Id], r.Etiquetas);
+    }
+
+    [Fact]
+    public void Checklist_CadaCasillaSeAnunciaConSuTexto()
+    {
+        _ = AbrirNuevo(TipoRecordatorio.Importante);
+        var item = _provider.Find("input[data-test=nuevo-item]");
+        item.Input("Comprar la torta");
+        item.KeyDown(new KeyboardEventArgs { Key = "Enter" });
+
+        _provider.WaitForAssertion(() =>
+            Assert.Contains(_provider.FindAll(".checklist input[type=checkbox]"), c => c.GetAttribute("aria-label") == "Hecho: Comprar la torta"));
+    }
+
+    [Fact]
+    public void Opciones_AnuncianCualEstaElegida()
+    {
+        _ = AbrirNuevo(TipoRecordatorio.Importante);
+        Assert.Equal("true", _provider.Find("[data-test=importancia-Alta]").GetAttribute("aria-checked"));
+        Assert.Equal("false", _provider.Find("[data-test=importancia-Baja]").GetAttribute("aria-checked"));
+        Assert.Equal("true", _provider.Find("[data-test=tipo-Importante]").GetAttribute("aria-checked"));
+        Assert.Equal("false", _provider.Find("[data-test=tipo-General]").GetAttribute("aria-checked"));
+    }
+
+    // ---- Tanda E3, punto 19: varios días ----
+
+    private Recordatorio ViajeGuardado(TimeOnly? hora = null)
+    {
+        var r = RecordatorioFactory.Crear(TipoRecordatorio.Importante, "Viaje", new DateTime(2026, 12, 9, 10, 0, 0));
+        r.Fecha = new DateOnly(2026, 12, 17);
+        r.FechaFin = new DateOnly(2026, 12, 20);
+        r.Hora = hora;
+        _repo.GuardarAsync(r).GetAwaiter().GetResult();
+        return r;
+    }
+
+    [Fact]
+    public async Task VariosDias_MuestraHastaElYLoConserva()
+    {
+        var r = ViajeGuardado();
+        var tarea = AbrirEdicion(r.Id);
+
+        Assert.NotNull(_provider.Find("[data-test=fecha-fin]"));
+        Assert.Contains("17 dic – 20 dic", _provider.Markup);
+        Click("guardar");
+
+        Assert.True(await tarea);
+        Assert.Equal(new DateOnly(2026, 12, 20), (await _repo.ObtenerAsync(r.Id))!.FechaFin);
+    }
+
+    [Fact]
+    public async Task VariosDias_AlRepetir_SeBorraElFin()
+    {
+        var r = ViajeGuardado();
+        var tarea = AbrirEdicion(r.Id);
+
+        Click("repeticion-Diaria");
+        Assert.Empty(_provider.FindAll("[data-test=fecha-fin]"));
+        Click("guardar");
+
+        Assert.True(await tarea);
+        Assert.Null((await _repo.ObtenerAsync(r.Id))!.FechaFin);
+    }
+
+    [Fact]
+    public void ConHora_NoHayHastaEl()
+    {
+        var r = ViajeGuardado(new TimeOnly(9, 0));
+        _ = AbrirEdicion(r.Id);
+
+        Assert.Empty(_provider.FindAll("[data-test=fecha-fin]"));
+    }
+
+    // ---- Tanda E4, punto 23: plantillas ----
+
+    [Fact]
+    public async Task NuevoDesdePlantilla_LlegaCargado()
+    {
+        var p = new Plantilla { Nombre = "Gym", Titulo = "Gimnasio", Importancia = Importancia.Alta, Tipo = TipoRecordatorio.General, Checklist = ["Agua"] };
+        var tarea = _provider.InvokeAsync(() => AbrirRecordatorio.NuevoAsync(Dialogos, TipoRecordatorio.Importante, plantilla: p));
+        _provider.WaitForElement("input[data-test=titulo]");
+
+        Assert.Equal("Gimnasio", _provider.Find("input[data-test=titulo]").GetAttribute("value"));
+        Click("guardar");
+
+        Assert.True(await tarea);
+        var r = Assert.Single(await _repo.ObtenerTodosAsync());
+        Assert.Equal((TipoRecordatorio.General, Importancia.Alta), (r.Tipo, r.Importancia));
+        Assert.Equal("Agua", Assert.Single(r.Checklist).Texto);
+    }
+
+    // ---- Tanda E4, punto 24: descripción con formato ----
+
+    [Fact]
+    public async Task Descripcion_DesdeElEditor_GuardaFormatoYTexto()
+    {
+        var tarea = AbrirNuevo(TipoRecordatorio.Importante);
+        _provider.Find("input[data-test=titulo]").Change("Banco");
+        const string formato = """{"ops":[{"insert":"Llevar "},{"insert":"DNI","attributes":{"bold":true}},{"insert":"\n"}]}""";
+
+        await _provider.InvokeAsync(() => _provider.FindComponent<Acordate.Components.Documento.EditorTexto>().Instance.AlCambiar(formato, "Llevar DNI\n"));
+        Click("guardar");
+
+        Assert.True(await tarea);
+        var r = Assert.Single(await _repo.ObtenerTodosAsync());
+        Assert.Equal(("Llevar DNI", formato), (r.Descripcion, r.DescripcionFormato));
+    }
+
+    [Fact]
+    public async Task Descripcion_EnTextoPlano_BorraElFormatoViejo()
+    {
+        var r = RecordatorioFactory.Crear(TipoRecordatorio.Importante, "Banco", Ahora);
+        r.Descripcion = "Llevar DNI";
+        r.DescripcionFormato = """{"ops":[{"insert":"Llevar DNI","attributes":{"bold":true}},{"insert":"\n"}]}""";
+        await _repo.GuardarAsync(r);
+        var tarea = AbrirEdicion(r.Id);
+
+        _provider.Find("[data-test=descripcion]").Change("Llevar pasaporte");
+        Click("guardar");
+
+        Assert.True(await tarea);
+        var guardado = (await _repo.ObtenerAsync(r.Id))!;
+        Assert.Equal(("Llevar pasaporte", (string?)null), (guardado.Descripcion, guardado.DescripcionFormato));
+    }
+
+    [Fact]
+    public async Task CambiarTipoAlCrear_ConservaElFormatoDeLaDescripcion()
+    {
+        var tarea = AbrirNuevo(TipoRecordatorio.General);
+        _provider.Find("input[data-test=titulo]").Change("Banco");
+        const string formato = """{"ops":[{"insert":"DNI","attributes":{"bold":true}},{"insert":"\n"}]}""";
+        await _provider.InvokeAsync(() => _provider.FindComponent<Acordate.Components.Documento.EditorTexto>().Instance.AlCambiar(formato, "DNI\n"));
+
+        Click("tipo-Importante");
+        Click("guardar");
+
+        Assert.True(await tarea);
+        Assert.Equal(formato, Assert.Single(await _repo.ObtenerTodosAsync()).DescripcionFormato);
+    }
 }

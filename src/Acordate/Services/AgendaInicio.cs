@@ -36,7 +36,9 @@ public static class AgendaInicio
 
             if (r.Repeticion is null)
             {
-                if (r.Fecha is { } fecha && fecha >= desde && fecha <= hasta) Agregar(fecha, r);
+                // Uno de varios días se ve en cada día del rango.
+                if (r.Fecha is { } fecha && Recurrencia.UltimoDia(r) is { } ultimo)
+                    for (var d = fecha > desde ? fecha : desde; d <= ultimo && d <= hasta; d = d.AddDays(1)) Agregar(d, r);
                 continue;
             }
 

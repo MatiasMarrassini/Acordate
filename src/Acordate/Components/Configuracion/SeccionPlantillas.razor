@@ -1,0 +1,51 @@
+@inherits SeccionBase
+
+<h2>Plantillas</h2>
+<p class="ayuda">Recordatorios que repetís seguido, con su checklist y sus etiquetas. Se crean con «Guardar como plantilla» al ver un recordatorio, y se usan desde «Más opciones» en la carga rápida o desde «Desde plantilla» en Recordatorios.</p>
+
+@if (Actual.Plantillas.Count == 0)
+{
+    <p class="vacio">Todavía no tenés plantillas.</p>
+}
+else
+{
+    <ul class="lista">
+        @foreach (var p in Actual.Plantillas)
+        {
+            var id = p.Id;
+            <li class="fila">
+                <input @key="@($"{id}-{_version}")" class="nombre" data-test="nombre-plantilla-@p.Nombre" value="@p.Nombre"
+                       maxlength="@Plantillas.LargoMaximo" aria-label="Nombre de la plantilla @p.Nombre"
+                       @onchange="ev => RenombrarAsync(id, ev)" />
+                <span class="resumen">@Resumen(p)</span>
+                <button type="button" class="borrar" data-test="borrar-plantilla-@p.Nombre" title="Borrar la plantilla" aria-label="Borrar la plantilla @p.Nombre"
+                        @onclick="() => BorrarAsync(id)">
+                    <MudIcon Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" />
+                </button>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    // Al rechazar un nombre vacío, el campo vuelve a mostrar el guardado.
+    private int _version;
+
+    private static string Resumen(Plantilla p) => string.Join(" · ", new[]
+    {
+        p.Titulo,
+        PresentacionRecordatorio.TextoTipo(p.Tipo),
+        p.Checklist.Count > 0 ? $"{p.Checklist.Count} {(p.Checklist.Count == 1 ? "paso" : "pasos")}" : null,
+    }.Where(t => !string.IsNullOrWhiteSpace(t)));
+
+    private async Task RenombrarAsync(Guid id, ChangeEventArgs ev)
+    {
+        var nombre = (ev.Value as string ?? "").Trim();
+        if (nombre.Length == 0) { _version++; return; }
+        nombre = Plantillas.Nombre(nombre, nombre);
+        await Cfg.ActualizarAsync(c => c with { Plantillas = [.. c.Plantillas.Select(p => p.Id == id ? p with { Nombre = nombre } : p)] });
+    }
+
+    private Task BorrarAsync(Guid id) =>
+        Cfg.ActualizarAsync(c => c with { Plantillas = [.. c.Plantillas.Where(p => p.Id != id)] });
+}

@@ -1,3 +1,4 @@
+@inject IServiceProvider ServiciosHora
 @using Acordate.Services.Google
 @implements IDisposable
 @inject GoogleCalendarService Google
@@ -16,7 +17,7 @@
     case EstadoGoogle.Error:
         <div class="aviso-google" role="status" data-test="aviso-google-error">
             <MudIcon Icon="@Icons.Custom.Brands.Google" Size="Size.Small" />
-            <span>@(Google.MensajeError ?? "Google no respondió").@(Google.UltimaSync is { } u ? $" Eventos actualizados a las {u:HH:mm}." : "") Se reintenta solo.</span>
+            <span>@(Google.MensajeError ?? "Google no respondió").@(Google.UltimaSync is { } u ? $" Eventos actualizados a las {PresentacionRecordatorio.Hora(u, PresentacionRecordatorio.Doce(ServiciosHora))}." : "") Se reintenta solo.</span>
         </div>
         break;
 }

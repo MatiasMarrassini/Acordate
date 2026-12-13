@@ -97,4 +97,24 @@ public class AtajosTecladoTests : MudBunitContext
         Assert.Equal("Nuevo (N)", barra.Find("[data-test=nuevo]").GetAttribute("title"));
         Assert.Equal("Inicio (1)", barra.Find("[data-seccion='']").GetAttribute("title"));
     }
+
+    [Fact]
+    public async Task ConUnaPestanaOculta_LosNumerosSiguenElOrdenVisible()
+    {
+        await Services.GetRequiredService<ConfiguracionService>().ActualizarAsync(c => c with { PestanasOcultas = ["calendario"] });
+
+        _ = Presionar("2");
+        await Task.Yield();
+
+        Assert.EndsWith("recordatorios", Nav.Uri);
+    }
+
+    [Fact]
+    public async Task NumeroSinPestana_NoHaceNada()
+    {
+        Nav.NavigateTo("notas");
+        _ = Presionar("7");
+        await Task.Yield();
+        Assert.EndsWith("notas", Nav.Uri);
+    }
 }

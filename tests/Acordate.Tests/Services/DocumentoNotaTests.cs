@@ -121,4 +121,48 @@ public class DocumentoNotaTests
         var d = "{\"ops\":[{\"insert\":\"sitio\",\"attributes\":{\"link\":\"" + link + "\"}},{\"insert\":\"\\n\"}]}";
         Assert.Equal(esperado, DocumentoNota.Leer(ConFormato(d))[0].Tramos[0].Enlace);
     }
+
+    // ---- Tanda E4, punto 24: color, imágenes y descripciones ----
+
+    [Fact]
+    public void Color_DeLaPaleta_SeLee_OtroSeIgnora()
+    {
+        var rojo = DocumentoNota.ColoresTexto[0];
+        var f = "{\"ops\":[{\"insert\":\"rojo\",\"attributes\":{\"color\":\"" + rojo.ToUpperInvariant() + "\"}},{\"insert\":\"raro\",\"attributes\":{\"color\":\"url(x)\"}},{\"insert\":\"\\n\"}]}";
+
+        var tramos = DocumentoNota.Leer(ConFormato(f)).Single().Tramos;
+
+        Assert.Equal(rojo, tramos[0].Color);
+        Assert.Null(tramos[1].Color);
+    }
+
+    [Fact]
+    public void Imagen_SoloDataImage_YNoEntraEnElTextoPlano()
+    {
+        const string f = """{"ops":[{"insert":"Antes\n"},{"insert":{"image":"data:image/jpeg;base64,AAAA"}},{"insert":{"image":"javascript:alert(1)"}},{"insert":"\nDespués\n"}]}""";
+
+        var lineas = DocumentoNota.Leer(ConFormato(f));
+
+        Assert.Equal("data:image/jpeg;base64,AAAA", Assert.Single(lineas.SelectMany(l => l.Tramos), t => t.Imagen is not null).Imagen);
+        Assert.Equal("Antes\n\nDespués", DocumentoNota.TextoPlano(f));
+    }
+
+    [Fact]
+    public void Descripcion_SinFormato_SeLeeComoTexto() =>
+        Assert.Equal([(TipoLinea.Texto, "Llevar DNI"), (TipoLinea.Vineta, "foto")],
+            DocumentoNota.LeerFormato(null, "Llevar DNI\n- foto").Select(Corta));
+
+    [Fact]
+    public void Descripcion_ConFormato_UsaElFormato() =>
+        Assert.True(DocumentoNota.LeerFormato("""{"ops":[{"insert":"DNI","attributes":{"bold":true}},{"insert":"\n"}]}""", "DNI").Single().Tramos[0].Negrita);
+
+    // ---- Revisión de la tanda E4 ----
+
+    [Fact]
+    public void TieneContenido_ConSoloUnaImagen() =>
+        Assert.True(DocumentoNota.TieneImagen("""{"ops":[{"insert":{"image":"data:image/jpeg;base64,AAAA"}},{"insert":"\n"}]}"""));
+
+    [Fact]
+    public void TieneContenido_SinImagen() =>
+        Assert.False(DocumentoNota.TieneImagen("""{"ops":[{"insert":"\n"}]}"""));
 }

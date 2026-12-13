@@ -21,15 +21,14 @@
                               Value="@_r.Titulo" ValueChanged="CambiarTitulo"
                               Error="_errorTitulo" ErrorText="Poné un título" />
 
-                <MudTextField T="string" Label="Descripción" Variant="Variant.Outlined" Lines="2" Sizing="InputSizing.Auto" data-test="descripcion"
-                              @bind-Value="_r.Descripcion" />
+                <Acordate.Components.Documento.EditorTexto Texto="@_r.Descripcion" Formato="@_r.DescripcionFormato" Cambio="CambiarDescripcion" />
 
                 <div>
                     <p class="etiqueta">Importancia</p>
                     <div class="opciones" role="radiogroup" aria-label="Importancia">
                         @foreach (var imp in Enum.GetValues<Importancia>())
                         {
-                            <button type="button" class="opcion @(_r.Importancia == imp ? "elegida" : "")" role="radio" aria-checked="@(_r.Importancia == imp)"
+                            <button type="button" class="opcion @(_r.Importancia == imp ? "elegida" : "")" role="radio" aria-checked="@(_r.Importancia == imp ? "true" : "false")"
                                     data-test="importancia-@imp" @onclick="() => _r.Importancia = imp">
                                 <span class="punto" style="background:@PresentacionRecordatorio.VariableColor(imp)"></span>
                                 @PresentacionRecordatorio.TextoImportancia(imp)
@@ -55,6 +54,16 @@
                 {
                     <MudSwitch T="bool" Value="_todoElDia" ValueChanged="CambiarTodoElDia" Label="Todo el día" Color="Color.Primary" data-test="todo-el-dia" />
                 }
+                @if (MostrarFechaFin)
+                {
+                    @* Un evento de todo el día que dura varios días (tanda E3): opcional. *@
+                    <div class="fila">
+                        <MudDatePicker Label="Hasta el (opcional)" Variant="Variant.Outlined" Editable="true" Placeholder="dd/mm/aaaa" data-test="fecha-fin"
+                                       DateFormat="dd/MM/yyyy" MinDate="@_r.Fecha!.Value.ToDateTime(TimeOnly.MinValue)"
+                                       Date="@_r.FechaFin?.ToDateTime(TimeOnly.MinValue)"
+                                       DateChanged="@(d => _r.FechaFin = d is null ? null : DateOnly.FromDateTime(d.Value))" />
+                    </div>
+                }
                 @if (MostrarHoras)
                 {
                     <div class="fila">
@@ -77,7 +86,7 @@
                         @foreach (var (clave, texto) in OpcionesRepeticion)
                         {
                             var deshabilitada = clave == "Ninguna" && _r.Tipo == TipoRecordatorio.Rutina;
-                            <button type="button" class="opcion @(ClaveRepeticion == clave ? "elegida" : "")" role="radio" aria-checked="@(ClaveRepeticion == clave)"
+                            <button type="button" class="opcion @(ClaveRepeticion == clave ? "elegida" : "")" role="radio" aria-checked="@(ClaveRepeticion == clave ? "true" : "false")"
                                     data-test="repeticion-@clave" disabled="@deshabilitada" @onclick="() => CambiarRepeticion(clave)">@texto</button>
                         }
                     </div>
@@ -129,7 +138,7 @@
                     <div class="opciones" role="radiogroup" aria-label="Tipo">
                         @foreach (var tipo in Enum.GetValues<TipoRecordatorio>())
                         {
-                            <button type="button" class="opcion @(_r.Tipo == tipo ? "elegida" : "")" role="radio" aria-checked="@(_r.Tipo == tipo)"
+                            <button type="button" class="opcion @(_r.Tipo == tipo ? "elegida" : "")" role="radio" aria-checked="@(_r.Tipo == tipo ? "true" : "false")"
                                     data-test="tipo-@tipo" @onclick="() => CambiarTipo(tipo)">@tipo</button>
                         }
                     </div>
@@ -144,7 +153,7 @@
                                 var indice = i;
                                 var item = _r.Checklist[i];
                                 <li @key="item.Id">
-                                    <input type="checkbox" aria-label="Hecho" checked="@item.Hecho" @onchange="() => item.Hecho = !item.Hecho" />
+                                    <input type="checkbox" aria-label="@($"Hecho: {item.Texto}")" checked="@item.Hecho" @onchange="() => item.Hecho = !item.Hecho" />
                                     <input class="texto-item" data-test="item-texto" aria-label="Paso" value="@item.Texto"
                                            @onchange="e => item.Texto = e.Value?.ToString() ?? string.Empty" />
                                     <button type="button" class="icono" data-test="item-subir" title="Subir" aria-label="Subir"
@@ -235,10 +244,14 @@
     [Parameter] public TipoRecordatorio TipoInicial { get; set; } = TipoRecordatorio.Importante;
     [Parameter] public DateOnly? FechaInicial { get; set; }
     [Parameter] public TimeOnly? HoraInicial { get; set; }
+    [Parameter] public TimeOnly? HoraFinInicial { get; set; }
     [Parameter] public string? TituloInicial { get; set; }
     [Parameter] public Repeticion? RepeticionInicial { get; set; }
     [Parameter] public Importancia? ImportanciaInicial { get; set; }
     [Parameter] public IReadOnlyList<Guid>? EtiquetasIniciales { get; set; }
+    /// <summary>Tanda E4: un recordatorio nuevo que arranca con lo de la plantilla (la fecha, si viene, se mantiene).</summary>
+    [Parameter] public Plantilla? PlantillaInicial { get; set; }
+    [Inject] private IServiceProvider Servicios { get; set; } = default!;
 
     private static readonly (string Clave, string Texto)[] OpcionesRepeticion =
         [("Ninguna", "Sin repetir"), ("Diaria", "Diaria"), ("Semanal", "Semanal"), ("Mensual", "Mensual")];
@@ -358,9 +371,13 @@
     private bool MostrarGoogle => Google.Estado is Acordate.Services.Google.EstadoGoogle.Conectado
         or Acordate.Services.Google.EstadoGoogle.Reconectar or Acordate.Services.Google.EstadoGoogle.Error;
 
-    private string ResumenCuando => PresentacionRecordatorio.ResumenCuando(_r!.Fecha, _r.Hora, DateOnly.FromDateTime(Ahora), _r.HoraFin);
-    private string ResumenRepeticion => PresentacionRecordatorio.TextoRepeticion(_r!.Repeticion);
-    private string ResumenAvisos => PresentacionRecordatorio.ResumenAvisos(_r!.Notificar, _r.AvisoAnticipado, MostrarGoogle && _r.EnviarAGoogle);
+    private string ResumenCuando => PresentacionRecordatorio.ResumenCuando(_r!.Fecha, _r.Hora, DateOnly.FromDateTime(Ahora), _r.HoraFin, _r.Tipo == TipoRecordatorio.Rutina, !Cfg.Actual.Formato24h,
+        MostrarFechaFin ? _r.FechaFin : null);
+
+    // «Hasta el» solo para uno de todo el día, con fecha y sin repetición.
+    private bool MostrarFechaFin => _r is { Fecha: not null, Repeticion: null } && _r.Tipo != TipoRecordatorio.Rutina && _todoElDia;
+    private string ResumenRepeticion => PresentacionRecordatorio.TextoRepeticion(_r!.Repeticion, _r.Fecha);
+    private string ResumenAvisos => PresentacionRecordatorio.ResumenAvisos(_r!.Notificar, _r.AvisoAnticipado, MostrarGoogle && PresentacionRecordatorio.SeMandaAGoogle(_r));
     private string ResumenTipo => _r!.Tipo.ToString();
     private string ResumenHistorial => _r!.Historial.Count switch { 0 => "Sin avances", 1 => "1 avance", var n => $"{n} avances" };
     private string _textoAvance = "";
@@ -381,16 +398,30 @@
         }
 
         _r = Nuevo(TipoInicial, TituloInicial ?? "");
+        if (PlantillaInicial is { } plantilla)
+        {
+            // Sin el servicio de etiquetas (pruebas) se dejan todas.
+            var tags = Servicios.GetService<EtiquetasService>();
+            Plantillas.Aplicar(plantilla, _r, id => tags is null || tags.Obtener(id) is not null);
+        }
         if (FechaInicial is not null) _r.Fecha = FechaInicial;
         if (HoraInicial is not null) _r.Hora = HoraInicial;
+        if (HoraInicial is not null && HoraFinInicial is { } fin && fin > HoraInicial) _r.HoraFin = fin;
         if (RepeticionInicial is not null) _r.Repeticion = RepeticionInicial;
         if (ImportanciaInicial is { } importancia) _r.Importancia = importancia;
-        if (EtiquetasIniciales is { } etiquetas) _r.Etiquetas = [.. etiquetas.Distinct()];
+        // Las de la plantilla y las pedidas (el filtro de la página) se suman.
+        if (EtiquetasIniciales is { } etiquetas) _r.Etiquetas = [.. _r.Etiquetas.Concat(etiquetas).Distinct()];
         _todoElDia = _r.Hora is null;
     }
 
     private static Recordatorio? Copiar(Recordatorio? r) =>
         r is null ? null : JsonSerializer.Deserialize<Recordatorio>(JsonSerializer.Serialize(r));
+
+    private void CambiarDescripcion((string Texto, string? Formato) d)
+    {
+        _r!.Descripcion = d.Texto;
+        _r.DescripcionFormato = d.Formato;
+    }
 
     private Recordatorio Nuevo(TipoRecordatorio tipo, string titulo)
     {
@@ -418,9 +449,15 @@
             return;
         }
 
-        // Al crear, el tipo vuelve a aplicar sus valores por defecto, conservando lo que ya se escribió.
+        // Al crear, el tipo vuelve a aplicar sus valores por defecto, conservando lo que ya se escribió:
+        // la importancia solo si se eligió a mano (distinta de la del tipo anterior), la checklist y las etiquetas siempre.
+        var importanciaElegida = _r.Importancia != Nuevo(_r.Tipo, "").Importancia ? _r.Importancia : (Importancia?)null;
         var nuevo = Nuevo(tipo, _r.Titulo);
         nuevo.Descripcion = _r.Descripcion;
+        nuevo.DescripcionFormato = _r.DescripcionFormato;
+        if (importanciaElegida is { } imp) nuevo.Importancia = imp;
+        nuevo.Checklist = _r.Checklist;
+        nuevo.Etiquetas = _r.Etiquetas;
         nuevo.Fecha = _r.Fecha ?? nuevo.Fecha;
         nuevo.Hora = _r.Hora ?? nuevo.Hora;
         nuevo.HoraFin = _r.HoraFin;
@@ -475,6 +512,8 @@
     {
         if (_r is null) return;
 
+        // Si ya no es de todo el día, se repite o el fin no es posterior, no dura varios días.
+        if (!MostrarFechaFin || _r.FechaFin <= _r.Fecha) _r.FechaFin = null;
         _errorTitulo = string.IsNullOrWhiteSpace(_r.Titulo);
         _errorHora = _r.Tipo == TipoRecordatorio.Rutina && _r.Hora is null;
         _errorDias = _r.Repeticion is { Frecuencia: FrecuenciaRepeticion.Semanal, Dias: null or { Count: 0 } };

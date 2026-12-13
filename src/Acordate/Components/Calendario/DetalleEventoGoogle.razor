@@ -1,3 +1,4 @@
+@inject IServiceProvider ServiciosHora
 @using Acordate.Services
 
 <MudDialog>
@@ -37,10 +38,10 @@
         get
         {
             if (Evento.PrimerDia != Evento.UltimoDia)
-                return $"{PresentacionRecordatorio.TextoFecha(Evento.PrimerDia, Evento.TodoElDia ? null : TimeOnly.FromDateTime(Evento.Inicio), Hoy)}"
-                       + $" – {PresentacionRecordatorio.TextoFecha(Evento.UltimoDia, Evento.TodoElDia ? null : TimeOnly.FromDateTime(Evento.Fin), Hoy)}";
+                return $"{PresentacionRecordatorio.TextoFecha(Evento.PrimerDia, Evento.TodoElDia ? null : TimeOnly.FromDateTime(Evento.Inicio), Hoy, doce: PresentacionRecordatorio.Doce(ServiciosHora))}"
+                       + $" – {PresentacionRecordatorio.TextoFecha(Evento.UltimoDia, Evento.TodoElDia ? null : TimeOnly.FromDateTime(Evento.Fin), Hoy, doce: PresentacionRecordatorio.Doce(ServiciosHora))}";
             if (Evento.TodoElDia) return $"{PresentacionRecordatorio.TextoFecha(Evento.PrimerDia, null, Hoy)} · todo el día";
-            return $"{PresentacionRecordatorio.TextoFecha(Evento.PrimerDia, TimeOnly.FromDateTime(Evento.Inicio), Hoy)} – {Evento.Fin:HH:mm}";
+            return $"{PresentacionRecordatorio.TextoFecha(Evento.PrimerDia, TimeOnly.FromDateTime(Evento.Inicio), Hoy, doce: PresentacionRecordatorio.Doce(ServiciosHora))} – {PresentacionRecordatorio.Hora(Evento.Fin, PresentacionRecordatorio.Doce(ServiciosHora))}";
         }
     }
 }

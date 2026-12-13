@@ -178,3 +178,32 @@ html, body {
 
 /* Tanda C2: lo que entendió la IA en la carga rápida. */
 .vista-previa .chip.ia { background: rgba(124, 92, 255, .16); color: var(--ac-texto); }
+
+/* Imágenes dentro de una nota o una descripción (tanda E4): se arman a mano en CuerpoDocumento, sin CSS aislado. */
+.imagen-nota { display: block; max-width: 100%; max-height: 240px; border-radius: 6px; margin: 4px 0; object-fit: contain; }
+
+/* La descripción de un recordatorio usa el mismo editor, más bajo (tanda E4). */
+.editor-texto .editor-cuerpo .ql-editor { min-height: 56px; max-height: 30vh; padding-top: 8px; font-size: 14px; }
+/* Selector de color de Quill con los colores de la app. */
+.editor-cuerpo .ql-snow .ql-picker { color: var(--ac-texto2); }
+.editor-cuerpo .ql-snow .ql-picker-options { background: var(--ac-card); border: 1px solid var(--ac-linea); border-radius: 8px; padding: 6px; }
+.editor-cuerpo .ql-snow .ql-color-picker .ql-picker-item { border-radius: 50%; width: 18px; height: 18px; margin: 3px; }
+
+/* Imprimir el calendario (tanda E4): solo la grilla, en blanco y negro legible. */
+@media print {
+    @page { size: landscape; margin: 10mm; }
+    html, body, .app { background: #fff !important; background-image: none !important; color: #000 !important; }
+    .sidebar, .controles, .aviso-google, .mud-snackbar-provider, .mud-overlay, .panel-avisos { display: none !important; }
+    .contenido { margin: 0 !important; padding: 0 !important; max-width: none !important; }
+    .ac-panel { background: #fff !important; box-shadow: none !important; border: 1px solid #000 !important; }
+    .titulo-pagina { color: #000 !important; }
+    * { color: #000 !important; text-shadow: none !important; }
+    .celda, .celda-vacia, .franja, .columna { border-color: #888 !important; background: #fff !important; }
+    .evento { background: #fff !important; border: 1px solid #000 !important; border-left-width: 3px !important; color: #000 !important; break-inside: avoid; }
+    .celda.hoy { border: 2px solid #000 !important; }
+    /* La semana entera, sin el scroll de la pantalla ni títulos cortados. */
+    .contenedor { max-height: none !important; overflow: visible !important; }
+    .esquina, .cabecera-dia { position: static !important; }
+    .evento { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
+    .celda.hoy .numero { font-weight: 700; text-decoration: underline; }
+}

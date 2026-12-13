@@ -4,6 +4,7 @@
 @inject IJSRuntime JS
 @inject NavigationManager Nav
 @inject IDialogService Dialogos
+@inject IServiceProvider Servicios
 
 @code {
     private IJSObjectReference? _modulo;
@@ -26,15 +27,13 @@
     {
         AccionAtajo.Nuevo => AbrirCargaRapida.NuevaAsync(Dialogos),
         AccionAtajo.Buscar => AbrirBusqueda.MostrarAsync(Dialogos),
-        AccionAtajo.IrInicio => Ir(""),
-        AccionAtajo.IrCalendario => Ir("calendario"),
-        AccionAtajo.IrRecordatorios => Ir("recordatorios"),
-        AccionAtajo.IrNotas => Ir("notas"),
-        AccionAtajo.IrEtiquetas => Ir("etiquetas"),
+        AccionAtajo.IrPestana => Atajos.Pestana(t.Tecla, Cfg) is { } p ? Ir(p.Ruta) : Task.CompletedTask,
         AccionAtajo.Ayuda => Dialogos.ShowAsync<AyudaAtajos>("Atajos de teclado",
             new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true, CloseOnEscapeKey = true, CloseButton = true }),
         _ => Task.CompletedTask,
     };
+
+    private Acordate.Models.Configuracion Cfg => Servicios.GetService<ConfiguracionService>()?.Actual ?? new();
 
     private Task Ir(string ruta)
     {
