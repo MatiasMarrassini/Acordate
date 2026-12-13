@@ -578,4 +578,16 @@ public class DialogoRecordatorioTests : MudBunitContext
         Assert.Equal("Repasar capítulo 3", Assert.Single(r.Checklist).Texto);
         Assert.Equal([facu.Id], r.Etiquetas);
     }
+
+    [Fact]
+    public void Checklist_CadaCasillaSeAnunciaConSuTexto()
+    {
+        _ = AbrirNuevo(TipoRecordatorio.Importante);
+        var item = _provider.Find("input[data-test=nuevo-item]");
+        item.Input("Comprar la torta");
+        item.KeyDown(new KeyboardEventArgs { Key = "Enter" });
+
+        _provider.WaitForAssertion(() =>
+            Assert.Contains(_provider.FindAll(".checklist input[type=checkbox]"), c => c.GetAttribute("aria-label") == "Hecho: Comprar la torta"));
+    }
 }

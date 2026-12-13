@@ -144,7 +144,7 @@
                                 var indice = i;
                                 var item = _r.Checklist[i];
                                 <li @key="item.Id">
-                                    <input type="checkbox" aria-label="Hecho" checked="@item.Hecho" @onchange="() => item.Hecho = !item.Hecho" />
+                                    <input type="checkbox" aria-label="@($"Hecho: {item.Texto}")" checked="@item.Hecho" @onchange="() => item.Hecho = !item.Hecho" />
                                     <input class="texto-item" data-test="item-texto" aria-label="Paso" value="@item.Texto"
                                            @onchange="e => item.Texto = e.Value?.ToString() ?? string.Empty" />
                                     <button type="button" class="icono" data-test="item-subir" title="Subir" aria-label="Subir"

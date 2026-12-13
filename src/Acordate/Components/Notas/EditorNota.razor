@@ -71,14 +71,14 @@
     <DialogActions>
         @if (_n is not null)
         {
-            <div class="colores" role="group" aria-label="Color">
-                <button type="button" class="color ninguno" data-test="color-ninguno" title="Sin color"
-                        aria-pressed="@(_n.Color is null ? "true" : "false")" @onclick="() => ColorAsync(null)"></button>
+            <div class="colores" role="radiogroup" aria-label="Color">
+                <button type="button" class="color ninguno" data-test="color-ninguno" title="Sin color" aria-label="Sin color"
+                        role="radio" aria-checked="@(_n.Color is null ? "true" : "false")" @onclick="() => ColorAsync(null)"></button>
                 @foreach (var c in NotasService.Colores)
                 {
                     var clave = c;
-                    <button type="button" class="color" data-test="color-@clave" title="@clave" style="background:var(--ac-nota-@clave)"
-                            aria-pressed="@(_n.Color == clave ? "true" : "false")" @onclick="() => ColorAsync(clave)"></button>
+                    <button type="button" class="color" data-test="color-@clave" title="@clave" aria-label="@clave" style="background:var(--ac-nota-@clave)"
+                            role="radio" aria-checked="@(_n.Color == clave ? "true" : "false")" @onclick="() => ColorAsync(clave)"></button>
                 }
             </div>
             <MudIconButton Icon="@(_n.Fijada ? Icons.Material.Filled.PushPin : Icons.Material.Outlined.PushPin)"

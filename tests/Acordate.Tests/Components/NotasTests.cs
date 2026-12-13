@@ -332,4 +332,17 @@ public class NotasTests : MudBunitContext
 
         _dialogos.WaitForElement("[data-test=chip-Facultad]");
     }
+
+    [Fact]
+    public void Editor_Colores_SonUnGrupoDeOpciones()
+    {
+        var n = Guardar("Ideas");
+        AbrirExistente(n.Id);
+        En("color-azul").Click();
+
+        Assert.Equal("radiogroup", _dialogos.Find(".colores").GetAttribute("role"));
+        var azul = En("color-azul");
+        Assert.Equal(("radio", "true", "azul"), (azul.GetAttribute("role"), azul.GetAttribute("aria-checked"), azul.GetAttribute("aria-label")));
+        Assert.Equal("false", En("color-ninguno").GetAttribute("aria-checked"));
+    }
 }

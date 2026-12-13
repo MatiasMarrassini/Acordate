@@ -8,9 +8,27 @@ function enCampo(destino) {
     return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || destino.isContentEditable;
 }
 
+// Flechas en una opción de un grupo (role=radio dentro de role=radiogroup): elige la anterior o la siguiente.
+function moverEnGrupo(e) {
+    if (!e.key.startsWith("Arrow") || e.ctrlKey || e.altKey || e.metaKey) return false;
+    const radio = e.target?.closest?.("[role=radio]");
+    const grupo = radio?.closest("[role=radiogroup]");
+    if (!grupo) return false;
+    const opciones = [...grupo.querySelectorAll("[role=radio]")].filter(o => !o.disabled && grupo === o.closest("[role=radiogroup]"));
+    const i = opciones.indexOf(radio);
+    if (i < 0 || opciones.length < 2) return false;
+    e.preventDefault();
+    const paso = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : -1;
+    const otra = opciones[(i + paso + opciones.length) % opciones.length];
+    otra.focus();
+    otra.click();
+    return true;
+}
+
 export function suscribir(dotnet) {
     desuscribir();
     manejador = e => {
+        if (moverEnGrupo(e)) return;
         // Calendario con teclado (tanda D): flechas y espacio no scrollean la página.
         if (e.target?.matches?.("[data-grilla-dia], [data-chip-teclado]") && (e.key.startsWith("Arrow") || e.key === " ")) e.preventDefault();
         // Una tecla mantenida (repeat) no abre dos diálogos; con un menú desplegable abierto los atajos no actúan.
