@@ -9,14 +9,14 @@ export async function pedirPermiso() {
     return await Notification.requestPermission();
 }
 
-export async function mostrar(titulo, cuerpo, tag, abrirId) {
+export async function mostrar(titulo, cuerpo, tag, destino) {
     if (permiso() !== "granted") return;
     const opciones = { body: cuerpo, tag, icon: "icon-192.png" };
     try {
         const n = new Notification(titulo, opciones);
         n.onclick = () => {
             window.focus();
-            Blazor.navigateTo("recordatorios" + (abrirId ? "?abrir=" + abrirId : ""));
+            Blazor.navigateTo(destino || "recordatorios");
             n.close();
         };
     } catch {

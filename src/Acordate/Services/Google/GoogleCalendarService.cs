@@ -17,6 +17,7 @@ public sealed class GoogleCalendarService(IClienteGoogle cliente, IRepositorio<E
     private static readonly TimeSpan MargenToken = TimeSpan.FromMinutes(2);
 
     private bool _sincronizando;
+    private bool _pedidoDuranteSync;
     // Conectar o desconectar invalida cualquier sincronización que esté en vuelo.
     private int _generacion;
     private DateTime? _ultimoIntento;
@@ -142,8 +143,10 @@ public sealed class GoogleCalendarService(IClienteGoogle cliente, IRepositorio<E
     /// <summary>Se llama al guardar un recordatorio: sincroniza a los 3 s. Los pedidos seguidos se juntan en uno.</summary>
     public void SolicitarSincronizacion()
     {
-        // Lo que guarda la propia sincronización también avisa: eso no tiene que disparar otra.
-        if (Estado is not (EstadoGoogle.Conectado or EstadoGoogle.Error) || _sincronizando) return;
+        if (Estado is not (EstadoGoogle.Conectado or EstadoGoogle.Error)) return;
+        // Un pedido durante una sincronización se anota: al terminar, si quedó algo sin mandar, se sincroniza de nuevo.
+        // Lo que guarda la propia sincronización también avisa, pero eso no deja pendientes: no dispara otra.
+        if (_sincronizando) { _pedidoDuranteSync = true; return; }
         _espera?.Dispose();
         _espera = tiempo.CreateTimer(_ => _ = SincronizarSeguroAsync(), null, EsperaTrasCambio, Timeout.InfiniteTimeSpan);
     }
@@ -219,10 +222,13 @@ public sealed class GoogleCalendarService(IClienteGoogle cliente, IRepositorio<E
         finally
         {
             _sincronizando = false;
+            var pedido = _pedidoDuranteSync;
+            _pedidoDuranteSync = false;
             if (propio is not null)
             {
                 Pendientes = await propio.PendientesAsync();
                 Cambio?.Invoke();
+                if (pedido && Pendientes > 0) SolicitarSincronizacion();
             }
         }
     }

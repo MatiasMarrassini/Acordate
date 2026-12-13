@@ -1,3 +1,5 @@
+using Acordate.Tests.Services;
+using Acordate.Services.Google;
 using Acordate.Components.Configuracion;
 using Acordate.Models;
 using Acordate.Services;
@@ -61,5 +63,30 @@ public class SeccionDatosTests : MudBunitContext
 
         cut.WaitForAssertion(() => Assert.False(_ia.Conectada));
         Assert.Null(await _almacenIa.CargarAsync());
+    }
+
+    // ---- Tanda E1, punto 6: «Borrar todos los datos» también desconecta Google y olvida los avisos pospuestos ----
+
+    [Fact]
+    public async Task BorrarTodo_DesconectaGoogleYOlvidaLosPospuestos()
+    {
+        var tiempo = new FakeTimeProvider(new DateTimeOffset(2026, 12, 12, 15, 0, 0, TimeSpan.Zero));
+        var google = new GoogleCalendarService(new ClienteGoogleFalso(tiempo), new RepositorioEnMemoria<EventoExterno>(), _cfg, tiempo);
+        await google.ConectarAsync();
+        var almacen = new AlmacenEstadoAvisosEnMemoria();
+        await almacen.GuardarAsync(new EstadoAvisos { Pospuestos = [new Pospuesto(Guid.NewGuid(), false, new DateOnly(2026, 12, 12), new DateTime(2026, 12, 12, 16, 0, 0), "Banco", "", Importancia.Alta)] });
+        Services.AddSingleton(google);
+        Services.AddSingleton(new NotificacionesService(_recordatorios, _cfg, almacen, new NotificadorFalso(), tiempo, google));
+        var dialogos = Render<MudDialogProvider>();
+        var cut = Render<SeccionDatos>();
+
+        cut.Find("[data-test=borrar-todo]").Click();
+        dialogos.WaitForAssertion(() => Assert.Contains("Google", dialogos.Markup));
+        dialogos.FindAll("button").First(b => b.TextContent.Trim() == "Continuar").Click();
+        dialogos.WaitForAssertion(() => Assert.Contains("Sí, borrar todo", dialogos.Markup));
+        dialogos.FindAll("button").First(b => b.TextContent.Trim() == "Sí, borrar todo").Click();
+
+        cut.WaitForAssertion(() => Assert.Equal(EstadoGoogle.Desconectado, google.Estado));
+        Assert.Empty((await almacen.CargarAsync()).Pospuestos);
     }
 }

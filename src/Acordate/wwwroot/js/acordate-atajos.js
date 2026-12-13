@@ -13,10 +13,11 @@ export function suscribir(dotnet) {
     manejador = e => {
         // Calendario con teclado (tanda D): flechas y espacio no scrollean la página.
         if (e.target?.matches?.("[data-grilla-dia], [data-chip-teclado]") && (e.key.startsWith("Arrow") || e.key === " ")) e.preventDefault();
-        if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+        // Una tecla mantenida (repeat) no abre dos diálogos; con un menú desplegable abierto los atajos no actúan.
+        if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing || e.repeat) return;
         if (!teclas.has(e.key)) return;
         if (enCampo(e.target)) return;
-        if (document.querySelector(".mud-dialog-container")) return;
+        if (document.querySelector(".mud-dialog-container, .mud-popover-open")) return;
         e.preventDefault(); // así "/" no se escribe en el campo que se abre
         dotnet.invokeMethodAsync("AlPresionarAsync", {
             tecla: e.key, ctrl: false, alt: false, meta: false, enCampo: false, hayDialogo: false,

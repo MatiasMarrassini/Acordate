@@ -10,6 +10,7 @@
 @inject IJSRuntime JS
 @inject IDialogService Dialogos
 @inject ISnackbar Snackbar
+@inject IServiceProvider Servicios
 
 <h2 class="seccion-titulo">Datos</h2>
 
@@ -105,7 +106,8 @@
     {
         var primero = await Dialogos.ShowMessageBoxAsync(
             "Borrar todo",
-            "Se van a borrar todos tus recordatorios, notas y configuración. Esto no se puede deshacer.",
+            "Se van a borrar todos tus recordatorios, notas, avisos pospuestos y configuración, y se desconectan Google y la IA en este navegador. " +
+            "Los eventos que ya están en tu calendario «Acordate» de Google no se tocan. Esto no se puede deshacer.",
             yesText: "Continuar", cancelText: "Cancelar");
         if (primero != true) return;
 
@@ -117,6 +119,9 @@
 
         try
         {
+            // Google y los avisos son opcionales (en las pruebas pueden no estar registrados).
+            if (Servicios.GetService<Acordate.Services.Google.GoogleCalendarService>() is { } google) await google.DesconectarAsync();
+            if (Servicios.GetService<NotificacionesService>() is { } avisos) await avisos.OlvidarPospuestosAsync();
             await Recordatorios.ReemplazarTodosAsync([]);
             await Notas.ReemplazarTodosAsync([]);
             await Cfg.ReemplazarAsync(new Acordate.Models.Configuracion());

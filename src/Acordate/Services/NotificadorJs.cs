@@ -9,8 +9,9 @@ public interface INotificadorNavegador
 {
     Task<PermisoNotificaciones> PermisoAsync();
     Task<PermisoNotificaciones> PedirPermisoAsync();
-    /// <summary>Muestra una notificación. Al hacerle clic se abre la pestaña Recordatorios (y el recordatorio, si se pasa <paramref name="abrirId"/>).</summary>
-    Task MostrarAsync(string titulo, string cuerpo, string tag, Guid? abrirId);
+    /// <summary>Muestra una notificación. Al hacerle clic se abre <paramref name="destino"/>, una dirección relativa de la app
+    /// («recordatorios?abrir={id}», «calendario?dia=2026-12-09», «recordatorios»).</summary>
+    Task MostrarAsync(string titulo, string cuerpo, string tag, string destino);
 }
 
 public sealed class NotificadorJs(IJSRuntime js) : INotificadorNavegador
@@ -26,8 +27,8 @@ public sealed class NotificadorJs(IJSRuntime js) : INotificadorNavegador
     public async Task<PermisoNotificaciones> PedirPermisoAsync() =>
         Convertir(await (await Modulo()).InvokeAsync<string>("pedirPermiso"));
 
-    public async Task MostrarAsync(string titulo, string cuerpo, string tag, Guid? abrirId) =>
-        await (await Modulo()).InvokeVoidAsync("mostrar", titulo, cuerpo, tag, abrirId?.ToString());
+    public async Task MostrarAsync(string titulo, string cuerpo, string tag, string destino) =>
+        await (await Modulo()).InvokeVoidAsync("mostrar", titulo, cuerpo, tag, destino);
 
     private static PermisoNotificaciones Convertir(string valor) => valor switch
     {
