@@ -314,7 +314,7 @@ public class NotasTests : MudBunitContext
         Guardar("Recetas");
         var cut = Pagina();
 
-        cut.Find("select[data-test=filtro-etiqueta]").Change(facu.Id.ToString());
+        FiltroUi.Tildar(cut, "Facultad");
 
         cut.WaitForAssertion(() => Assert.DoesNotContain("Recetas", cut.Markup));
         Assert.Contains("Capítulo 3", cut.Markup);
@@ -326,7 +326,7 @@ public class NotasTests : MudBunitContext
         var facu = Services.GetRequiredService<EtiquetasService>().ObtenerOCrearAsync("Facultad").GetAwaiter().GetResult()!;
         Guardar("Capítulo 3");
         var cut = Pagina();
-        cut.Find("select[data-test=filtro-etiqueta]").Change(facu.Id.ToString());
+        FiltroUi.Tildar(cut, "Facultad");
 
         cut.Find("[data-test=nueva-nota]").Click();
 

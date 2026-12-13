@@ -16,7 +16,7 @@
 @* Todo lo de un tag junto, como un Inicio filtrado (diseño de tags). *@
 <header class="encabezado">
     <h1>Etiquetas</h1>
-    @if (Elegida is not null)
+    @if (Elegidas.Count > 0)
     {
         <div class="selector" role="group" aria-label="Vista del calendario">
             <button type="button" class="vb @(_vista == VistaInicio.DosSemanas ? "on" : "")" data-test="ver-dos-semanas"
@@ -39,9 +39,9 @@ else
         @foreach (var e in Tags.Todas)
         {
             var id = e.Id;
-            var elegida = Elegida?.Id == id;
+            var elegida = Filtro.Ids.Contains(id);
             <button type="button" class="tag @(elegida ? "elegida" : "")" data-test="elegir-@e.Nombre" style="--tag: var(--ac-tag-@e.Color)"
-                    aria-pressed="@(elegida ? "true" : "false")" @onclick="@(() => Nav.NavigateTo($"etiquetas?id={id}"))">
+                    aria-pressed="@(elegida ? "true" : "false")" @onclick="@(() => Ir(Filtro.Alternar(id)))">
                 <span class="punto"></span>
                 <span class="nombre">@e.Nombre</span>
                 <span class="cantidad" title="Recordatorios y notas con esta etiqueta">@Cantidad(id)</span>
@@ -49,10 +49,21 @@ else
         }
     </nav>
 
-    @if (Elegida is { } tag)
+    @if (Elegidas.Count > 1)
     {
+        <div class="opciones modo" role="radiogroup" aria-label="Mostrar lo que tenga">
+            <button type="button" role="radio" class="opcion @(Filtro.Todas ? "" : "elegida")" data-test="etiquetas-cualquiera"
+                    aria-checked="@(Filtro.Todas ? "false" : "true")" @onclick="() => Ir(Filtro with { Todas = false })">Alguna de ellas</button>
+            <button type="button" role="radio" class="opcion @(Filtro.Todas ? "elegida" : "")" data-test="etiquetas-todas"
+                    aria-checked="@(Filtro.Todas ? "true" : "false")" @onclick="() => Ir(Filtro with { Todas = true })">Todas ellas</button>
+        </div>
+    }
+
+    @if (Elegidas.Count > 0)
+    {
+        var nombres = Nombres;
         var recordatorios = DelTag;
-        var notas = _notas.Where(n => n.Etiquetas.Contains(tag.Id)).OrderByDescending(n => n.Fijada).ThenByDescending(n => n.ActualizadoEn).ToList();
+        var notas = _notas.Where(n => Filtro.Coincide(n.Etiquetas)).OrderByDescending(n => n.Fijada).ThenByDescending(n => n.ActualizadoEn).ToList();
 
         <section class="ac-panel calendario" data-test="seccion-calendario">
             <GrillaMes Rango="AgendaInicio.Rango(_vista, Hoy, Cfg.Actual.PrimerDiaSemana)" Hoy="Hoy" PrimerDia="Cfg.Actual.PrimerDiaSemana"
@@ -64,7 +75,7 @@ else
             <h2>Recordatorios</h2>
             @if (recordatorios.Count == 0)
             {
-                <p class="vacio">No hay recordatorios con «@tag.Nombre».</p>
+                <p class="vacio">No hay recordatorios con @nombres.</p>
             }
             else
             {
@@ -82,7 +93,7 @@ else
             <h2>Notas</h2>
             @if (notas.Count == 0)
             {
-                <p class="vacio">No hay notas con «@tag.Nombre».</p>
+                <p class="vacio">No hay notas con @nombres.</p>
             }
             else
             {
@@ -106,7 +117,8 @@ else
 }
 
 @code {
-    [SupplyParameterFromQuery] public Guid? Id { get; set; }
+    [SupplyParameterFromQuery(Name = "id")] public Guid[]? Ids { get; set; }
+    [SupplyParameterFromQuery] public string? Modo { get; set; }
 
     private VistaInicio _vista;
     private IReadOnlyList<Recordatorio> _activos = [];
@@ -114,12 +126,23 @@ else
 
     private DateOnly Hoy => DateOnly.FromDateTime(Tiempo.GetLocalNow().DateTime);
 
-    // Un id que no existe (tag borrado) muestra la lista para elegir otro.
-    private Etiqueta? Elegida => Id is { } id ? Tags.Obtener(id) : null;
+    // Varias etiquetas elegidas (?id=…&id=…), con alguna o con todas (&modo=todas). Un id que no existe se ignora.
+    private FiltroTags Filtro => new FiltroTags((Ids ?? []).Distinct().ToList(), Modo == "todas").Aplicable(Tags);
+
+    private IReadOnlyList<Etiqueta> Elegidas => Filtro.Ids.Select(Tags.Obtener).OfType<Etiqueta>().ToList();
+
+    private string Nombres => string.Join(Filtro.Todas ? " y " : " o ", Elegidas.Select(e => $"«{e.Nombre}»"));
+
+    private void Ir(FiltroTags f)
+    {
+        var partes = f.Ids.Select(id => $"id={id}").ToList();
+        if (f.Todas && f.Ids.Count > 0) partes.Add("modo=todas");
+        Nav.NavigateTo(partes.Count == 0 ? "etiquetas" : "etiquetas?" + string.Join("&", partes));
+    }
 
     // Lo activo (no archivado), con fecha primero.
-    private IReadOnlyList<Recordatorio> DelTag => Elegida is { } tag
-        ? _activos.Where(r => r.Etiquetas.Contains(tag.Id))
+    private IReadOnlyList<Recordatorio> DelTag => Elegidas.Count > 0
+        ? _activos.Where(r => Filtro.Coincide(r.Etiquetas))
             .OrderBy(r => r.Fecha is null).ThenBy(r => r.Fecha).ThenBy(r => r.Hora).ThenBy(r => r.Titulo).ToList()
         : [];
 

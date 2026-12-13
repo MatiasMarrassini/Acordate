@@ -42,9 +42,9 @@
 
     private IReadOnlyList<Recordatorio> _rutinas = [];
 
-    [Parameter] public Guid? Etiqueta { get; set; }
+    [Parameter] public FiltroTags Filtro { get; set; } = FiltroTags.Ninguno;
 
-    private IEnumerable<Recordatorio> Visibles => Etiqueta is { } id ? _rutinas.Where(r => r.Etiquetas.Contains(id)) : _rutinas;
+    private IEnumerable<Recordatorio> Visibles => _rutinas.Where(r => Filtro.Coincide(r.Etiquetas));
 
     private DateOnly Hoy => DateOnly.FromDateTime(Tiempo.GetLocalNow().DateTime);
 

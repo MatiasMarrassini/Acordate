@@ -47,3 +47,4 @@
 .grilla ::deep .nota { break-inside: avoid; margin-bottom: 12px; }
 .vacio { color: var(--ac-texto2); }
 .seccion .vacio { color: rgba(255, 255, 255, .8); margin: 0; }
+.modo { margin: 0 0 12px; }

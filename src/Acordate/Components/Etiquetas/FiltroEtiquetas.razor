@@ -1,0 +1,70 @@
+@implements IDisposable
+@inject EtiquetasService Svc
+
+@* Filtra por una o varias etiquetas: con cualquiera de ellas o con todas (tanda E2). Solo aparece si hay tags. *@
+@if (Svc.Todas.Count > 0)
+{
+    var vigente = Valor.Aplicable(Svc);
+    <div class="filtro-etiquetas" data-test="filtro-etiquetas">
+        <button type="button" class="ac-filtro abrir @(vigente.Vacio ? "" : "activo")" data-test="abrir-filtro-etiquetas"
+                aria-haspopup="true" aria-expanded="@(_abierto ? "true" : "false")" title="Filtrar por etiquetas"
+                @onclick="() => _abierto = !_abierto">@Resumen(vigente) ▾</button>
+        @if (_abierto)
+        {
+            <div class="fondo" @onclick="() => _abierto = false"></div>
+            <div class="panel" role="group" aria-label="Filtrar por etiquetas" data-test="panel-filtro-etiquetas"
+                 @onkeydown="Tecla" @onkeydown:stopPropagation="true">
+                @foreach (var e in Svc.Todas)
+                {
+                    var id = e.Id;
+                    <label class="opcion-tag" style="--tag: var(--ac-tag-@e.Color)">
+                        <input type="checkbox" data-test="filtro-tag-@e.Nombre" checked="@vigente.Ids.Contains(id)"
+                               @onchange="() => CambiarAsync(vigente.Alternar(id))" />
+                        <span class="punto"></span>@e.Nombre
+                    </label>
+                }
+                @if (Svc.Todas.Count > 1)
+                {
+                    <p class="modo-titulo">Mostrar lo que tenga</p>
+                    <div class="modo" role="radiogroup" aria-label="Mostrar lo que tenga">
+                        <button type="button" role="radio" data-test="filtro-cualquiera" class="@(vigente.Todas ? "" : "elegida")"
+                                aria-checked="@(vigente.Todas ? "false" : "true")" @onclick="() => CambiarAsync(vigente with { Todas = false })">Alguna</button>
+                        <button type="button" role="radio" data-test="filtro-todas" class="@(vigente.Todas ? "elegida" : "")"
+                                aria-checked="@(vigente.Todas ? "true" : "false")" @onclick="() => CambiarAsync(vigente with { Todas = true })">Todas</button>
+                    </div>
+                }
+                @if (!vigente.Vacio)
+                {
+                    <button type="button" class="limpiar" data-test="limpiar-filtro" @onclick="() => CambiarAsync(FiltroTags.Ninguno)">Quitar el filtro</button>
+                }
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public FiltroTags Valor { get; set; } = FiltroTags.Ninguno;
+    [Parameter] public EventCallback<FiltroTags> ValorChanged { get; set; }
+
+    private bool _abierto;
+
+    private string Resumen(FiltroTags f) => f.Ids.Count switch
+    {
+        0 => "Todas las etiquetas",
+        1 => Svc.Obtener(f.Ids[0])?.Nombre ?? "Todas las etiquetas",
+        var n => f.Todas ? $"{n} etiquetas (todas)" : $"{n} etiquetas",
+    };
+
+    private Task CambiarAsync(FiltroTags nuevo) => ValorChanged.InvokeAsync(nuevo);
+
+    private void Tecla(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") _abierto = false;
+    }
+
+    protected override void OnInitialized() => Svc.Cambio += Refrescar;
+
+    private void Refrescar() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Svc.Cambio -= Refrescar;
+}
