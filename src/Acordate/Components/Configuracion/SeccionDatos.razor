@@ -29,6 +29,13 @@
 </div>
 <p class="ayuda">El backup guarda todos tus recordatorios, notas y configuración en un archivo JSON.</p>
 
+<p class="etiqueta" style="margin-top:24px">Calendario</p>
+<button type="button" class="opcion" data-test="exportar-ics" @onclick="ExportarIcsAsync">
+    <MudIcon Icon="@Icons.Material.Outlined.EventNote" />
+    <span>Exportar calendario (.ics)</span>
+</button>
+<p class="ayuda">Para importar tus recordatorios con fecha en otro calendario (Outlook, Apple, Google). Las rutinas van como eventos que se repiten; los eventos traídos de Google no van.</p>
+
 <p class="etiqueta" style="margin-top:24px">Archivo</p>
 <a class="opcion" href="recordatorios?vista=archivo" data-test="ir-archivo" style="display:inline-flex; text-decoration:none">
     <MudIcon Icon="@Icons.Material.Outlined.Inventory2" />
@@ -52,6 +59,15 @@
         var modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./js/acordate-util.js");
         await modulo.InvokeVoidAsync("descargarArchivo", nombre, json);
         Snackbar.Add("Backup exportado", Severity.Success);
+    }
+
+    private async Task ExportarIcsAsync()
+    {
+        var ics = ExportarIcs.Generar(await Recordatorios.ObtenerTodosAsync(), Tiempo.GetUtcNow().UtcDateTime);
+        var nombre = $"acordate-calendario-{Tiempo.GetLocalNow():yyyy-MM-dd}.ics";
+        var modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./js/acordate-util.js");
+        await modulo.InvokeVoidAsync("descargarArchivo", nombre, ics, "text/calendar");
+        Snackbar.Add("Calendario exportado", Severity.Success);
     }
 
     private const string ErrorGuardado = "No se pudieron guardar los datos en el navegador. Probá de nuevo.";

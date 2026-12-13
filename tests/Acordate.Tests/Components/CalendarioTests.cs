@@ -521,4 +521,17 @@ public class CalendarioTests : MudBunitContext
 
         Assert.Equal((r.Id, new DateOnly(2026, 12, 18)), movido);
     }
+
+    // ---- Tanda E4, punto 25 ----
+
+    [Fact]
+    public void Imprimir_LlamaAImprimirLaVista()
+    {
+        JSInterop.SetupVoid("print");
+        var cut = Pagina();
+
+        cut.Find("[data-test=imprimir]").Click();
+
+        Assert.Single(JSInterop.Invocations, i => i.Identifier == "print");
+    }
 }

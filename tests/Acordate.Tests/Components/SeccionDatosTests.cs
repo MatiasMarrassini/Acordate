@@ -89,4 +89,24 @@ public class SeccionDatosTests : MudBunitContext
         cut.WaitForAssertion(() => Assert.Equal(EstadoGoogle.Desconectado, google.Estado));
         Assert.Empty((await almacen.CargarAsync()).Pospuestos);
     }
+
+    // ---- Tanda E4, punto 25 ----
+
+    [Fact]
+    public async Task ExportarCalendario_DescargaUnIcs()
+    {
+        var r = RecordatorioFactory.Crear(TipoRecordatorio.Importante, "Turno", new DateTime(2026, 12, 9));
+        r.Fecha = new DateOnly(2026, 12, 17);
+        await _recordatorios.GuardarAsync(r);
+        var modulo = JSInterop.SetupModule("./js/acordate-util.js");
+        modulo.SetupVoid("descargarArchivo", _ => true);
+        var cut = Render<SeccionDatos>();
+
+        cut.Find("[data-test=exportar-ics]").Click();
+
+        cut.WaitForAssertion(() => Assert.Single(modulo.Invocations, i => i.Identifier == "descargarArchivo"));
+        var args = modulo.Invocations.Single(i => i.Identifier == "descargarArchivo").Arguments;
+        Assert.EndsWith(".ics", (string)args[0]!);
+        Assert.Contains("SUMMARY:Turno", (string)args[1]!);
+    }
 }
