@@ -19,6 +19,10 @@ public sealed record Configuracion
     public Tema Tema { get; init; } = Tema.Sistema;
     public VistaInicio VistaInicio { get; init; } = VistaInicio.DosSemanas;
     public bool BarraLateralFijada { get; init; }
+    /// <summary>Claves de <c>NavItems</c> que no se muestran (tanda E2). Inicio no se puede ocultar.</summary>
+    public IReadOnlyList<string> PestanasOcultas { get; init; } = [];
+    /// <summary>Orden elegido de las pestañas, por clave; las que falten van al final en el orden de siempre.</summary>
+    public IReadOnlyList<string> OrdenPestanas { get; init; } = [];
     /// <summary>Siempre angosta, sin abrirse al pasar el mouse. Si está fijada, gana fijada.</summary>
     public bool BarraLateralMinimizada { get; init; }
     public AvisoAnticipado AvisoPorDefecto { get; init; } = AvisoAnticipado.EnElMomento;

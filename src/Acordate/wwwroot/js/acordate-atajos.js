@@ -1,5 +1,5 @@
 // Atajos de teclado (tanda A). Las teclas tienen que coincidir con Atajos.Lista en Services/Atajos.cs.
-const teclas = new Set(["n", "N", "/", "1", "2", "3", "4", "5", "?"]);
+const teclas = new Set(["n", "N", "/", "1", "2", "3", "4", "5", "6", "7", "8", "9", "?"]);
 let manejador = null;
 
 function enCampo(destino) {

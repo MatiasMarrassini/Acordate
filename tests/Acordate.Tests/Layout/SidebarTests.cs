@@ -74,4 +74,17 @@ public class SidebarTests : MudBunitContext
         // Sin texto visible, cada ícono dice qué es al pasar el mouse.
         Assert.Equal("Configuración", cut.Find("[data-test=configuracion]").GetAttribute("title"));
     }
+
+    [Fact]
+    public async Task Pestanas_OcultasYReordenadas()
+    {
+        await _cfg.InicializarAsync();
+        await _cfg.ActualizarAsync(c => c with { PestanasOcultas = ["calendario"], OrdenPestanas = ["notas"] });
+        var cut = Render<Sidebar>();
+
+        var titulos = cut.FindAll("a.item[data-seccion]").Select(a => a.TextContent.Trim()).ToList();
+
+        Assert.Equal(["Inicio", "Notas", "Recordatorios", "Etiquetas"], titulos);
+        Assert.Equal("Notas (2)", cut.Find("[data-seccion=notas]").GetAttribute("title"));
+    }
 }

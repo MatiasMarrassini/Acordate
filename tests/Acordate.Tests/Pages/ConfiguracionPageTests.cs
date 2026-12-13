@@ -440,4 +440,21 @@ public class ConfiguracionPageTests : MudBunitContext
         cut.Find("[data-test=formato-24]").Click();
         Assert.True(_cfg.Actual.Formato24h);
     }
+
+    [Fact]
+    public void Pestanas_OcultarYReordenar()
+    {
+        var cut = Render<ConfiguracionPage>();
+        cut.Find("[data-test=cat-pestanas]").Click();
+
+        Assert.True(cut.Find("input[data-test=mostrar-inicio]").HasAttribute("disabled"));
+        cut.Find("input[data-test=mostrar-calendario]").Change(false);
+        Assert.Equal(["calendario"], _cfg.Actual.PestanasOcultas);
+
+        cut.Find("[data-test=bajar-recordatorios]").Click();
+        Assert.Equal(["inicio", "calendario", "notas", "recordatorios", "etiquetas"], _cfg.Actual.OrdenPestanas);
+
+        cut.Find("input[data-test=mostrar-calendario]").Change(true);
+        Assert.Empty(_cfg.Actual.PestanasOcultas);
+    }
 }
