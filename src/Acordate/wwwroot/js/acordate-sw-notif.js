@@ -11,7 +11,7 @@ self.addEventListener("notificationclick", event => {
         const app = ventanas[0];
         if (minutos > 0) {
             // Posponer no necesita traer la app al frente.
-            if (app) app.postMessage({ origen: "acordate-notif", tipo: "posponer", tag: datos.tag, minutos });
+            if (app) app.postMessage({ origen: "acordate-notif", tipo: "posponer", tag: datos.tag, minutos, datos: datos.datos });
             return;
         }
         const destino = datos.destino || "recordatorios";

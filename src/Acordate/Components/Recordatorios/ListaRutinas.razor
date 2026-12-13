@@ -30,7 +30,7 @@
                 <span class="hora">@(r.Hora is { } h ? PresentacionRecordatorio.Hora(h, PresentacionRecordatorio.Doce(ServiciosHora)) : "—")</span>
                 <span class="rutina-titulo @(hecha ? "hecha" : "")">@r.Titulo</span>
                 <FueguitoRacha Rutina="r" Hoy="Hoy" />
-                <span class="resumen" data-test="resumen-rutina">@Rachas.TextoResumen(Rachas.Resumen(r, Hoy))</span>
+                <span class="cumplimiento" data-test="resumen-rutina">@Rachas.TextoResumen(Rachas.Resumen(r, Hoy))</span>
                 <span class="resumen">@ResumenRepeticion(r)</span>
                 <span class="barra-importancia" style="background:@PresentacionRecordatorio.VariableColor(r.Importancia)"
                       title="Importancia @PresentacionRecordatorio.TextoImportancia(r.Importancia)"></span>

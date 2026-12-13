@@ -16,6 +16,7 @@ public sealed class NotificadorFalso : INotificadorNavegador
     public List<(string Titulo, string Cuerpo, string Tag, string Destino)> Mostradas { get; } = [];
     /// <summary>Los tags de las notificaciones que se mostraron con los botones para posponer (tanda E3).</summary>
     public List<string> Posponibles { get; } = [];
+    public Dictionary<string, string> DatosPosponer { get; } = [];
 
     public Task<PermisoNotificaciones> PermisoAsync() => Task.FromResult(Permiso);
 
@@ -26,12 +27,12 @@ public sealed class NotificadorFalso : INotificadorNavegador
         return Task.FromResult(Permiso);
     }
 
-    public Task MostrarAsync(string titulo, string cuerpo, string tag, string destino) => MostrarAsync(titulo, cuerpo, tag, destino, false);
+    public Task MostrarAsync(string titulo, string cuerpo, string tag, string destino) => MostrarAsync(titulo, cuerpo, tag, destino, null);
 
-    public Task MostrarAsync(string titulo, string cuerpo, string tag, string destino, bool posponible)
+    public Task MostrarAsync(string titulo, string cuerpo, string tag, string destino, string? datosPosponer)
     {
         Mostradas.Add((titulo, cuerpo, tag, destino));
-        if (posponible) Posponibles.Add(tag);
+        if (datosPosponer is not null) { Posponibles.Add(tag); DatosPosponer[tag] = datosPosponer; }
         return Task.CompletedTask;
     }
 }
@@ -254,6 +255,22 @@ public class NotificacionesServiceTests
         Assert.Empty(_notificador.Mostradas);
         IrA(9, 32);
         await svc.ChequearAsync();
+        Assert.Single(_notificador.Mostradas);
+    }
+
+    [Fact]
+    public async Task DesdeLaNotificacion_DespuesDeRecargar_IgualPospone()
+    {
+        var (svc, _) = await AvisoMostradoAsync();
+        var datos = _notificador.DatosPosponer.Single().Value;
+        var clave = svc.EnPantalla[0].Clave;
+        // Recargar la app: el panel arranca vacío.
+        var otro = Nuevo();
+
+        await otro.PosponerDesdeNotificacionAsync(clave, 10, datos);
+
+        IrA(8, 42);
+        await otro.ChequearAsync();
         Assert.Single(_notificador.Mostradas);
     }
 

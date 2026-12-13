@@ -102,9 +102,11 @@ public sealed class NotificacionesService(
             : r.Estado != EstadoTablero.Finalizado);
 
     /// <summary>Saca el aviso del panel y lo vuelve a avisar más tarde. No cambia el recordatorio.</summary>
-    public async Task PosponerAsync(string clave, Posponer cuanto)
+    public Task PosponerAsync(string clave, Posponer cuanto) =>
+        _enPantalla.FirstOrDefault(a => a.Clave == clave) is { } a ? PosponerAsync(a, cuanto) : Task.CompletedTask;
+
+    private async Task PosponerAsync(Aviso a, Posponer cuanto)
     {
-        if (_enPantalla.FirstOrDefault(a => a.Clave == clave) is not { } a) return;
 
         var ahora = tiempo.GetLocalNow().DateTime;
         var momento = cuanto switch
@@ -123,7 +125,7 @@ public sealed class NotificacionesService(
         }
         finally { _estadoOcupado.Release(); }
 
-        _enPantalla.Remove(a);
+        _enPantalla.RemoveAll(e => e.Clave == a.Clave);
         Cambio?.Invoke();
     }
 
@@ -135,7 +137,7 @@ public sealed class NotificacionesService(
         foreach (var a in avisos.Except(atrasados))
             await notificador.MostrarAsync(
                 a.Externo ? $"📅 Acordate: {a.Titulo}" : $"{PresentacionRecordatorio.Marca(a.Importancia)} Acordate: {a.Titulo}",
-                a.Detalle, a.Clave, Destino(a), posponible: true);
+                a.Detalle, a.Clave, Destino(a), System.Text.Json.JsonSerializer.Serialize(a));
 
         if (atrasados.Count > 0)
             await notificador.MostrarAsync(
@@ -165,12 +167,21 @@ public sealed class NotificacionesService(
     }
 
     /// <summary>«10 min» o «1 hora» tocados en la notificación de Windows (tanda E3, punto 18).</summary>
-    public Task PosponerDesdeNotificacionAsync(string clave, int minutos) => minutos switch
+    /// Si el aviso ya no está en el panel (se recargó la app o se descartó), se usa lo que trajo la notificación.
+    public Task PosponerDesdeNotificacionAsync(string clave, int minutos, string? datos = null)
     {
-        10 => PosponerAsync(clave, Posponer.Minutos10),
-        60 => PosponerAsync(clave, Posponer.Hora1),
-        _ => Task.CompletedTask,
-    };
+        Posponer? cuanto = minutos switch { 10 => Posponer.Minutos10, 60 => Posponer.Hora1, _ => null };
+        if (cuanto is not { } c) return Task.CompletedTask;
+        var aviso = _enPantalla.FirstOrDefault(a => a.Clave == clave) ?? Leer(datos);
+        return aviso is not null && aviso.Clave == clave ? PosponerAsync(aviso, c) : Task.CompletedTask;
+    }
+
+    private static Aviso? Leer(string? datos)
+    {
+        if (string.IsNullOrEmpty(datos)) return null;
+        try { return System.Text.Json.JsonSerializer.Deserialize<Aviso>(datos); }
+        catch (System.Text.Json.JsonException) { return null; }
+    }
 
     public Task EscucharNotificacionesAsync() => notificador.EscucharAccionesAsync(PosponerDesdeNotificacionAsync);
 
