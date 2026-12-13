@@ -89,4 +89,49 @@ public class InterpreteRapidoE1Tests
         var c = I("mañana de 20 a 18 algo");
         Assert.Null(c.HoraFin);
     }
+
+    // ---- Revisión final de E1 ----
+
+    [Theory]
+    [InlineData("mañana a las 9 vamos al médico", "Vamos al médico", "2026-12-10", "09:00")]
+    [InlineData("hoy a las 20 los chicos al club", "Los chicos al club", "2026-12-09", "20:00")]
+    [InlineData("a las 11 nos vemos", "Nos vemos", "2026-12-09", "11:00")]
+    [InlineData("mañana 9 los chicos al dentista", "Los chicos al dentista", "2026-12-10", "09:00")]
+    [InlineData("mañana a las 7 dos turnos", "Dos turnos", "2026-12-10", "07:00")]
+    public void HoraSeguidaDeArticuloOVerbo_SigueSiendoHora(string texto, string titulo, string fecha, string hora)
+    {
+        var c = I(texto);
+        Assert.Equal(titulo, c.Titulo);
+        Assert.Equal(DateOnly.Parse(fecha), c.Fecha);
+        Assert.Equal(TimeOnly.Parse(hora), c.Hora);
+    }
+
+    [Theory]
+    [InlineData("estudiar capítulos 3 a 5", "Estudiar capítulos 3 a 5")]
+    [InlineData("leer páginas 10 a 20", "Leer páginas 10 a 20")]
+    [InlineData("comprar 3 a 4 kg de papa", "Comprar 3 a 4 kg de papa")]
+    public void NumerosSueltos_NoSonUnRango(string texto, string titulo)
+    {
+        var c = I(texto);
+        Assert.Equal(titulo, c.Titulo);
+        Assert.Null(c.Hora);
+        Assert.Null(c.Fecha);
+    }
+
+    [Theory]
+    [InlineData("hoy 18 a 20 gimnasio", "Gimnasio", "18:00", "20:00")]
+    [InlineData("desde 14 a 16 taller", "Taller", "14:00", "16:00")]
+    public void RangoDespuesDelDiaOConDesde(string texto, string titulo, string desde, string hasta) =>
+        Rangos(texto, titulo, desde, hasta);
+
+    [Theory]
+    [InlineData("reunión a las 8 pm", "Reunión", "20:00")]
+    [InlineData("mañana a las 8 pm cena", "Cena", "20:00")]
+    [InlineData("mañana a las 8 a.m. vuelo", "Vuelo", "08:00")]
+    public void ALasConAmPm_NoDejaRestosEnElTitulo(string texto, string titulo, string hora)
+    {
+        var c = I(texto);
+        Assert.Equal(titulo, c.Titulo);
+        Assert.Equal(TimeOnly.Parse(hora), c.Hora);
+    }
 }
