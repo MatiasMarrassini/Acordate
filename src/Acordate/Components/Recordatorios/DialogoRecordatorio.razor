@@ -21,8 +21,7 @@
                               Value="@_r.Titulo" ValueChanged="CambiarTitulo"
                               Error="_errorTitulo" ErrorText="Poné un título" />
 
-                <MudTextField T="string" Label="Descripción" Variant="Variant.Outlined" Lines="2" Sizing="InputSizing.Auto" data-test="descripcion"
-                              @bind-Value="_r.Descripcion" />
+                <Acordate.Components.Documento.EditorTexto Texto="@_r.Descripcion" Formato="@_r.DescripcionFormato" Cambio="CambiarDescripcion" />
 
                 <div>
                     <p class="etiqueta">Importancia</p>
@@ -417,6 +416,12 @@
 
     private static Recordatorio? Copiar(Recordatorio? r) =>
         r is null ? null : JsonSerializer.Deserialize<Recordatorio>(JsonSerializer.Serialize(r));
+
+    private void CambiarDescripcion((string Texto, string? Formato) d)
+    {
+        _r!.Descripcion = d.Texto;
+        _r.DescripcionFormato = d.Formato;
+    }
 
     private Recordatorio Nuevo(TipoRecordatorio tipo, string titulo)
     {

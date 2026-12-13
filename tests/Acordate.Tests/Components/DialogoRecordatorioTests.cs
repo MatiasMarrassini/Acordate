@@ -667,4 +667,38 @@ public class DialogoRecordatorioTests : MudBunitContext
         Assert.Equal((TipoRecordatorio.General, Importancia.Alta), (r.Tipo, r.Importancia));
         Assert.Equal("Agua", Assert.Single(r.Checklist).Texto);
     }
+
+    // ---- Tanda E4, punto 24: descripción con formato ----
+
+    [Fact]
+    public async Task Descripcion_DesdeElEditor_GuardaFormatoYTexto()
+    {
+        var tarea = AbrirNuevo(TipoRecordatorio.Importante);
+        _provider.Find("input[data-test=titulo]").Change("Banco");
+        const string formato = """{"ops":[{"insert":"Llevar "},{"insert":"DNI","attributes":{"bold":true}},{"insert":"\n"}]}""";
+
+        await _provider.InvokeAsync(() => _provider.FindComponent<Acordate.Components.Documento.EditorTexto>().Instance.AlCambiar(formato, "Llevar DNI\n"));
+        Click("guardar");
+
+        Assert.True(await tarea);
+        var r = Assert.Single(await _repo.ObtenerTodosAsync());
+        Assert.Equal(("Llevar DNI", formato), (r.Descripcion, r.DescripcionFormato));
+    }
+
+    [Fact]
+    public async Task Descripcion_EnTextoPlano_BorraElFormatoViejo()
+    {
+        var r = RecordatorioFactory.Crear(TipoRecordatorio.Importante, "Banco", Ahora);
+        r.Descripcion = "Llevar DNI";
+        r.DescripcionFormato = """{"ops":[{"insert":"Llevar DNI","attributes":{"bold":true}},{"insert":"\n"}]}""";
+        await _repo.GuardarAsync(r);
+        var tarea = AbrirEdicion(r.Id);
+
+        _provider.Find("[data-test=descripcion]").Change("Llevar pasaporte");
+        Click("guardar");
+
+        Assert.True(await tarea);
+        var guardado = (await _repo.ObtenerAsync(r.Id))!;
+        Assert.Equal(("Llevar pasaporte", (string?)null), (guardado.Descripcion, guardado.DescripcionFormato));
+    }
 }

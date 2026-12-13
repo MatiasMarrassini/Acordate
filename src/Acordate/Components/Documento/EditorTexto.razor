@@ -1,0 +1,68 @@
+@using Acordate.Services
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@* La descripción de un recordatorio con formato (tanda E4): el mismo Quill de las notas, sin imágenes ni botones propios.
+   Hasta que Quill avisa que está listo (o si no carga), se escribe en un campo de texto común. *@
+<div class="editor-texto">
+    <p class="etiqueta">@Etiqueta</p>
+    <div class="caja editor-cuerpo" hidden="@(!_listo)"><div @ref="_editor" class="quill-texto"></div></div>
+    @if (!_listo)
+    {
+        <textarea class="texto-plano" data-test="descripcion" rows="3" aria-label="@Etiqueta" value="@Texto"
+                  @onchange="CambiarPlanoAsync"></textarea>
+    }
+</div>
+
+@code {
+    [Parameter] public string Etiqueta { get; set; } = "Descripción";
+    [Parameter] public string? Texto { get; set; }
+    [Parameter] public string? Formato { get; set; }
+    /// <summary>El texto plano y el formato (null si se escribió sin formato).</summary>
+    [Parameter] public EventCallback<(string Texto, string? Formato)> Cambio { get; set; }
+
+    private ElementReference _editor;
+    private IJSObjectReference? _modulo;
+    private DotNetObjectReference<EditorTexto>? _yo;
+    private bool _creado;
+    private bool _listo;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_creado) return;
+        _creado = true;
+        try
+        {
+            _yo = DotNetObjectReference.Create(this);
+            _modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./js/acordate-editor.js");
+            _listo = await _modulo.InvokeAsync<bool>("crearTexto", _editor, Formato ?? DocumentoNota.DesdeTextoPlano(Texto ?? ""), _yo);
+            if (_listo) StateHasChanged();
+        }
+        catch (JSDisconnectedException) { }
+        catch (JSException) { /* sin Quill: queda el campo de texto */ }
+    }
+
+    [JSInvokable]
+    public Task AlCambiar(string formato, string texto)
+    {
+        var plano = texto.TrimEnd('\n');
+        // Vacío: sin formato, así una descripción borrada no deja un documento vacío guardado.
+        return Cambio.InvokeAsync((plano, string.IsNullOrWhiteSpace(plano) ? null : formato));
+    }
+
+    private Task CambiarPlanoAsync(ChangeEventArgs e) => Cambio.InvokeAsync((e.Value as string ?? "", null));
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_modulo is not null)
+            {
+                await _modulo.InvokeVoidAsync("destruir", _editor);
+                await _modulo.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException) { }
+        _yo?.Dispose();
+    }
+}

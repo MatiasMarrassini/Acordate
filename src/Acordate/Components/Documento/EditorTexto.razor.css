@@ -1,0 +1,7 @@
+.editor-texto { display: flex; flex-direction: column; gap: 4px; }
+.etiqueta { margin: 0; font-size: 12px; color: var(--ac-texto2); }
+.texto-plano { font: inherit; font-size: 14px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--ac-linea);
+    background: transparent; color: var(--ac-texto); resize: vertical; min-height: 64px; }
+.texto-plano:focus { outline: none; border-color: var(--ac-hoy-texto); }
+.caja { border: 1px solid var(--ac-linea); border-radius: 8px; padding: 4px 12px 6px; }
+.caja:focus-within { border-color: var(--ac-hoy-texto); }

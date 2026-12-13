@@ -1,12 +1,19 @@
 // Editor de notas con formato (tanda B). Quill 2.0.3 está copiado en lib/quill (sin CDN: funciona sin conexión)
 // y se carga recién la primera vez que se abre una nota. Los formatos tienen que coincidir con DocumentoNota.cs.
-const formatos = ["header", "bold", "italic", "underline", "strike", "list", "link"];
+const formatos = ["header", "bold", "italic", "underline", "strike", "list", "link", "color", "image"];
+
+// Tanda E4: 6 colores de texto (iguales a DocumentoNota.ColoresTexto) e imágenes achicadas.
+const colores = ["#e53935", "#fb8c00", "#43a047", "#1e88e5", "#8e24aa", "#757575"];
+const ladoMaximo = 1280;
+const pesoMaximo = 400 * 1024;
+const mensajePesada = "La imagen es muy pesada (más de 400 KB aun achicada). Probá con otra o recortala.";
 
 const titulos = {
     "ql-header[value='1']": "Título", "ql-header[value='2']": "Subtítulo",
     "ql-bold": "Negrita (Ctrl+B)", "ql-italic": "Cursiva (Ctrl+I)", "ql-underline": "Subrayado (Ctrl+U)", "ql-strike": "Tachado",
     "ql-list[value='bullet']": "Viñetas", "ql-list[value='ordered']": "Lista numerada", "ql-list[value='check']": "Lista para tildar",
     "ql-link": "Enlace", "ql-clean": "Quitar formato", "ql-recordatorio": "Crear recordatorio con esta línea",
+    "ql-color": "Color del texto", "ql-image": "Agregar imagen",
     "ql-ia": "Mejorar con IA",
 };
 
@@ -69,6 +76,51 @@ function textoParaIa(quill, elemento) {
     return [texto, hay];
 }
 
+// Achica la imagen a 1280 px de lado como JPEG. Devuelve el data: URL, o null si igual pesa demasiado.
+function achicar(archivo) {
+    return new Promise((ok, mal) => {
+        const url = URL.createObjectURL(archivo);
+        const img = new Image();
+        img.onload = () => {
+            URL.revokeObjectURL(url);
+            const escala = Math.min(1, ladoMaximo / Math.max(img.width, img.height));
+            const lienzo = document.createElement("canvas");
+            lienzo.width = Math.round(img.width * escala);
+            lienzo.height = Math.round(img.height * escala);
+            const ctx = lienzo.getContext("2d");
+            ctx.fillStyle = "#fff";   // las transparencias quedan blancas en JPEG
+            ctx.fillRect(0, 0, lienzo.width, lienzo.height);
+            ctx.drawImage(img, 0, 0, lienzo.width, lienzo.height);
+            const datos = lienzo.toDataURL("image/jpeg", 0.85);
+            // base64: 4 caracteres por cada 3 bytes.
+            ok((datos.length - datos.indexOf(",") - 1) * 3 / 4 > pesoMaximo ? null : datos);
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); mal(new Error("No se pudo leer la imagen")); };
+        img.src = url;
+    });
+}
+
+async function insertarImagenes(quill, dotnet, rango, archivos) {
+    let indice = rango ? rango.index : quill.getLength() - 1;
+    for (const archivo of archivos) {
+        if (!archivo.type.startsWith("image/")) continue;
+        let datos = null;
+        try { datos = await achicar(archivo); } catch { datos = null; }
+        if (!datos) { dotnet.invokeMethodAsync("AlAvisar", mensajePesada); continue; }
+        quill.insertEmbed(indice, "image", datos, "user");
+        indice++;
+    }
+    quill.setSelection(indice, 0, "silent");
+}
+
+function elegirImagen(quill, dotnet) {
+    const entrada = document.createElement("input");
+    entrada.type = "file";
+    entrada.accept = "image/*";
+    entrada.onchange = () => insertarImagenes(quill, dotnet, quill.getSelection(true), [...entrada.files]);
+    entrada.click();
+}
+
 export async function crear(elemento, formato, dotnet, conIa) {
     await cargarQuill();
     arreglarEnlaces();
@@ -82,15 +134,22 @@ export async function crear(elemento, formato, dotnet, conIa) {
                 container: [
                     [{ header: 1 }, { header: 2 }],
                     ["bold", "italic", "underline", "strike"],
+                    [{ color: colores }],
                     [{ list: "bullet" }, { list: "ordered" }, { list: "check" }],
-                    ["link", "clean"],
+                    ["link", "image", "clean"],
                     ["recordatorio"],
                     ...(conIa ? [["ia"]] : []),
                 ],
                 handlers: {
                     recordatorio: () => dotnet.invokeMethodAsync("AlCrearRecordatorio", lineaDelCursor(quill)),
                     ia: () => dotnet.invokeMethodAsync("AlMejorarConIa", ...textoParaIa(quill, elemento)),
+                    image: () => elegirImagen(quill, dotnet),
                 },
+            },
+            // Pegar o soltar imágenes: se achican igual que con el botón.
+            uploader: {
+                mimetypes: ["image/png", "image/jpeg", "image/webp", "image/gif"],
+                handler: (rango, archivos) => insertarImagenes(quill, dotnet, rango, archivos),
             },
         },
     });
@@ -160,6 +219,37 @@ export function aplicarIa(elemento, texto, modo, comoLista) {
         quill.insertText(total, "\n" + contenido, "user");
         quill.formatLine(total + 1, contenido.length, bloque, "user");
     }
+    return true;
+}
+
+// La descripción de un recordatorio (tanda E4): mismo formato de texto, sin imágenes ni botones de notas.
+export async function crearTexto(elemento, formato, dotnet) {
+    await cargarQuill();
+    arreglarEnlaces();
+    if (!elemento.isConnected || elemento.__quill) return false;
+    const quill = new window.Quill(elemento, {
+        theme: "snow",
+        formats: ["header", "bold", "italic", "underline", "strike", "list", "link", "color"],
+        placeholder: "Agregá detalles…",
+        modules: {
+            toolbar: [
+                ["bold", "italic", "underline", "strike"],
+                [{ color: colores }],
+                [{ list: "bullet" }, { list: "check" }],
+                ["link", "clean"],
+            ],
+            uploader: { mimetypes: [] },
+        },
+    });
+    const barra = quill.getModule("toolbar").container;
+    for (const [selector, titulo] of Object.entries(titulos)) {
+        barra.querySelectorAll("." + selector).forEach(b => { b.title = titulo; b.setAttribute("aria-label", titulo); });
+    }
+    try { quill.setContents(JSON.parse(formato), "silent"); } catch { /* documento roto: arranca vacío */ }
+    quill.on("text-change", () =>
+        dotnet.invokeMethodAsync("AlCambiar", JSON.stringify(quill.getContents()), quill.getText()));
+    elemento.__quill = quill;
+    elemento.__barra = barra;
     return true;
 }
 

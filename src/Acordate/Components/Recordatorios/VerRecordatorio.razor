@@ -28,7 +28,9 @@
 
                 @if (!string.IsNullOrWhiteSpace(_r.Descripcion))
                 {
-                    <p class="descripcion" data-test="ver-descripcion">@_r.Descripcion</p>
+                    <div class="descripcion" data-test="ver-descripcion">
+                        <Acordate.Components.Documento.CuerpoDocumento Lineas="DocumentoNota.LeerFormato(_r.DescripcionFormato, _r.Descripcion)" />
+                    </div>
                 }
 
                 <ul class="datos">

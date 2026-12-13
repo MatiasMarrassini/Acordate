@@ -178,3 +178,13 @@ html, body {
 
 /* Tanda C2: lo que entendió la IA en la carga rápida. */
 .vista-previa .chip.ia { background: rgba(124, 92, 255, .16); color: var(--ac-texto); }
+
+/* Imágenes dentro de una nota o una descripción (tanda E4): se arman a mano en CuerpoDocumento, sin CSS aislado. */
+.imagen-nota { display: block; max-width: 100%; max-height: 240px; border-radius: 6px; margin: 4px 0; object-fit: contain; }
+
+/* La descripción de un recordatorio usa el mismo editor, más bajo (tanda E4). */
+.editor-texto .editor-cuerpo .ql-editor { min-height: 56px; max-height: 30vh; padding-top: 8px; font-size: 14px; }
+/* Selector de color de Quill con los colores de la app. */
+.editor-cuerpo .ql-snow .ql-picker { color: var(--ac-texto2); }
+.editor-cuerpo .ql-snow .ql-picker-options { background: var(--ac-card); border: 1px solid var(--ac-linea); border-radius: 8px; padding: 6px; }
+.editor-cuerpo .ql-snow .ql-color-picker .ql-picker-item { border-radius: 50%; width: 18px; height: 18px; margin: 3px; }

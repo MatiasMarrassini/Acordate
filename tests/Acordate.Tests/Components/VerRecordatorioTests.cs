@@ -268,4 +268,18 @@ public class VerRecordatorioTests : MudBunitContext
         _provider.WaitForAssertion(() => Assert.Equal("Fiesta Lula", Assert.Single(_cfg.Actual.Plantillas).Nombre));
         avisos.WaitForAssertion(() => Assert.Contains("Plantilla guardada", avisos.Markup));
     }
+
+    // ---- Tanda E4, punto 24 ----
+
+    [Fact]
+    public async Task Ver_DescripcionConFormato_SeVeConFormato()
+    {
+        var r = await Guardado("Llevar DNI");
+        r.DescripcionFormato = """{"ops":[{"insert":"Llevar "},{"insert":"DNI","attributes":{"bold":true}},{"insert":"\n"}]}""";
+        await _repo.GuardarAsync(r);
+
+        _ = Abrir(r.Id);
+
+        Assert.Equal("DNI", _provider.Find("[data-test=ver-recordatorio] strong").TextContent);
+    }
 }

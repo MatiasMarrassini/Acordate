@@ -363,4 +363,19 @@ public class NotasTests : MudBunitContext
         avisos.WaitForAssertion(() => Assert.NotNull(_repo.ObtenerAsync(n.Id).Result));
         Assert.Equal("Recetas", (await _repo.ObtenerAsync(n.Id))!.Titulo);
     }
+
+    // ---- Tanda E4, punto 24 ----
+
+    [Fact]
+    public async Task ImagenPesada_SeAvisa()
+    {
+        var avisos = Render<MudSnackbarProvider>();
+        var n = Guardar("Recetas", "harina");
+        AbrirExistente(n.Id);
+        var editor = _dialogos.FindComponent<Acordate.Components.Notas.EditorNota>();
+
+        await _dialogos.InvokeAsync(() => editor.Instance.AlAvisar("La imagen es muy pesada"));
+
+        avisos.WaitForAssertion(() => Assert.Contains("La imagen es muy pesada", avisos.Markup));
+    }
 }

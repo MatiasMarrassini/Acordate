@@ -164,6 +164,10 @@
         }
     }
 
+    /// <summary>El editor avisa algo que no pudo hacer (por ejemplo, una imagen demasiado pesada).</summary>
+    [JSInvokable]
+    public void AlAvisar(string mensaje) => Snackbar.Add(mensaje, Severity.Warning);
+
     /// <summary>Quill avisa cada cambio con el documento nuevo y su texto plano.</summary>
     [JSInvokable]
     public Task AlCambiar(string formato, string texto)
