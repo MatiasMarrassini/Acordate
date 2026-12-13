@@ -155,4 +155,14 @@ public class DocumentoNotaTests
     [Fact]
     public void Descripcion_ConFormato_UsaElFormato() =>
         Assert.True(DocumentoNota.LeerFormato("""{"ops":[{"insert":"DNI","attributes":{"bold":true}},{"insert":"\n"}]}""", "DNI").Single().Tramos[0].Negrita);
+
+    // ---- Revisión de la tanda E4 ----
+
+    [Fact]
+    public void TieneContenido_ConSoloUnaImagen() =>
+        Assert.True(DocumentoNota.TieneImagen("""{"ops":[{"insert":{"image":"data:image/jpeg;base64,AAAA"}},{"insert":"\n"}]}"""));
+
+    [Fact]
+    public void TieneContenido_SinImagen() =>
+        Assert.False(DocumentoNota.TieneImagen("""{"ops":[{"insert":"\n"}]}"""));
 }

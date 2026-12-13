@@ -35,7 +35,7 @@ public sealed class NotasService(IRepositorio<Nota> repo, TimeProvider tiempo)
 
     public async Task GuardarAsync(Nota nota)
     {
-        if (string.IsNullOrWhiteSpace(nota.Titulo) && string.IsNullOrWhiteSpace(nota.Cuerpo))
+        if (string.IsNullOrWhiteSpace(nota.Titulo) && string.IsNullOrWhiteSpace(nota.Cuerpo) && !DocumentoNota.TieneImagen(nota.Formato))
         {
             // Como en Keep: vaciar una nota la elimina, y una nueva vacía nunca se guarda.
             if (await repo.ObtenerAsync(nota.Id) is null) return;

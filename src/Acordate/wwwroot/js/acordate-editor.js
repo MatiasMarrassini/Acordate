@@ -47,6 +47,23 @@ function lineaDelCursor(quill) {
     return quill.getText(quill.getIndex(linea), linea.length()).replace(/\n$/, "");
 }
 
+// Del documento al texto: getText no cuenta las imágenes. Devuelve el índice del documento después de avanzar
+// «cuantos» caracteres de texto desde «desde» (las imágenes del medio cuentan 1 en el documento y 0 en el texto).
+function avanzar(quill, desde, cuantos) {
+    if (cuantos <= 0) return desde;
+    let idx = desde;
+    for (const op of quill.getContents(desde).ops) {
+        if (typeof op.insert === "string") {
+            if (cuantos <= op.insert.length) return idx + cuantos;
+            cuantos -= op.insert.length;
+            idx += op.insert.length;
+        } else {
+            idx += 1;
+        }
+    }
+    return idx;
+}
+
 let enlacesArreglados = false;
 
 // La barra de Quill guarda «google.com» tal cual, que sería un enlace relativo dentro de la app: se completa con https://.
@@ -56,6 +73,35 @@ function arreglarEnlaces() {
     const Link = window.Quill.import("formats/link");
     const original = Link.sanitize;
     Link.sanitize = url => original.call(Link, /^[a-z][a-z0-9+.-]*:/i.test(url) || url.startsWith("/") || url.startsWith("#") ? url : "https://" + url);
+}
+
+// Al pegar o soltar HTML, solo quedan las imágenes embebidas comunes (nunca de otra página);
+// si pesan de más, se descartan como al elegirlas con el botón.
+const imagenValida = /^data:image\/(jpeg|png|webp|gif);base64,/i;
+// Un color pegado queda solo si es uno de los 6 de la app (el navegador lo da como rgb()); si no, se descarta.
+function colorDeLaPaleta(valor) {
+    if (typeof valor !== "string") return null;
+    let hex = valor.trim().toLowerCase();
+    const rgb = hex.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+    if (rgb) hex = "#" + rgb.slice(1, 4).map(n => Number(n).toString(16).padStart(2, "0")).join("");
+    return colores.includes(hex) ? hex : null;
+}
+
+function filtrarImagenesPegadas(quill) {
+    const Delta = window.Quill.import("delta");
+    quill.clipboard.addMatcher(Node.ELEMENT_NODE, (nodo, delta) => {
+        for (const op of delta.ops) {
+            if (!op.attributes || !("color" in op.attributes)) continue;
+            const color = colorDeLaPaleta(op.attributes.color);
+            if (color) op.attributes.color = color; else delete op.attributes.color;
+        }
+        return delta;
+    });
+    quill.clipboard.addMatcher("IMG", (nodo, delta) => {
+        const src = nodo.getAttribute("src") || "";
+        const base64 = src.length - src.indexOf(",") - 1;
+        return imagenValida.test(src) && base64 * 3 / 4 <= pesoMaximo ? delta : new Delta();
+    });
 }
 
 // Lo que se manda a la IA al tocar «Mejorar con IA»: lo seleccionado o, si no hay (o es solo espacios), toda la nota.
@@ -71,7 +117,9 @@ function textoParaIa(quill, elemento) {
     const crudo = quill.getText(rango.index, rango.length);
     const inicio = crudo.length - crudo.trimStart().length;
     const texto = crudo.trim();
-    elemento.__selIa = { index: rango.index + inicio, length: texto.length };
+    // Con imágenes en el medio, el rango del documento es más largo que el texto.
+    const desde = avanzar(quill, rango.index, inicio);
+    elemento.__selIa = { index: desde, length: avanzar(quill, desde, texto.length) - desde };
     elemento.__textoIa = texto;
     return [texto, hay];
 }
@@ -153,6 +201,7 @@ export async function crear(elemento, formato, dotnet, conIa) {
             },
         },
     });
+    filtrarImagenesPegadas(quill);
     const barra = quill.getModule("toolbar").container;
     barra.querySelector(".ql-recordatorio").innerHTML = iconoRecordatorio;
     const botonIa = barra.querySelector(".ql-ia");
@@ -241,6 +290,7 @@ export async function crearTexto(elemento, formato, dotnet) {
             uploader: { mimetypes: [] },
         },
     });
+    filtrarImagenesPegadas(quill);
     const barra = quill.getModule("toolbar").container;
     for (const [selector, titulo] of Object.entries(titulos)) {
         barra.querySelectorAll("." + selector).forEach(b => { b.title = titulo; b.setAttribute("aria-label", titulo); });

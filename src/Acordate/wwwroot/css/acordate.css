@@ -201,5 +201,9 @@ html, body {
     .celda, .celda-vacia, .franja, .columna { border-color: #888 !important; background: #fff !important; }
     .evento { background: #fff !important; border: 1px solid #000 !important; border-left-width: 3px !important; color: #000 !important; break-inside: avoid; }
     .celda.hoy { border: 2px solid #000 !important; }
+    /* La semana entera, sin el scroll de la pantalla ni títulos cortados. */
+    .contenedor { max-height: none !important; overflow: visible !important; }
+    .esquina, .cabecera-dia { position: static !important; }
+    .evento { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
     .celda.hoy .numero { font-weight: 700; text-decoration: underline; }
 }

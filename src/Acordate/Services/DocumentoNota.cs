@@ -28,6 +28,10 @@ public static partial class DocumentoNota
     /// <summary>Los 6 colores de texto (tanda E4): rojo, naranja, verde, azul, violeta y gris. Tienen que coincidir con acordate-editor.js.</summary>
     public static readonly IReadOnlyList<string> ColoresTexto = ["#e53935", "#fb8c00", "#43a047", "#1e88e5", "#8e24aa", "#757575"];
 
+    /// <summary>Si el documento tiene alguna imagen válida: una nota con solo imágenes no está vacía (getText no las cuenta).</summary>
+    public static bool TieneImagen(string? formato) =>
+        formato is { } f && Ops(f) is { } ops && ops.Any(op => ImagenDe(op) is not null);
+
     /// <summary>Una descripción de recordatorio: con formato si lo tiene; si no, el texto como en una nota vieja.</summary>
     public static IReadOnlyList<LineaNota> LeerFormato(string? formato, string? textoPlano) =>
         formato is { } f && Ops(f) is { } ops ? LeerDelta(ops) : LeerTextoViejo(textoPlano);

@@ -454,6 +454,7 @@
         var importanciaElegida = _r.Importancia != Nuevo(_r.Tipo, "").Importancia ? _r.Importancia : (Importancia?)null;
         var nuevo = Nuevo(tipo, _r.Titulo);
         nuevo.Descripcion = _r.Descripcion;
+        nuevo.DescripcionFormato = _r.DescripcionFormato;
         if (importanciaElegida is { } imp) nuevo.Importancia = imp;
         nuevo.Checklist = _r.Checklist;
         nuevo.Etiquetas = _r.Etiquetas;

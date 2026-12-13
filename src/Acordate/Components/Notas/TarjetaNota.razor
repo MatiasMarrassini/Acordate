@@ -11,7 +11,7 @@
         <div class="nota-titulo">@Nota.Titulo</div>
     }
     <div class="nota-cuerpo">
-        <Acordate.Components.Documento.CuerpoDocumento Lineas="DocumentoNota.Leer(Nota)" AlTildar="AlTildar" />
+        <Acordate.Components.Documento.CuerpoDocumento Lineas="Lineas" AlTildar="AlTildar" />
     </div>
     <ChipsEtiquetas Ids="Nota.Etiquetas" />
 </article>
@@ -21,6 +21,20 @@
     [Parameter] public EventCallback AlAbrir { get; set; }
     [Parameter] public EventCallback AlFijar { get; set; }
     [Parameter] public EventCallback<int> AlTildar { get; set; }
+
+    // Leer el documento cuesta (las imágenes pesan): se reusa mientras la nota no cambie, por ejemplo al buscar.
+    private (string? Formato, string? Cuerpo, IReadOnlyList<LineaNota> Lineas)? _leidas;
+
+    private IReadOnlyList<LineaNota> Lineas
+    {
+        get
+        {
+            if (_leidas is { } l && ReferenceEquals(l.Formato, Nota.Formato) && ReferenceEquals(l.Cuerpo, Nota.Cuerpo)) return l.Lineas;
+            var lineas = DocumentoNota.Leer(Nota);
+            _leidas = (Nota.Formato, Nota.Cuerpo, lineas);
+            return lineas;
+        }
+    }
 
     private string ClaseColor => Nota.Color is { } c && NotasService.Colores.Contains(c) ? $"color-{c}" : "";
 }

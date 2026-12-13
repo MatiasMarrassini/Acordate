@@ -701,4 +701,19 @@ public class DialogoRecordatorioTests : MudBunitContext
         var guardado = (await _repo.ObtenerAsync(r.Id))!;
         Assert.Equal(("Llevar pasaporte", (string?)null), (guardado.Descripcion, guardado.DescripcionFormato));
     }
+
+    [Fact]
+    public async Task CambiarTipoAlCrear_ConservaElFormatoDeLaDescripcion()
+    {
+        var tarea = AbrirNuevo(TipoRecordatorio.General);
+        _provider.Find("input[data-test=titulo]").Change("Banco");
+        const string formato = """{"ops":[{"insert":"DNI","attributes":{"bold":true}},{"insert":"\n"}]}""";
+        await _provider.InvokeAsync(() => _provider.FindComponent<Acordate.Components.Documento.EditorTexto>().Instance.AlCambiar(formato, "DNI\n"));
+
+        Click("tipo-Importante");
+        Click("guardar");
+
+        Assert.True(await tarea);
+        Assert.Equal(formato, Assert.Single(await _repo.ObtenerTodosAsync()).DescripcionFormato);
+    }
 }

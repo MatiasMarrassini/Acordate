@@ -306,7 +306,7 @@
         _timer?.Dispose();
         _timer = null;
         await Svc.GuardarAsync(Copia(_n)!);
-        _existe = !string.IsNullOrWhiteSpace(_n.Titulo) || !string.IsNullOrWhiteSpace(_n.Cuerpo);
+        _existe = !string.IsNullOrWhiteSpace(_n.Titulo) || !string.IsNullOrWhiteSpace(_n.Cuerpo) || DocumentoNota.TieneImagen(_n.Formato);
         StateHasChanged();
     }
 
