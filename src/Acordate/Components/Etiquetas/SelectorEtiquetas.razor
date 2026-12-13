@@ -40,7 +40,7 @@
     }
     else
     {
-        <button type="button" class="agregar" data-test="agregar-etiqueta" @ref="_botonAgregar" @onclick="Abrir">+ Etiqueta</button>
+        <button type="button" class="agregar" data-test="agregar-etiqueta" @ref="_botonAgregar" @onclick="Abrir">@(Puestas.Any() ? "+ Otra" : "+ Etiqueta")</button>
     }
 </div>
 
@@ -132,9 +132,11 @@
         if (await Svc.ObtenerOCrearAsync(_texto) is { } etiqueta) await AgregarAsync(etiqueta.Id);
     }
 
+    // Después de poner una, el campo queda abierto y vacío para sumar otra (Escape o Enter vacío lo cierran).
     private async Task AgregarAsync(Guid id)
     {
-        Cerrar();
+        _texto = "";
+        _enfocar = true;
         if (Seleccionadas.Contains(id)) return;
         await SeleccionadasChanged.InvokeAsync([.. Seleccionadas, id]);
     }

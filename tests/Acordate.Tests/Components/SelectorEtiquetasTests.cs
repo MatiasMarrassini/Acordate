@@ -198,4 +198,26 @@ public class SelectorEtiquetasTests : MudBunitContext
         // Uno al abrir el campo y otro al volver al botón: así un segundo Escape cierra el diálogo.
         cut.WaitForAssertion(() => JSInterop.VerifyFocusAsyncInvoke(calledTimes: 2));
     }
+
+    // ---- Tanda E2, punto 9: que se note que se pueden poner varias ----
+
+    [Fact]
+    public void DespuesDeAgregar_ElCampoSigueAbiertoYVacio()
+    {
+        var cut = Render();
+
+        Escribir(cut, "Casa");
+        cut.Find("input[data-test=nueva-etiqueta]").KeyDown(new KeyboardEventArgs { Key = "Enter" });
+
+        Assert.Equal("", cut.Find("input[data-test=nueva-etiqueta]").GetAttribute("value"));
+    }
+
+    [Fact]
+    public async Task ConAlgunaPuesta_ElBotonDiceOtra()
+    {
+        var facu = await _svc.ObtenerOCrearAsync("Facultad");
+
+        Assert.Equal("+ Etiqueta", Render().Find("[data-test=agregar-etiqueta]").TextContent.Trim());
+        Assert.Equal("+ Otra", Render(facu!.Id).Find("[data-test=agregar-etiqueta]").TextContent.Trim());
+    }
 }
