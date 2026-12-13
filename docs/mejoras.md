@@ -93,3 +93,31 @@ Pedido de Matías: juntar detalles y funciones para elegir y hacerlos de una. Lo
 - Probar Google con una cuenta real (Client ID + permiso `calendar.app.created`).
 - Pendientes del informe de diferencias: formato de hora, sincronizar después de guardar durante otra sincronización, click en la notificación de un evento de Google, qué hace «Borrar todo» con Google.
 - Fase 7: deploy a GitHub Pages y README con capturas.
+
+## Pendientes menores de la tanda E
+
+Quedaron anotados en las revisiones; ninguno rompe el uso diario.
+
+- rangos ignoran «y media», la parte del día y am/pm en el fin («de 11 a 12 y media»)
+- «de la mañana» después de un día se toma como hora («mañana leer el diario de la mañana»)
+- «Entender con IA» pierde el «Hasta» de un rango
+- si guardar falla, la carga rápida queda trabada hasta reabrirla
+- un tooltip abierto (MudTooltip) frena los atajos
+- las flechas eligen, pero Tab sigue pasando por cada opción del grupo
+- Escape del selector de etiquetas suma un listener por cada etiqueta agregada
+- Enter con el campo de etiqueta vacío no devuelve el foco al botón
+- subir/bajar una pestaña junto a una oculta parece no hacer nada
+- la dirección de Etiquetas puede quedar con «modo=todas» con una sola etiqueta
+- «Hasta el» viejo puede mostrarse en la tarjeta/vista de uno que se repite (solo visual)
+- «Esta semana» empieza siempre el lunes aunque la semana configurada empiece el domingo
+- comentario de documentación mal ubicado en Rachas.cs
+- si guardar falla por otra validación, «Hasta el» se borra antes
+- Deshacer de uno que estaba en Google borra y vuelve a crear el evento (se pierde lo agregado en Google)
+- backup editado a mano con Plantillas null o campos null puede romper pantallas
+- una descripción vieja con líneas que empiezan con «-» se convierte en viñetas al editarla
+- lo escrito en el campo simple antes de que cargue el editor de la descripción se puede perder
+- el editor de la descripción acepta títulos y listas numeradas pegados
+- borrar una plantilla no pide confirmación ni ofrece Deshacer
+- «Desde plantilla» en la carga rápida descarta los #tags y la hora de fin escritos
+- el menú «Desde plantilla» de Recordatorios no lleva el foco adentro al abrirse
+- una foto con mucho detalle se rechaza en vez de probar con menos calidad
