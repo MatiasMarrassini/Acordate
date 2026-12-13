@@ -12,7 +12,7 @@
     <div class="opciones vistas" role="radiogroup" aria-label="Vista">
         @foreach (var (vista, texto) in Vistas)
         {
-            <button class="opcion @(_vista == vista ? "elegida" : "")" role="radio" aria-checked="@(_vista == vista)"
+            <button class="opcion @(_vista == vista ? "elegida" : "")" role="radio" aria-checked="@(_vista == vista ? "true" : "false")"
                     data-test="vista-@vista" @onclick="() => _vista = vista">@texto</button>
         }
     </div>

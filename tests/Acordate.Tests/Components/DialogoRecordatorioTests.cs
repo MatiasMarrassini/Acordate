@@ -590,4 +590,14 @@ public class DialogoRecordatorioTests : MudBunitContext
         _provider.WaitForAssertion(() =>
             Assert.Contains(_provider.FindAll(".checklist input[type=checkbox]"), c => c.GetAttribute("aria-label") == "Hecho: Comprar la torta"));
     }
+
+    [Fact]
+    public void Opciones_AnuncianCualEstaElegida()
+    {
+        _ = AbrirNuevo(TipoRecordatorio.Importante);
+        Assert.Equal("true", _provider.Find("[data-test=importancia-Alta]").GetAttribute("aria-checked"));
+        Assert.Equal("false", _provider.Find("[data-test=importancia-Baja]").GetAttribute("aria-checked"));
+        Assert.Equal("true", _provider.Find("[data-test=tipo-Importante]").GetAttribute("aria-checked"));
+        Assert.Equal("false", _provider.Find("[data-test=tipo-General]").GetAttribute("aria-checked"));
+    }
 }

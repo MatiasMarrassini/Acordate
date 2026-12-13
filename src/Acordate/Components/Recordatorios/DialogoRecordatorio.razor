@@ -29,7 +29,7 @@
                     <div class="opciones" role="radiogroup" aria-label="Importancia">
                         @foreach (var imp in Enum.GetValues<Importancia>())
                         {
-                            <button type="button" class="opcion @(_r.Importancia == imp ? "elegida" : "")" role="radio" aria-checked="@(_r.Importancia == imp)"
+                            <button type="button" class="opcion @(_r.Importancia == imp ? "elegida" : "")" role="radio" aria-checked="@(_r.Importancia == imp ? "true" : "false")"
                                     data-test="importancia-@imp" @onclick="() => _r.Importancia = imp">
                                 <span class="punto" style="background:@PresentacionRecordatorio.VariableColor(imp)"></span>
                                 @PresentacionRecordatorio.TextoImportancia(imp)
@@ -77,7 +77,7 @@
                         @foreach (var (clave, texto) in OpcionesRepeticion)
                         {
                             var deshabilitada = clave == "Ninguna" && _r.Tipo == TipoRecordatorio.Rutina;
-                            <button type="button" class="opcion @(ClaveRepeticion == clave ? "elegida" : "")" role="radio" aria-checked="@(ClaveRepeticion == clave)"
+                            <button type="button" class="opcion @(ClaveRepeticion == clave ? "elegida" : "")" role="radio" aria-checked="@(ClaveRepeticion == clave ? "true" : "false")"
                                     data-test="repeticion-@clave" disabled="@deshabilitada" @onclick="() => CambiarRepeticion(clave)">@texto</button>
                         }
                     </div>
@@ -129,7 +129,7 @@
                     <div class="opciones" role="radiogroup" aria-label="Tipo">
                         @foreach (var tipo in Enum.GetValues<TipoRecordatorio>())
                         {
-                            <button type="button" class="opcion @(_r.Tipo == tipo ? "elegida" : "")" role="radio" aria-checked="@(_r.Tipo == tipo)"
+                            <button type="button" class="opcion @(_r.Tipo == tipo ? "elegida" : "")" role="radio" aria-checked="@(_r.Tipo == tipo ? "true" : "false")"
                                     data-test="tipo-@tipo" @onclick="() => CambiarTipo(tipo)">@tipo</button>
                         }
                     </div>

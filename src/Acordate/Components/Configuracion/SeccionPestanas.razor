@@ -6,7 +6,7 @@
 <div class="opciones" role="radiogroup" aria-label="Vista por defecto del Inicio">
     @foreach (var (vista, clave, texto, icono) in Opciones)
     {
-        <button type="button" role="radio" aria-checked="@(Actual.VistaInicio == vista)" data-test="vista-@clave"
+        <button type="button" role="radio" aria-checked="@(Actual.VistaInicio == vista ? "true" : "false")" data-test="vista-@clave"
                 class="opcion @(Actual.VistaInicio == vista ? "elegida" : "")"
                 @onclick="() => Cfg.ActualizarAsync(c => c with { VistaInicio = vista })">
             <MudIcon Icon="@icono" />
