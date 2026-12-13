@@ -1,0 +1,161 @@
+@using Acordate.Services
+@using Acordate.Services.Sync
+@inherits SeccionBase
+@implements IDisposable
+@inject SincronizacionDrive Drive
+@inject BackupService Backup
+@inject TimeProvider Tiempo
+@inject IJSRuntime JS
+@inject ISnackbar Snackbar
+
+<h2 class="seccion-titulo">Cuenta y sincronización</h2>
+
+<div class="campos">
+    @if (_pendiente == ResultadoEntrar.HayDatosParaJuntar)
+    {
+        <p class="ayuda" data-test="aviso-juntar">Vamos a juntar lo que tenés en este dispositivo con lo de tu Drive.</p>
+        <div class="botones">
+            <button type="button" class="opcion" data-test="confirmar-juntar" @onclick="() => ConfirmarAsync(sumarLocal: true)">
+                <MudIcon Icon="@Icons.Material.Outlined.MergeType" />
+                <span>Juntar</span>
+            </button>
+            <button type="button" class="opcion" data-test="cancelar-entrar" @onclick="Cancelar">Cancelar</button>
+        </div>
+    }
+    else if (_pendiente == ResultadoEntrar.OtraCuenta)
+    {
+        <p class="ayuda" data-test="aviso-otra-cuenta">Este dispositivo tiene datos de otra cuenta de Google. ¿Querés sumarlos a esta cuenta o empezar solo con lo de esta cuenta?</p>
+        <div class="botones">
+            <button type="button" class="opcion" data-test="sumarlos" @onclick="() => ConfirmarAsync(sumarLocal: true)">Sumarlos</button>
+            <button type="button" class="opcion" data-test="empezar-solo" @onclick="() => ConfirmarAsync(sumarLocal: false)">Empezar solo con lo de esta cuenta</button>
+        </div>
+        <p class="ayuda">Si empezás solo con lo de esta cuenta, lo que hay en este dispositivo se reemplaza. Te conviene exportar un backup antes.</p>
+        <div>
+            <button type="button" class="opcion" data-test="exportar-antes" @onclick="ExportarAsync">
+                <MudIcon Icon="@Icons.Material.Outlined.Download" />
+                <span>Exportar backup</span>
+            </button>
+        </div>
+    }
+    else
+    {
+        @switch (Drive.Estado)
+        {
+            case EstadoDrive.SinConfigurar:
+                <p class="ayuda" data-test="sin-client-id">Todavía no está disponible: falta el Client ID de Google en wwwroot/appsettings.json (el mismo que usa Google Calendar).</p>
+                break;
+
+            case EstadoDrive.Desactivada:
+                <p class="ayuda">Entrá con tu cuenta de Google para tener los mismos recordatorios, notas y configuración en todos tus dispositivos. Se guardan en una carpeta privada de tu Drive que ninguna otra app puede leer.</p>
+                <p class="ayuda">Es opcional: sin entrar, Acordate sigue guardando todo en este navegador.</p>
+                <div>
+                    <button type="button" class="opcion" data-test="entrar-google" disabled="@_entrando" @onclick="EntrarAsync">
+                        <MudIcon Icon="@Icons.Custom.Brands.Google" />
+                        <span>@(_entrando ? "Entrando…" : "Entrar con Google")</span>
+                    </button>
+                </div>
+                break;
+
+            default:
+                <p class="ayuda" data-test="cuenta-drive">Entraste como <strong>@Drive.Cuenta</strong>.</p>
+                @if (TextoEstado is { } texto)
+                {
+                    <p class="@(EsProblema ? "mal" : "ayuda")" data-test="estado-drive">@texto</p>
+                }
+                @if (Drive.Estado == EstadoDrive.Reconectar)
+                {
+                    <div>
+                        <button type="button" class="opcion" data-test="reconectar-drive" @onclick="() => Drive.ReconectarAsync()">
+                            <MudIcon Icon="@Icons.Custom.Brands.Google" />
+                            <span>Reconectar</span>
+                        </button>
+                    </div>
+                }
+                @if (Drive.ArchivoDanado)
+                {
+                    <div>
+                        <button type="button" class="opcion" data-test="reemplazar-drive" @onclick="() => Drive.ReemplazarRemotoConLocalAsync()">Reemplazar con lo de este dispositivo</button>
+                    </div>
+                }
+                <p class="ayuda" data-test="ultima-sync-drive">Última sincronización: @TextoUltimaSync</p>
+                <div class="botones">
+                    <button type="button" class="opcion" data-test="sincronizar-ahora" disabled="@(Drive.Estado == EstadoDrive.Sincronizando)" @onclick="() => Drive.SincronizarAsync()">
+                        <MudIcon Icon="@Icons.Material.Outlined.Sync" />
+                        <span>Sincronizar ahora</span>
+                    </button>
+                    <button type="button" class="opcion" data-test="salir-cuenta" @onclick="() => Drive.SalirAsync()">
+                        <MudIcon Icon="@Icons.Material.Outlined.Logout" />
+                        <span>Salir</span>
+                    </button>
+                </div>
+                <p class="ayuda">Salir deja de sincronizar este dispositivo. No borra nada, ni acá ni en Drive.</p>
+                break;
+        }
+    }
+    <p class="ayuda">Google Calendar se conecta aparte, en Integraciones, y en cada dispositivo. La clave de la IA tampoco viaja.</p>
+</div>
+
+@code {
+    private ResultadoEntrar? _pendiente;
+    private bool _entrando;
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        Drive.Cambio += Refrescar;
+    }
+
+    private bool EsProblema => Drive.Estado is EstadoDrive.Reconectar or EstadoDrive.Error or EstadoDrive.VersionNueva;
+
+    private string? TextoEstado => Drive.Estado switch
+    {
+        EstadoDrive.Sincronizando => "Sincronizando…",
+        EstadoDrive.SinConexion => "Sin conexión. Se va a sincronizar cuando vuelva.",
+        EstadoDrive.Reconectar => "La sesión con Google venció.",
+        EstadoDrive.Error => Drive.MensajeError ?? "No se pudo sincronizar. Se va a reintentar en unos minutos.",
+        EstadoDrive.VersionNueva => "Actualizá Acordate en este dispositivo para seguir sincronizando.",
+        _ => null,
+    };
+
+    private string TextoUltimaSync => Drive.UltimaSync is { } u
+        ? PresentacionRecordatorio.TextoFecha(DateOnly.FromDateTime(u), TimeOnly.FromDateTime(u), DateOnly.FromDateTime(Tiempo.GetLocalNow().DateTime), doce: !Actual.Formato24h)
+        : "todavía no";
+
+    private async Task EntrarAsync()
+    {
+        _entrando = true;
+        try
+        {
+            var r = await Drive.EntrarAsync();
+            _pendiente = r is ResultadoEntrar.HayDatosParaJuntar or ResultadoEntrar.OtraCuenta ? r : null;
+        }
+        finally
+        {
+            _entrando = false;
+        }
+    }
+
+    private async Task ConfirmarAsync(bool sumarLocal)
+    {
+        _pendiente = null;
+        await Drive.ConfirmarEntrarAsync(sumarLocal);
+    }
+
+    private void Cancelar() => _pendiente = null;
+
+    private async Task ExportarAsync()
+    {
+        var json = await Backup.ExportarAsync();
+        var modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./js/acordate-util.js");
+        await modulo.InvokeVoidAsync("descargarArchivo", $"acordate-backup-{Tiempo.GetLocalNow():yyyy-MM-dd}.json", json);
+        Snackbar.Add("Backup exportado", Severity.Success);
+    }
+
+    private void Refrescar() => InvokeAsync(StateHasChanged);
+
+    void IDisposable.Dispose()
+    {
+        Drive.Cambio -= Refrescar;
+        Dispose();
+    }
+}

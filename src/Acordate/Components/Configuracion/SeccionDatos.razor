@@ -52,6 +52,15 @@
 @code {
     private const long TamanoMaximo = 20 * 1024 * 1024;
 
+    public static string TextoConfirmarImportar(bool syncActiva) => syncActiva
+        ? "Esto reemplaza tus datos en este dispositivo y en Drive. Lo que tus otros dispositivos tengan de más se va a volver a sumar. ¿Seguir?"
+        : "Esto reemplaza todos tus datos actuales por los del archivo. ¿Seguir?";
+
+    // La sincronización con Drive es opcional (en las pruebas puede no estar registrada).
+    private Acordate.Services.Sync.SincronizacionDrive? Sync => Servicios.GetService<Acordate.Services.Sync.SincronizacionDrive>();
+
+    private bool SyncActiva => Sync?.Estado is { } e && e is not (Acordate.Services.Sync.EstadoDrive.SinConfigurar or Acordate.Services.Sync.EstadoDrive.Desactivada);
+
     private async Task ExportarAsync()
     {
         var json = await Backup.ExportarAsync();
@@ -101,11 +110,12 @@
 
             var confirmado = await Dialogos.ShowMessageBoxAsync(
                 "Importar backup",
-                "Esto reemplaza todos tus datos actuales por los del archivo. ¿Seguir?",
+                TextoConfirmarImportar(SyncActiva),
                 yesText: "Importar", cancelText: "Cancelar");
             if (confirmado != true) return;
 
             var resultado = await Backup.AplicarAsync(backup);
+            if (Sync is { } sync && SyncActiva) _ = sync.SincronizarAsync();
             Snackbar.Add($"Backup importado: {resultado.Recordatorios} recordatorios y {resultado.Notas} notas", Severity.Success);
         }
         catch (JSException)
@@ -133,8 +143,29 @@
             yesText: "Sí, borrar todo", cancelText: "Cancelar");
         if (segundo != true) return;
 
+        // Con la sincronización activa: borrar solo acá deja de sincronizar (si no, lo de Drive volvería a bajar).
+        var tambienDrive = false;
+        if (SyncActiva)
+        {
+            var donde = await Dialogos.ShowMessageBoxAsync(
+                "¿Y tu copia en Drive?",
+                "Podés borrar solo este dispositivo (deja de sincronizar y tu copia en Drive queda para tus otros dispositivos) o también tu copia en Drive.",
+                yesText: "Solo este dispositivo", noText: "También Drive", cancelText: "Cancelar");
+            if (donde is null) return;
+            tambienDrive = donde == false;
+        }
+
         try
         {
+            if (Sync is { } sync && SyncActiva)
+            {
+                if (tambienDrive)
+                {
+                    try { await sync.BorrarArchivoRemotoAsync(); }
+                    catch (Acordate.Services.Sync.ErrorDrive) { Snackbar.Add("No se pudo borrar tu copia en Drive. Probá de nuevo con conexión.", Severity.Error); return; }
+                }
+                await sync.SalirAsync();
+            }
             // Google y los avisos son opcionales (en las pruebas pueden no estar registrados).
             if (Servicios.GetService<Acordate.Services.Google.GoogleCalendarService>() is { } google) await google.DesconectarAsync();
             if (Servicios.GetService<NotificacionesService>() is { } avisos) await avisos.OlvidarPospuestosAsync();

@@ -21,6 +21,7 @@
     <section class="ac-panel contenido-config">
         @switch (_actual)
         {
+            case "cuenta": <SeccionCuenta />; break;
             case "general": <SeccionGeneral />; break;
             case "pestanas": <SeccionPestanas />; break;
             case "diseno": <SeccionDiseno />; break;
@@ -38,6 +39,7 @@
 @code {
     private static readonly (string Clave, string Titulo, string Icono)[] Categorias =
     [
+        ("cuenta", "Cuenta y sincronización", Icons.Material.Outlined.Sync),
         ("general", "General", Icons.Material.Outlined.Tune),
         ("pestanas", "Pestañas", Icons.Material.Outlined.Tab),
         ("diseno", "Diseño", Icons.Material.Outlined.Palette),
