@@ -554,4 +554,28 @@ public class DialogoRecordatorioTests : MudBunitContext
             Assert.Equal(["Comprar la torta"], _repo.ObtenerTodosAsync().Result.Single().Checklist.Select(i => i.Texto)));
         await Task.CompletedTask;
     }
+
+    // ---- Tanda E1, punto 1: cambiar el tipo de uno nuevo no borra lo escrito ----
+
+    [Fact]
+    public async Task Nuevo_CambiarTipo_ConservaImportanciaElegidaChecklistYEtiquetas()
+    {
+        var facu = await Services.GetRequiredService<EtiquetasService>().ObtenerOCrearAsync("Facultad");
+        var tarea = _provider.InvokeAsync(() => AbrirRecordatorio.NuevoAsync(Dialogos, TipoRecordatorio.Importante, titulo: "Examen", etiquetas: [facu!.Id]));
+        _provider.WaitForElement("input[data-test=titulo]");
+
+        Click("importancia-Urgente");
+        var item = _provider.Find("input[data-test=nuevo-item]");
+        item.Input("Repasar capítulo 3");
+        item.KeyDown(new KeyboardEventArgs { Key = "Enter" });
+        Click("tipo-General");
+        Click("guardar");
+
+        Assert.True(await tarea);
+        var r = Assert.Single(await _repo.ObtenerTodosAsync());
+        Assert.Equal(TipoRecordatorio.General, r.Tipo);
+        Assert.Equal(Importancia.Urgente, r.Importancia);
+        Assert.Equal("Repasar capítulo 3", Assert.Single(r.Checklist).Texto);
+        Assert.Equal([facu.Id], r.Etiquetas);
+    }
 }

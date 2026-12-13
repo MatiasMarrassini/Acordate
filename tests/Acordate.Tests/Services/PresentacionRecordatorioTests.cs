@@ -95,4 +95,27 @@ public class PresentacionRecordatorioTests
     public void ResumenChecklist_CuentaLosHechos() =>
         Assert.Equal("1/3", PresentacionRecordatorio.ResumenChecklist(
             [new ItemChecklist { Hecho = true }, new ItemChecklist(), new ItemChecklist()]));
+
+    // ---- Tanda E1, punto 8 ----
+
+    [Fact]
+    public void TextoRepeticion_MensualSinDia_UsaElDiaDeLaFecha() =>
+        Assert.Equal("Todos los meses, el 15", PresentacionRecordatorio.TextoRepeticion(new Repeticion(FrecuenciaRepeticion.Mensual), new DateOnly(2026, 12, 15)));
+
+    [Fact]
+    public void ResumenCuando_RutinaSinHora_DiceSinHora() =>
+        Assert.Equal("Sin hora", PresentacionRecordatorio.ResumenCuando(null, null, Hoy, rutina: true));
+
+    [Theory]
+    [InlineData(TipoRecordatorio.General, null, true, false)]
+    [InlineData(TipoRecordatorio.General, "2026-12-10", true, true)]
+    [InlineData(TipoRecordatorio.Rutina, null, true, true)]
+    [InlineData(TipoRecordatorio.Importante, "2026-12-10", false, false)]
+    public void SeMandaAGoogle(TipoRecordatorio tipo, string? fecha, bool enviar, bool esperado)
+    {
+        var r = RecordatorioFactory.Crear(tipo, "X", new DateTime(2026, 12, 9));
+        r.Fecha = fecha is null ? null : DateOnly.Parse(fecha);
+        r.EnviarAGoogle = enviar;
+        Assert.Equal(esperado, PresentacionRecordatorio.SeMandaAGoogle(r));
+    }
 }

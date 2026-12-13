@@ -69,7 +69,11 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
         var nuevo = RecordatorioFactory.Crear(carga.Tipo, titulo, Ahora);
         nuevo.AvisoAnticipado = cfg.Actual.AvisoPorDefecto;
         if (carga.Fecha is { } fecha) nuevo.Fecha = fecha;
-        if (carga.Hora is { } hora) nuevo.Hora = hora;
+        if (carga.Hora is { } hora)
+        {
+            nuevo.Hora = hora;
+            if (carga.HoraFin is { } fin && fin > hora) nuevo.HoraFin = fin;
+        }
         if (carga.Repeticion is { } repeticion) nuevo.Repeticion = repeticion;
         if (carga.Importancia is { } importancia) nuevo.Importancia = importancia;
         nuevo.Etiquetas = etiquetas?.Distinct().ToList() ?? [];

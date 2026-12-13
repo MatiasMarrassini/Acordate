@@ -31,9 +31,9 @@
 
                 <ul class="datos">
                     <li><MudIcon Icon="@Icons.Material.Outlined.Event" Size="Size.Small" />
-                        @PresentacionRecordatorio.ResumenCuando(_r.Fecha, _r.Hora, Hoy, _r.HoraFin) · @PresentacionRecordatorio.TextoRepeticion(_r.Repeticion)</li>
+                        @PresentacionRecordatorio.ResumenCuando(_r.Fecha, _r.Hora, Hoy, _r.HoraFin, _r.Tipo == TipoRecordatorio.Rutina) · @PresentacionRecordatorio.TextoRepeticion(_r.Repeticion, _r.Fecha)</li>
                     <li><MudIcon Icon="@Icons.Material.Outlined.Notifications" Size="Size.Small" />
-                        @PresentacionRecordatorio.ResumenAvisos(_r.Notificar, _r.AvisoAnticipado, GoogleVisible && _r.EnviarAGoogle) · @_r.Tipo</li>
+                        @PresentacionRecordatorio.ResumenAvisos(_r.Notificar, _r.AvisoAnticipado, GoogleVisible && PresentacionRecordatorio.SeMandaAGoogle(_r)) · @_r.Tipo</li>
                 </ul>
 
                 @if (_r.Etiquetas.Count > 0)

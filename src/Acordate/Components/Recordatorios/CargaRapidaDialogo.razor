@@ -27,7 +27,7 @@
                 <span class="chip">@TextoTipo(Carga.Tipo)</span>
                 @if (Carga.Fecha is not null || Carga.Hora is not null)
                 {
-                    <span class="chip">@PresentacionRecordatorio.TextoFecha(Carga.Fecha, Carga.Hora, Hoy)</span>
+                    <span class="chip">@PresentacionRecordatorio.TextoFecha(Carga.Fecha, Carga.Hora, Hoy, Carga.HoraFin)</span>
                 }
                 @if (Carga.Repeticion is { } rep)
                 {
@@ -145,10 +145,14 @@
         if (e.Key == "Enter") await CrearAsync();
     }
 
+    // Un doble Enter mientras se guarda no crea dos: el segundo no hace nada.
+    private bool _creando;
+
     private async Task CrearAsync()
     {
         var carga = Carga;
-        if (carga.Titulo.Length == 0) return;
+        if (carga.Titulo.Length == 0 || _creando) return;
+        _creando = true;
         await Svc.CrearDesdeCargaAsync(carga, etiquetas: await Etiquetas.ResolverAsync(carga.Etiquetas));
         MudDialog.Close(DialogResult.Ok(true));
     }
@@ -159,7 +163,7 @@
         var c = Carga;
         var etiquetas = await Etiquetas.ResolverAsync(c.Etiquetas);
         MudDialog.Cancel();
-        await AbrirRecordatorio.NuevoAsync(Dialogos, c.Tipo, c.Fecha, c.Hora, TituloONull(c), c.Repeticion, c.Importancia, etiquetas);
+        await AbrirRecordatorio.NuevoAsync(Dialogos, c.Tipo, c.Fecha, c.Hora, TituloONull(c), c.Repeticion, c.Importancia, etiquetas, c.HoraFin);
     }
 
     // Como crear desde el Calendario: un Importante con fecha (hoy si no se dijo otra).
@@ -168,7 +172,7 @@
         var c = Carga;
         var etiquetas = await Etiquetas.ResolverAsync(c.Etiquetas);
         MudDialog.Cancel();
-        await AbrirRecordatorio.NuevoAsync(Dialogos, TipoRecordatorio.Importante, c.Fecha ?? Hoy, c.Hora, TituloONull(c), null, c.Importancia, etiquetas);
+        await AbrirRecordatorio.NuevoAsync(Dialogos, TipoRecordatorio.Importante, c.Fecha ?? Hoy, c.Hora, TituloONull(c), null, c.Importancia, etiquetas, c.HoraFin);
     }
 
     // Una nota no tiene fecha: se lleva el texto tal cual se escribió.

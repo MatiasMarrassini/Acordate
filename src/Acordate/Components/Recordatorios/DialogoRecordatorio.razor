@@ -235,6 +235,7 @@
     [Parameter] public TipoRecordatorio TipoInicial { get; set; } = TipoRecordatorio.Importante;
     [Parameter] public DateOnly? FechaInicial { get; set; }
     [Parameter] public TimeOnly? HoraInicial { get; set; }
+    [Parameter] public TimeOnly? HoraFinInicial { get; set; }
     [Parameter] public string? TituloInicial { get; set; }
     [Parameter] public Repeticion? RepeticionInicial { get; set; }
     [Parameter] public Importancia? ImportanciaInicial { get; set; }
@@ -358,9 +359,9 @@
     private bool MostrarGoogle => Google.Estado is Acordate.Services.Google.EstadoGoogle.Conectado
         or Acordate.Services.Google.EstadoGoogle.Reconectar or Acordate.Services.Google.EstadoGoogle.Error;
 
-    private string ResumenCuando => PresentacionRecordatorio.ResumenCuando(_r!.Fecha, _r.Hora, DateOnly.FromDateTime(Ahora), _r.HoraFin);
-    private string ResumenRepeticion => PresentacionRecordatorio.TextoRepeticion(_r!.Repeticion);
-    private string ResumenAvisos => PresentacionRecordatorio.ResumenAvisos(_r!.Notificar, _r.AvisoAnticipado, MostrarGoogle && _r.EnviarAGoogle);
+    private string ResumenCuando => PresentacionRecordatorio.ResumenCuando(_r!.Fecha, _r.Hora, DateOnly.FromDateTime(Ahora), _r.HoraFin, _r.Tipo == TipoRecordatorio.Rutina);
+    private string ResumenRepeticion => PresentacionRecordatorio.TextoRepeticion(_r!.Repeticion, _r.Fecha);
+    private string ResumenAvisos => PresentacionRecordatorio.ResumenAvisos(_r!.Notificar, _r.AvisoAnticipado, MostrarGoogle && PresentacionRecordatorio.SeMandaAGoogle(_r));
     private string ResumenTipo => _r!.Tipo.ToString();
     private string ResumenHistorial => _r!.Historial.Count switch { 0 => "Sin avances", 1 => "1 avance", var n => $"{n} avances" };
     private string _textoAvance = "";
@@ -383,6 +384,7 @@
         _r = Nuevo(TipoInicial, TituloInicial ?? "");
         if (FechaInicial is not null) _r.Fecha = FechaInicial;
         if (HoraInicial is not null) _r.Hora = HoraInicial;
+        if (HoraInicial is not null && HoraFinInicial is { } fin && fin > HoraInicial) _r.HoraFin = fin;
         if (RepeticionInicial is not null) _r.Repeticion = RepeticionInicial;
         if (ImportanciaInicial is { } importancia) _r.Importancia = importancia;
         if (EtiquetasIniciales is { } etiquetas) _r.Etiquetas = [.. etiquetas.Distinct()];
@@ -418,9 +420,14 @@
             return;
         }
 
-        // Al crear, el tipo vuelve a aplicar sus valores por defecto, conservando lo que ya se escribió.
+        // Al crear, el tipo vuelve a aplicar sus valores por defecto, conservando lo que ya se escribió:
+        // la importancia solo si se eligió a mano (distinta de la del tipo anterior), la checklist y las etiquetas siempre.
+        var importanciaElegida = _r.Importancia != Nuevo(_r.Tipo, "").Importancia ? _r.Importancia : (Importancia?)null;
         var nuevo = Nuevo(tipo, _r.Titulo);
         nuevo.Descripcion = _r.Descripcion;
+        if (importanciaElegida is { } imp) nuevo.Importancia = imp;
+        nuevo.Checklist = _r.Checklist;
+        nuevo.Etiquetas = _r.Etiquetas;
         nuevo.Fecha = _r.Fecha ?? nuevo.Fecha;
         nuevo.Hora = _r.Hora ?? nuevo.Hora;
         nuevo.HoraFin = _r.HoraFin;

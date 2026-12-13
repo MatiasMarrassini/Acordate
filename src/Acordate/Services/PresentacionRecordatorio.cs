@@ -18,9 +18,10 @@ public static class PresentacionRecordatorio
     };
 
     /// <summary>Resumen de la sección «Cuándo» del diálogo.</summary>
-    public static string ResumenCuando(DateOnly? fecha, TimeOnly? hora, DateOnly hoy, TimeOnly? horaFin = null) =>
+    public static string ResumenCuando(DateOnly? fecha, TimeOnly? hora, DateOnly hoy, TimeOnly? horaFin = null, bool rutina = false) =>
         fecha is not null ? TextoFecha(fecha, hora, hoy, horaFin)
         : hora is { } h ? (horaFin is { } fin ? $"De {h:HH\\:mm} a {fin:HH\\:mm}" : $"A las {h:HH\\:mm}")
+        : rutina ? "Sin hora"
         : "Sin fecha";
 
     /// <summary>«18:00» o «18:00 – 20:00». Sin hora, vacío.</summary>
@@ -29,14 +30,15 @@ public static class PresentacionRecordatorio
         : horaFin is { } fin ? $"{h:HH\\:mm}{separador}{fin:HH\\:mm}"
         : $"{h:HH\\:mm}";
 
-    public static string TextoRepeticion(Repeticion? r) => r?.Frecuencia switch
+    public static string TextoRepeticion(Repeticion? r, DateOnly? fecha = null) => r?.Frecuencia switch
     {
         null => "No se repite",
         FrecuenciaRepeticion.Diaria => "Todos los días",
         FrecuenciaRepeticion.Semanal when r.Dias is { Count: > 0 } dias =>
             "Los " + string.Join(", ", dias.OrderBy(d => ((int)d + 6) % 7).Select(NombreDia)),
         FrecuenciaRepeticion.Semanal => "Todas las semanas",
-        _ => r.DiaDelMes is { } d ? $"Todos los meses, el {d}" : "Todos los meses",
+        // Sin un día elegido se repite el día de la fecha: el resumen lo dice.
+        _ => (r.DiaDelMes ?? fecha?.Day) is { } d ? $"Todos los meses, el {d}" : "Todos los meses",
     };
 
     private static string NombreDia(DayOfWeek d) => d switch
@@ -53,6 +55,9 @@ public static class PresentacionRecordatorio
         AvisoAnticipado.Hora1 => "1 hora antes",
         _ => "1 día antes",
     };
+
+    /// <summary>Si de verdad va a Google: pidió enviarse y tiene fecha, o es una rutina (que siempre se manda).</summary>
+    public static bool SeMandaAGoogle(Recordatorio r) => r.EnviarAGoogle && (r.Fecha is not null || r.Tipo == TipoRecordatorio.Rutina);
 
     public static string ResumenAvisos(bool notificar, AvisoAnticipado aviso, bool google) =>
         (notificar ? TextoAviso(aviso) : "Sin aviso") + (google ? " · Google" : "");
