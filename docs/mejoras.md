@@ -94,6 +94,20 @@ Pedido de Matías: juntar detalles y funciones para elegir y hacerlos de una. Lo
 - Pendientes del informe de diferencias: formato de hora, sincronizar después de guardar durante otra sincronización, click en la notificación de un evento de Google, qué hace «Borrar todo» con Google.
 - Fase 7: deploy a GitHub Pages y README con capturas.
 
+## Próximo: entrar con Google y guardar en Drive (punto 26)
+
+- Entrar con la cuenta de Google; los datos se guardan en la carpeta privada de la app en tu Drive.
+- Cada dispositivo sigue con su copia local y sincroniza al abrir, al volver a la app y unos segundos después de cada cambio.
+- Si se cambió lo mismo en dos dispositivos, se junta ítem por ítem y gana el cambio más reciente; los borrados se recuerdan.
+- La clave de la IA no viaja. Para usarlo desde el celular, la app tiene que estar publicada.
+
+## Lo último: extensión para Edge (decidido 2026-12-13)
+
+- Para que los avisos salgan aunque la pestaña de Acordate esté dormida o cerrada: la app le pasa los próximos avisos y la extensión los programa con las alarmas del navegador, con «Posponer».
+- Se publica en la tienda de complementos de Edge.
+- Va al final, con la app ya pulida, para no tener que cambiarla muchas veces.
+- Mientras tanto: Edge → Configuración → Sistema y rendimiento → «Nunca suspender estos sitios» con la dirección de Acordate.
+
 ## Pendientes menores de la tanda E
 
 Quedaron anotados en las revisiones; ninguno rompe el uso diario.
