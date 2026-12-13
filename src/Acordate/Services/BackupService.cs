@@ -92,11 +92,25 @@ public sealed class BackupService(
     /// <summary>Escribe un backup ya preparado con <see cref="Preparar"/>.</summary>
     public async Task<ResultadoImportacion> AplicarAsync(Backup backup)
     {
-        await recordatorios.ReemplazarTodosAsync(backup.Recordatorios ?? []);
-        await notas.ReemplazarTodosAsync(backup.Notas ?? []);
-        await cfg.ReemplazarAsync(backup.Configuracion ?? new Configuracion());
-        // Con la sincronización activa, lo importado reemplaza también la copia de Drive (sin juntar).
-        if (sync is not null && await sync.LeerAsync() is { Activa: true } e) await sync.GuardarAsync(e with { ReemplazarRemoto = true });
+        // Lo importado es lo más nuevo: así le gana a un borrado anterior que tengan este u otros dispositivos.
+        var ahora = tiempo.GetUtcNow().UtcDateTime;
+        var importados = backup.Recordatorios ?? [];
+        var notasImportadas = backup.Notas ?? [];
+        foreach (var r in importados) r.ModificadoEn = ahora;
+        foreach (var n in notasImportadas) n.ModificadoEn = ahora;
+        await recordatorios.ReemplazarTodosAsync(importados);
+        await notas.ReemplazarTodosAsync(notasImportadas);
+        var configuracion = backup.Configuracion ?? new Configuracion();
+        await cfg.ReemplazarAsync(configuracion);
+        if (sync is not null)
+        {
+            // Se olvidan los borrados de lo que se acaba de importar; con la sincronización activa,
+            // lo importado reemplaza también la copia de Drive (sin juntar).
+            var vuelven = importados.Select(r => r.Id).Concat(notasImportadas.Select(n => n.Id))
+                .Concat(configuracion.Etiquetas.Select(e => e.Id)).Concat(configuracion.Plantillas.Select(p => p.Id)).ToHashSet();
+            var e = await sync.LeerAsync();
+            await sync.GuardarAsync(e with { Borrados = [.. e.Borrados.Where(b => !vuelven.Contains(b.Id))], ReemplazarRemoto = e.Activa || e.ReemplazarRemoto });
+        }
 
         var cantRecordatorios = (await recordatorios.ObtenerTodosAsync()).Count;
         var cantNotas = (await notas.ObtenerTodosAsync()).Count;

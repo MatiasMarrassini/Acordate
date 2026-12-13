@@ -166,12 +166,14 @@
                 }
                 await sync.SalirAsync();
             }
+            // Este dispositivo olvida la cuenta y los borrados anotados: al volver a entrar baja todo de Drive, sin borrar nada allá.
+            if (Sync is { } olvidar) await olvidar.OlvidarDispositivoAsync();
             // Google y los avisos son opcionales (en las pruebas pueden no estar registrados).
             if (Servicios.GetService<Acordate.Services.Google.GoogleCalendarService>() is { } google) await google.DesconectarAsync();
             if (Servicios.GetService<NotificacionesService>() is { } avisos) await avisos.OlvidarPospuestosAsync();
             await Recordatorios.ReemplazarTodosAsync([]);
             await Notas.ReemplazarTodosAsync([]);
-            await Cfg.ReemplazarAsync(new Acordate.Models.Configuracion());
+            await Cfg.RestablecerAsync();
             await Ia.DesconectarAsync();
             Snackbar.Add("Se borraron todos los datos", Severity.Info);
         }

@@ -333,4 +333,150 @@ public class SincronizacionDriveTests
         for (var i = 0; i < 100 && !condicion(); i++) await Task.Delay(10);
         Assert.True(condicion());
     }
+
+    // ---- Revisión final ----
+
+    [Fact]
+    public async Task BorradoDuranteLaRonda_NoVuelve()
+    {
+        var r = R("Banco");
+        await _recordatorios.GuardarAsync(r);
+        _drive.PonerArchivo(Archivo());
+        await Activa();
+        _drive.DespuesDeBajar = () => _svcR.BorrarDefinitivoAsync(r.Id);
+
+        await _sync.SincronizarAsync();
+        await _sync.SincronizarAsync();
+
+        Assert.Empty(await _recordatorios.ObtenerTodosAsync());
+        Assert.Empty(EnDrive().Recordatorios);
+        Assert.Contains(EnDrive().Borrados, b => b.Id == r.Id);
+    }
+
+    [Fact]
+    public async Task ImportarBackup_ConBorradosViejos_LoImportadoQueda()
+    {
+        var r = R("Recuperado", default);
+        _drive.PonerArchivo(Archivo(b: [new Borrado(TipoBorrado.Recordatorio, r.Id, Ahora.AddDays(-1))]));
+        await _almacen.GuardarAsync(new EstadoSync { Borrados = [new Borrado(TipoBorrado.Recordatorio, r.Id, Ahora.AddDays(-1))] });
+        await Activa();
+        var origen = new RepositorioEnMemoria<Recordatorio>();
+        await origen.GuardarAsync(r);
+        var exportado = await new BackupService(origen, new RepositorioEnMemoria<Nota>(), _cfg, _tiempo).ExportarAsync();
+
+        Assert.True((await new BackupService(_recordatorios, _notas, _cfg, _tiempo, _almacen).ImportarAsync(exportado)).Exito);
+        await _sync.SincronizarAsync();
+        await _sync.SincronizarAsync();
+
+        Assert.Single(await _recordatorios.ObtenerTodosAsync());
+        Assert.Single(EnDrive().Recordatorios);
+    }
+
+    [Fact]
+    public async Task Entrar_DispositivoVacio_BajaLaConfiguracionDeDrive()
+    {
+        var remota = new Configuracion { Tema = Tema.Oscuro, ModificadoEn = T1 };
+        _drive.PonerArchivo(SincronizacionDrive.Serializar(new ArchivoSync(ArchivoSync.VersionActual, [R("Remoto")], [], remota, [])));
+        await _cfg.ActualizarAsync(c => c with { Tema = Tema.Claro });
+        await _sync.IniciarAsync();
+
+        Assert.Equal(ResultadoEntrar.Listo, await _sync.EntrarAsync());
+
+        Assert.Equal(Tema.Oscuro, _cfg.Actual.Tema);
+        Assert.Equal(Tema.Oscuro, EnDrive().Configuracion.Tema);
+        Assert.Single(await _recordatorios.ObtenerTodosAsync());
+    }
+
+    [Fact]
+    public async Task Salir_ConCalendarConectado_NoRevocaElPermiso()
+    {
+        await _cfg.ActualizarAsync(c => c with { GoogleConectado = true });
+        await Activa();
+
+        await _sync.SalirAsync();
+
+        Assert.False(_drive.Revocado);
+    }
+
+    [Fact]
+    public async Task BorrarArchivoRemoto_SinToken_Avisa()
+    {
+        _drive.PonerArchivo(Archivo());
+        await Activa();
+        _drive.DaToken = false;
+
+        await Assert.ThrowsAsync<ErrorDrive>(() => _sync.BorrarArchivoRemotoAsync());
+        Assert.NotNull(_drive.Json);
+    }
+
+    [Fact]
+    public async Task Salir_DuranteLaRonda_NoSube()
+    {
+        _drive.PonerArchivo(Archivo());
+        await Activa();
+        await _recordatorios.GuardarAsync(R("Nuevo"));
+        var subidas = _drive.Subidas;
+        _drive.DespuesDeBajar = () => _sync.SalirAsync();
+
+        await _sync.SincronizarAsync();
+
+        Assert.Equal(subidas, _drive.Subidas);
+    }
+
+    [Fact]
+    public async Task BorrarArchivoRemoto_DuranteLaRonda_NoLoVuelveACrear()
+    {
+        _drive.PonerArchivo(Archivo());
+        await Activa();
+        await _recordatorios.GuardarAsync(R("Nuevo"));
+        var borrar = Task.CompletedTask;
+        _drive.DespuesDeBajar = () => { borrar = _sync.BorrarArchivoRemotoAsync(); return Task.CompletedTask; };
+
+        await _sync.SincronizarAsync();
+        await borrar;
+
+        Assert.Null(_drive.Json);
+    }
+
+    [Fact]
+    public async Task OlvidarDispositivo_YVolverAEntrar_NoBorraNadaEnDrive()
+    {
+        var etiqueta = new Etiqueta(Guid.NewGuid(), "Facultad", "azul", T1);
+        var remota = new Configuracion { Tema = Tema.Oscuro, Etiquetas = [etiqueta], ModificadoEn = T1 };
+        _drive.PonerArchivo(SincronizacionDrive.Serializar(new ArchivoSync(ArchivoSync.VersionActual, [R("Remoto")], [], remota, [])));
+        await Activa();
+        Assert.Single(_cfg.Actual.Etiquetas);
+
+        // «Borrar todos los datos» → «Solo este dispositivo».
+        await _sync.SalirAsync();
+        await _sync.OlvidarDispositivoAsync();
+        await _recordatorios.ReemplazarTodosAsync([]);
+        await _notas.ReemplazarTodosAsync([]);
+        await _cfg.RestablecerAsync();
+        _tiempo.Advance(TimeSpan.FromMinutes(5));
+
+        Assert.Equal(ResultadoEntrar.Listo, await _sync.EntrarAsync());
+
+        Assert.Single(EnDrive().Configuracion.Etiquetas);
+        Assert.Equal(Tema.Oscuro, EnDrive().Configuracion.Tema);
+        Assert.Single(_cfg.Actual.Etiquetas);
+        Assert.Single(EnDrive().Recordatorios);
+    }
+
+    [Fact]
+    public async Task Marcas_SonEnUtc()
+    {
+        _tiempo.SetLocalTimeZone(TimeZoneInfo.CreateCustomTimeZone("m3", TimeSpan.FromHours(-3), "m3", "m3"));
+        var r = R("Banco");
+        await _svcR.GuardarAsync(r);
+        var n = N("Compras");
+        await _svcN.GuardarAsync(n);
+        await _svcR.BorrarDefinitivoAsync(r.Id);
+        await _cfg.ActualizarAsync(c => c with { Tema = Tema.Oscuro });
+
+        var utc = _tiempo.GetUtcNow().UtcDateTime;
+        Assert.Equal(utc, (await _notas.ObtenerAsync(n.Id))!.ModificadoEn);
+        Assert.Equal(utc, Assert.Single((await _almacen.LeerAsync()).Borrados).En);
+        Assert.Equal(utc, _cfg.Actual.ModificadoEn);
+    }
 }

@@ -161,7 +161,8 @@ public class SeccionDatosTests : MudBunitContext
     [Fact]
     public async Task BorrarTodo_ConCuenta_SoloEsteDispositivo_NoTocaDrive()
     {
-        var (sync, drive, _) = ConCuenta();
+        var (sync, drive, almacen) = ConCuenta();
+        await _cfg.ActualizarAsync(c => c with { Etiquetas = [new Etiqueta(Guid.NewGuid(), "Facultad", "azul")] });
         var dialogos = Render<MudDialogProvider>();
         var cut = Render<SeccionDatos>();
 
@@ -176,6 +177,9 @@ public class SeccionDatosTests : MudBunitContext
         // Sin salir de la cuenta, lo de Drive volvería a bajar en la próxima ronda.
         cut.WaitForAssertion(() => Assert.Equal(EstadoDrive.Desactivada, sync.Estado));
         Assert.NotNull(drive.Json);
-        await Task.CompletedTask;
+        // El dispositivo olvida la cuenta y los borrados: al volver a entrar baja todo de Drive sin borrar nada allá.
+        cut.WaitForAssertion(() => Assert.Null(almacen.LeerAsync().GetAwaiter().GetResult().Cuenta));
+        Assert.Empty((await almacen.LeerAsync()).Borrados);
+        Assert.Equal(default, _cfg.Actual.ModificadoEn);
     }
 }

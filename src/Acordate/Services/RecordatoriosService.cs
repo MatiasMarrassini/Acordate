@@ -313,7 +313,7 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
     /// Con <paramref name="contenidoCambio"/> (algo editado en Google) cuenta como cambio para Drive; lo demás (ids, etag) no.
     public async Task GuardarDesdeGoogleAsync(Recordatorio r, bool contenidoCambio = false)
     {
-        if (contenidoCambio) r.ModificadoEn = Ahora;
+        if (contenidoCambio) r.ModificadoEn = tiempo.GetUtcNow().UtcDateTime;
         await repo.GuardarAsync(r);
         Cambio?.Invoke();
     }
@@ -321,7 +321,8 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
     // Todo guardado hecho por el usuario deja la marca para juntar con Drive.
     private Task GuardarMarcadoAsync(Recordatorio r)
     {
-        r.ModificadoEn = Ahora;
+        // En UTC: se compara con lo de otros dispositivos, que pueden estar en otra zona horaria.
+        r.ModificadoEn = tiempo.GetUtcNow().UtcDateTime;
         return repo.GuardarAsync(r);
     }
 

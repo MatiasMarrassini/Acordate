@@ -8,7 +8,7 @@ namespace Acordate.Services.Google;
 /// La sincronización automática nunca abre ventanas: si el token no se puede renovar en silencio, queda en "Reconectar".
 /// </summary>
 public sealed class GoogleCalendarService(IClienteGoogle cliente, IRepositorio<EventoExterno> cache, ConfiguracionService cfg, TimeProvider tiempo,
-    CalendarioAcordateSync? propio = null)
+    CalendarioAcordateSync? propio = null, IAlmacenSync? sync = null)
 {
     public static readonly TimeSpan Intervalo = TimeSpan.FromMinutes(5);
     /// <summary>Después de guardar un cambio, se espera un poco: varios cambios seguidos salen en una sola sincronización.</summary>
@@ -100,7 +100,10 @@ public sealed class GoogleCalendarService(IClienteGoogle cliente, IRepositorio<E
     public async Task DesconectarAsync()
     {
         _generacion++;
-        try { await cliente.RevocarAsync(); }
+        // El permiso de Google es uno solo (Calendar y Drive): con Drive sincronizando no se revoca, solo se olvida Calendar.
+        var driveActivo = sync is not null && (await sync.LeerAsync()).Activa;
+        if (!driveActivo)
+            try { await cliente.RevocarAsync(); }
         catch (Exception e) { Console.Error.WriteLine($"Acordate: no se pudo revocar el token de Google: {e.Message}"); }
 
         await cache.ReemplazarTodosAsync([]);

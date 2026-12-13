@@ -397,4 +397,23 @@ public class CalendarioAcordateSyncTests
         Assert.DoesNotContain(MapeoRecordatorio.IdEventoGoogle(r.Id), _cliente.Cancelados);
         Assert.Equal(MapeoRecordatorio.IdEventoGoogle(r.Id), R(r.Id).GoogleEventId);
     }
+
+    // ---- Revisión final de Drive: lo editado en Google cuenta como cambio para Drive ----
+
+    [Fact]
+    public async Task Traer_CambioEnGoogle_MarcaModificadoEn()
+    {
+        var r = await Importante();
+        await Sync();
+        var id = R(r.Id).GoogleEventId!;
+        var antes = R(r.Id).ModificadoEn;
+        Despues(60);
+        _cliente.CambiosPendientes.Enqueue(([new EventoRemoto(id, "x", false, "Banco tarde", new DateOnly(2026, 12, 12), new TimeOnly(18, 0),
+            false, false, _tiempo.GetLocalNow().DateTime, r.Id)], "s9"));
+
+        await Sync();
+
+        Assert.Equal("Banco tarde", R(r.Id).Titulo);
+        Assert.True(R(r.Id).ModificadoEn > antes);
+    }
 }

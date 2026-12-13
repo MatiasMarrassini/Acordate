@@ -98,7 +98,7 @@ public sealed class NotasService(IRepositorio<Nota> repo, TimeProvider tiempo, R
     // Todo guardado deja la marca para juntar con Drive (también fijar, el color y tildar).
     private Task GuardarMarcadoAsync(Nota n)
     {
-        n.ModificadoEn = Ahora;
+        n.ModificadoEn = tiempo.GetUtcNow().UtcDateTime;
         return repo.GuardarAsync(n);
     }
 }

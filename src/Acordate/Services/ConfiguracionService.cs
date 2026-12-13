@@ -26,6 +26,9 @@ public sealed class ConfiguracionService(IAlmacenConfiguracion almacen, TimeProv
     /// <summary>Lo usa la sincronización con Drive: guarda tal cual, sin marcas de cambio ni borrados.</summary>
     public Task ReemplazarDesdeSyncAsync(Func<Configuracion, Configuracion> cambio) => GuardarAsync(cambio, marcar: false);
 
+    /// <summary>«Borrar todos los datos»: vuelve a la configuración inicial sin marcarla como cambio (así no pisa la de Drive).</summary>
+    public Task RestablecerAsync() => GuardarAsync(_ => new Configuracion(), marcar: false);
+
     private async Task GuardarAsync(Func<Configuracion, Configuracion> cambio, bool marcar = true)
     {
         List<Borrado> borradas = [];
@@ -33,7 +36,8 @@ public sealed class ConfiguracionService(IAlmacenConfiguracion almacen, TimeProv
         try
         {
             var nueva = cambio(Actual);
-            if (marcar && tiempo is not null) nueva = Marcar(Actual, nueva, tiempo.GetLocalNow().DateTime, borradas);
+            // Las marcas para Drive van en UTC: dos dispositivos en zonas distintas comparan bien.
+            if (marcar && tiempo is not null) nueva = Marcar(Actual, nueva, tiempo.GetUtcNow().UtcDateTime, borradas);
             // Primero guardar: si falla, la app sigue mostrando lo que realmente está guardado.
             await almacen.GuardarAsync(nueva);
             Actual = nueva;

@@ -26,6 +26,8 @@ public sealed class SincronizacionDrive : IDisposable
     private readonly RecordatoriosService _svcR;
     private readonly NotasService _svcN;
     private readonly TimeProvider _tiempo;
+    private readonly RegistroBorrados _borrados;
+    private Task _ronda = Task.CompletedTask;
 
     private bool _sincronizando;
     private bool _pedido;
@@ -45,6 +47,7 @@ public sealed class SincronizacionDrive : IDisposable
         _svcR = svcR;
         _svcN = svcN;
         _tiempo = tiempo;
+        _borrados = borrados;
         Estado = drive.Configurado ? EstadoDrive.Desactivada : EstadoDrive.SinConfigurar;
         _marcaCfg = cfg.Actual.ModificadoEn;
 
@@ -70,6 +73,8 @@ public sealed class SincronizacionDrive : IDisposable
     public event Action? Cambio;
 
     private DateTime Ahora => _tiempo.GetLocalNow().DateTime;
+    // Las marcas y los borrados se comparan en UTC (dispositivos en distintas zonas horarias).
+    private DateTime AhoraUtc => _tiempo.GetUtcNow().UtcDateTime;
 
     public static string Serializar(ArchivoSync archivo) => JsonSerializer.Serialize(archivo, Opciones);
 
@@ -119,9 +124,12 @@ public sealed class SincronizacionDrive : IDisposable
             _cuentaPendiente = cuenta;
 
             if (hayLocal && e.Cuenta is { } anterior && anterior != cuenta) return ResultadoEntrar.OtraCuenta;
-            if (hayLocal && (await _drive.BajarAsync()).Json is not null) return ResultadoEntrar.HayDatosParaJuntar;
+            var (_, json, _) = await _drive.BajarAsync();
+            if (hayLocal && json is not null) return ResultadoEntrar.HayDatosParaJuntar;
 
             await ActivarAsync(cuenta, mismaCuenta: e.Cuenta == cuenta);
+            // Dispositivo vacío: se baja lo de Drive tal cual (también la configuración), sin juntar.
+            if (json is not null && Leer(json) is { } remoto && remoto.Version <= ArchivoSync.VersionActual) await BajarTodoAsync(remoto);
             await SincronizarAsync();
             return ResultadoEntrar.Listo;
         }
@@ -143,9 +151,7 @@ public sealed class SincronizacionDrive : IDisposable
             {
                 // Empezar solo con lo de esta cuenta: lo local se reemplaza con lo de Drive (o queda vacío).
                 var (_, json, _) = await _drive.BajarAsync();
-                var remoto = json is null ? null : Leer(json);
-                await ReemplazarLocalAsync(remoto);
-                await _almacen.GuardarAsync((await _almacen.LeerAsync()) with { Borrados = remoto?.Borrados ?? [] });
+                await BajarTodoAsync(json is null ? null : Leer(json));
             }
             await ActivarAsync(cuenta, mismaCuenta: e.Cuenta == cuenta);
             await SincronizarAsync();
@@ -172,8 +178,10 @@ public sealed class SincronizacionDrive : IDisposable
     public async Task SalirAsync()
     {
         _espera?.Dispose();
-        await _almacen.GuardarAsync((await _almacen.LeerAsync()) with { Activa = false, ReemplazarRemoto = false });
-        try { await _drive.RevocarAsync(); } catch (Exception) { /* sin red: el token vence solo */ }
+        await _borrados.ActualizarAsync(e => e with { Activa = false, ReemplazarRemoto = false });
+        // El permiso de Google es uno solo: con Calendar conectado en este dispositivo no se revoca (lo dejaría sin permiso).
+        if (!_cfg.Actual.GoogleConectado)
+            try { await _drive.RevocarAsync(); } catch (Exception) { /* sin red: el token vence solo */ }
         ArchivoDanado = false;
         CambiarEstado(EstadoDrive.Desactivada);
     }
@@ -181,23 +189,42 @@ public sealed class SincronizacionDrive : IDisposable
     /// <summary>Borra la copia de Drive (desde «Borrar todos los datos»).</summary>
     public async Task BorrarArchivoRemotoAsync()
     {
-        if (!await _drive.PedirTokenAsync(interactivo: false)) return;
+        if (!await _drive.PedirTokenAsync(interactivo: false)) throw new ErrorDrive(401, "No hay permiso de Google para borrar la copia en Drive.");
+        // Primero se deja de sincronizar y se espera la ronda en curso: si no, podría volver a crear el archivo.
+        _espera?.Dispose();
+        await _borrados.ActualizarAsync(e => e with { Activa = false, ReemplazarRemoto = false });
+        await _ronda;
         if ((await _drive.BajarAsync()).Id is { } id) await _drive.BorrarArchivoAsync(id);
-        await _almacen.GuardarAsync((await _almacen.LeerAsync()) with { ArchivoId = null, VersionRemota = null });
+        await _borrados.ActualizarAsync(e => e with { ArchivoId = null, VersionRemota = null });
+        CambiarEstado(EstadoDrive.Desactivada);
+    }
+
+    /// <summary>
+    /// «Borrar todos los datos»: este dispositivo olvida la cuenta, los borrados anotados y lo sincronizado.
+    /// Al volver a entrar se comporta como un dispositivo nuevo (baja todo de Drive, sin borrar nada allá).
+    /// </summary>
+    public async Task OlvidarDispositivoAsync()
+    {
+        _espera?.Dispose();
+        await _borrados.ActualizarAsync(_ => new EstadoSync());
+        Cuenta = null;
+        UltimaSync = null;
+        ArchivoDanado = false;
+        MensajeError = null;
+        CambiarEstado(_drive.Configurado ? EstadoDrive.Desactivada : EstadoDrive.SinConfigurar);
     }
 
     /// <summary>Con el archivo de Drive dañado: lo reemplaza con lo de este dispositivo.</summary>
     public async Task ReemplazarRemotoConLocalAsync()
     {
-        await _almacen.GuardarAsync((await _almacen.LeerAsync()) with { ReemplazarRemoto = true });
+        await _borrados.ActualizarAsync(e => e with { ReemplazarRemoto = true });
         ArchivoDanado = false;
         await SincronizarAsync();
     }
 
     private async Task ActivarAsync(string cuenta, bool mismaCuenta)
     {
-        var e = await _almacen.LeerAsync();
-        await _almacen.GuardarAsync(e with
+        await _borrados.ActualizarAsync(e => e with
         {
             Activa = true,
             Cuenta = cuenta,
@@ -237,9 +264,15 @@ public sealed class SincronizacionDrive : IDisposable
     }
 
     /// <summary>Nunca dos a la vez: un pedido durante una ronda hace otra al terminar.</summary>
-    public async Task SincronizarAsync()
+    public Task SincronizarAsync()
     {
-        if (_sincronizando) { _pedido = true; return; }
+        if (_sincronizando) { _pedido = true; return Task.CompletedTask; }
+        _ronda = BucleAsync();
+        return _ronda;
+    }
+
+    private async Task BucleAsync()
+    {
         _sincronizando = true;
         try
         {
@@ -270,6 +303,7 @@ public sealed class SincronizacionDrive : IDisposable
             for (var intento = 0; ; intento++)
             {
                 e = await _almacen.LeerAsync();
+                var borradosAlEmpezar = e.Borrados;
                 var local = await LocalAsync(e.Borrados);
                 var (id, json, version) = await _drive.BajarAsync();
 
@@ -285,17 +319,19 @@ public sealed class SincronizacionDrive : IDisposable
                         return;
                     }
                     if (remoto.Version > ArchivoSync.VersionActual) { CambiarEstado(EstadoDrive.VersionNueva); return; }
-                    resultado = CombinadorSync.Juntar(local, remoto, Ahora);
+                    resultado = CombinadorSync.Juntar(local, remoto, AhoraUtc);
                 }
 
                 await AplicarLocalAsync(local, resultado);
-                await _almacen.GuardarAsync((await _almacen.LeerAsync()) with { Borrados = resultado.Borrados, ArchivoId = id });
+                // Lo que se borró (o se deshizo) mientras se esperaba a Drive no se pisa: va en esta lista y en la próxima ronda.
+                await _borrados.ActualizarAsync(actual => actual with { Borrados = FusionarBorrados(resultado.Borrados, borradosAlEmpezar, actual.Borrados), ArchivoId = id });
+                if (Inactivo(await _almacen.LeerAsync())) return;
 
                 try
                 {
                     var nueva = await _drive.SubirAsync(id, Serializar(resultado), version);
                     UltimaSync = Ahora;
-                    await _almacen.GuardarAsync((await _almacen.LeerAsync()) with
+                    await _borrados.ActualizarAsync(x => x with
                     {
                         VersionRemota = nueva,
                         UltimaSync = UltimaSync,
@@ -315,6 +351,20 @@ public sealed class SincronizacionDrive : IDisposable
         {
             AnotarError(ex);
         }
+    }
+
+    // Se salió de la cuenta o se borró la copia de Drive durante la ronda: no se sube nada.
+    private static bool Inactivo(EstadoSync e) => !e.Activa;
+
+    /// <summary>Lo juntado, más los borrados anotados durante la ronda, menos los que se deshicieron durante la ronda.</summary>
+    public static List<Borrado> FusionarBorrados(IEnumerable<Borrado> juntados, IReadOnlyList<Borrado> alEmpezar, IReadOnlyList<Borrado> ahora)
+    {
+        var antes = alEmpezar.Select(b => b.Id).ToHashSet();
+        var siguen = ahora.Select(b => b.Id).ToHashSet();
+        var nuevos = ahora.Where(b => !antes.Contains(b.Id) || !alEmpezar.Contains(b)).ToList();
+        var deshechos = antes.Where(id => !siguen.Contains(id)).ToHashSet();
+        var idsNuevos = nuevos.Select(b => b.Id).ToHashSet();
+        return [.. juntados.Where(b => !deshechos.Contains(b.Id) && !idsNuevos.Contains(b.Id)), .. nuevos];
     }
 
     private async Task<ArchivoSync> LocalAsync(IReadOnlyList<Borrado> borrados) => new(
@@ -374,6 +424,12 @@ public sealed class SincronizacionDrive : IDisposable
         // Lo que llegó de Drive (y no se borró acá durante la ronda).
         final.AddRange(juntados.Values.Where(j => !yaEstan.Contains(id(j)) && !previos.ContainsKey(id(j))));
         return final;
+    }
+
+    private async Task BajarTodoAsync(ArchivoSync? remoto)
+    {
+        await ReemplazarLocalAsync(remoto);
+        await _borrados.ActualizarAsync(x => x with { Borrados = remoto?.Borrados ?? [] });
     }
 
     private async Task ReemplazarLocalAsync(ArchivoSync? remoto)

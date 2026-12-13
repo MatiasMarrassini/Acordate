@@ -94,7 +94,7 @@ public sealed class CalendarioAcordateSync(IClienteGoogle cliente, IRepositorio<
                 // Copia fresca: el usuario pudo haberlo cambiado mientras se esperaba a Google.
                 if (await repo.ObtenerAsync(enlazado.Id) is not { } r || r.GoogleEventId != e.Id) continue;
                 if (ConciliadorGoogle.Aplicar(r, e, Ahora) != ResultadoRemoto.Ignorado)
-                    await recordatorios.GuardarDesdeGoogleAsync(r);
+                    await recordatorios.GuardarDesdeGoogleAsync(r, contenidoCambio: true);
             }
             else if (e.AcordateId is { } id && !e.Cancelado && !e.EsOcurrencia
                      && await repo.ObtenerAsync(id) is { GoogleEventId: null, EnviarAGoogle: true } sinEnlace)
