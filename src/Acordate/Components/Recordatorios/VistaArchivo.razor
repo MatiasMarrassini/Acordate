@@ -1,3 +1,4 @@
+@inject ISnackbar Snackbar
 @using Acordate.Services
 @implements IDisposable
 @inject RecordatoriosService Svc
@@ -61,13 +62,12 @@
 
     private void AlCambiar() => InvokeAsync(async () => { await CargarAsync(); StateHasChanged(); });
 
+    // Sin confirmación: abajo aparece «Deshacer» durante unos segundos.
     private async Task BorrarAsync(Recordatorio r)
     {
-        var confirmado = await Dialogos.ShowMessageBoxAsync(
-            "Borrar para siempre",
-            $"Se va a borrar «{r.Titulo}» para siempre. No se puede deshacer.",
-            yesText: "Borrar", cancelText: "Cancelar");
-        if (confirmado == true) await Svc.BorrarDefinitivoAsync(r.Id);
+        if (await Svc.ObtenerAsync(r.Id) is not { } copia) return;
+        await Svc.BorrarDefinitivoAsync(r.Id);
+        Acordate.Components.Deshacer.Ofrecer(Snackbar, $"Se borró «{copia.Titulo}»", () => Svc.RestaurarAsync(copia));
     }
 
     public void Dispose() => Svc.Cambio -= AlCambiar;

@@ -1,3 +1,4 @@
+@inject ISnackbar Snackbar
 @inject IServiceProvider ServiciosHora
 @* Vista de lectura de un recordatorio: lo que se quiere ver al abrirlo. Editar y borrar son acciones aparte. *@
 @using Acordate.Services
@@ -142,16 +143,13 @@
         _r = await Svc.ObtenerAsync(Id) ?? _r;
     }
 
+    // Sin confirmación: abajo aparece «Deshacer» durante unos segundos.
     private async Task BorrarAsync()
     {
-        if (_r is null) return;
-        var google = _r.GoogleEventId is not null ? " También se borra de Google Calendar." : "";
-        var confirmado = await Dialogos.ShowMessageBoxAsync("Borrar recordatorio",
-            $"¿Borrar «{_r.Titulo}»? No se puede deshacer.{google}", yesText: "Borrar", cancelText: "Cancelar");
-        if (confirmado != true) return;
-
+        if (await Svc.ObtenerAsync(Id) is not { } copia) return;
         await Svc.BorrarDefinitivoAsync(Id);
         MudDialog.Close(DialogResult.Ok("borrado"));
+        Acordate.Components.Deshacer.Ofrecer(Snackbar, $"Se borró «{copia.Titulo}»", () => Svc.RestaurarAsync(copia));
     }
 
     public void Dispose() => Svc.Cambio -= AlCambiar;

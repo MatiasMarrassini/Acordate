@@ -61,6 +61,13 @@ public sealed class NotasService(IRepositorio<Nota> repo, TimeProvider tiempo)
         Cambio?.Invoke();
     }
 
+    /// <summary>Deshacer un borrado: la vuelve a guardar tal cual.</summary>
+    public async Task RestaurarAsync(Nota copia)
+    {
+        await repo.GuardarAsync(copia);
+        Cambio?.Invoke();
+    }
+
     /// <summary>Tilda o destilda un ítem desde la tarjeta. Como fijar, no cuenta como edición (no reordena).</summary>
     public async Task AlternarTildeAsync(Guid id, int linea)
     {

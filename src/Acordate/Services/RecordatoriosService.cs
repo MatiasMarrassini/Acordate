@@ -276,6 +276,18 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
         Cambio?.Invoke();
     }
 
+    /// <summary>
+    /// Deshacer un borrado: lo vuelve a guardar tal cual. Si estaba en Google, su evento ya quedó anotado para borrarse,
+    /// así que vuelve sin id y se manda de nuevo en la próxima sincronización.
+    /// </summary>
+    public async Task RestaurarAsync(Recordatorio copia)
+    {
+        copia.GoogleEventId = null;
+        copia.GoogleEtag = null;
+        copia.UltimaSync = null;
+        await GuardarYAvisarAsync(copia);
+    }
+
     // ---- Rutinas ----
 
     public async Task MarcarRutinaAsync(Guid id, DateOnly dia, bool hecha)

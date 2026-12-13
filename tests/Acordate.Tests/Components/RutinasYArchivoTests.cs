@@ -120,12 +120,16 @@ public class RutinasYArchivoTests : MudBunitContext
         var r = Archivado("Compras");
         var cut = Render<VistaArchivo>();
 
+        var avisos = Render<MudSnackbarProvider>();
         cut.Find($"[data-test=borrar-{r.Id}]").Click();
-        _dialogos.WaitForAssertion(() => Assert.Contains("Se va a borrar «Compras» para siempre", _dialogos.Markup));
-        _dialogos.FindAll(".mud-dialog button").Single(b => b.TextContent.Trim().Equals("Borrar", StringComparison.OrdinalIgnoreCase)).Click();
 
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-archivado]")));
         Assert.Null(await _repo.ObtenerAsync(r.Id));
+
+        avisos.WaitForAssertion(() => avisos.FindAll("button").Single(b => b.TextContent.Contains("Deshacer")).Click());
+
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("[data-archivado]")));
+        Assert.True((await _repo.ObtenerAsync(r.Id))!.Archivado);
     }
 
     [Fact]

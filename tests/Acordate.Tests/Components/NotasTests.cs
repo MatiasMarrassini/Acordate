@@ -345,4 +345,22 @@ public class NotasTests : MudBunitContext
         Assert.Equal(("radio", "true", "azul"), (azul.GetAttribute("role"), azul.GetAttribute("aria-checked"), azul.GetAttribute("aria-label")));
         Assert.Equal("false", En("color-ninguno").GetAttribute("aria-checked"));
     }
+
+    // ---- Tanda E3, punto 20: deshacer ----
+
+    [Fact]
+    public async Task Nota_Borrar_SinConfirmar_YSePuedeDeshacer()
+    {
+        var avisos = Render<MudSnackbarProvider>();
+        var n = Guardar("Recetas", "harina");
+        AbrirExistente(n.Id);
+
+        _dialogos.WaitForElement("[data-test=borrar-nota]").Click();
+
+        _dialogos.WaitForAssertion(() => Assert.Null(_repo.ObtenerAsync(n.Id).Result));
+        avisos.WaitForAssertion(() => avisos.FindAll("button").Single(b => b.TextContent.Contains("Deshacer")).Click());
+
+        avisos.WaitForAssertion(() => Assert.NotNull(_repo.ObtenerAsync(n.Id).Result));
+        Assert.Equal("Recetas", (await _repo.ObtenerAsync(n.Id))!.Titulo);
+    }
 }

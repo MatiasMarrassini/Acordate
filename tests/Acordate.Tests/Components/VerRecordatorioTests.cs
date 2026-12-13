@@ -115,36 +115,45 @@ public class VerRecordatorioTests : MudBunitContext
     }
 
     [Fact]
-    public async Task Ver_Borrar_PideConfirmacionYBorra()
+    public async Task Ver_Borrar_SinConfirmar_YSePuedeDeshacer()
     {
+        var avisos = Render<MudSnackbarProvider>();
         var r = await Guardado();
+        r.Etiquetas = [Guid.NewGuid()];
+        r.Checklist = [new ItemChecklist { Texto = "Torta", Hecho = true }];
+        r.Historial = [new Avance { Fecha = Ahora, Texto = "Llamé" }];
+        await _repo.GuardarAsync(r);
         var tarea = Abrir(r.Id);
 
         Click("borrar");
-        _provider.WaitForAssertion(() => Assert.Contains("¿Borrar «Fiesta Lula»?", _provider.Markup));
-        ClickBoton("Cancelar");
-        Assert.NotNull(await _repo.ObtenerAsync(r.Id));
-
-        Click("borrar");
-        _provider.WaitForAssertion(() => Assert.Contains("¿Borrar «Fiesta Lula»?", _provider.Markup));
-        ClickBoton("Borrar");
 
         Assert.True(await tarea);
         Assert.Null(await _repo.ObtenerAsync(r.Id));
-        Assert.Empty(_provider.FindAll("[data-test=ver-recordatorio]"));
+        avisos.WaitForAssertion(() => Assert.Contains("Se borró «Fiesta Lula»", avisos.Markup));
+
+        avisos.FindAll("button").Single(b => b.TextContent.Contains("Deshacer")).Click();
+
+        avisos.WaitForAssertion(() => Assert.NotNull(_repo.ObtenerAsync(r.Id).Result));
+        var vuelto = (await _repo.ObtenerAsync(r.Id))!;
+        Assert.Equal(("Fiesta Lula", r.Etiquetas[0], "Torta", "Llamé"), (vuelto.Titulo, vuelto.Etiquetas[0], vuelto.Checklist[0].Texto, vuelto.Historial[0].Texto));
     }
 
     [Fact]
-    public async Task Ver_Borrar_ConGoogle_LoAnota()
+    public async Task Ver_Borrar_ConGoogle_LoAnota_YDeshacerLoVuelveAMandar()
     {
+        var avisos = Render<MudSnackbarProvider>();
         var r = await Guardado(google: "ev1");
         _ = Abrir(r.Id);
 
         Click("borrar");
-        _provider.WaitForAssertion(() => Assert.Contains("También se borra de Google Calendar.", _provider.Markup));
-        ClickBoton("Borrar");
 
         _provider.WaitForAssertion(() => Assert.Contains("ev1", _cfg.Actual.EventosGoogleABorrar));
+        avisos.WaitForAssertion(() => avisos.FindAll("button").Single(b => b.TextContent.Contains("Deshacer")).Click());
+
+        avisos.WaitForAssertion(() => Assert.NotNull(_repo.ObtenerAsync(r.Id).Result));
+        var vuelto = (await _repo.ObtenerAsync(r.Id))!;
+        Assert.Null(vuelto.GoogleEventId);
+        Assert.Null(vuelto.UltimaSync);
     }
 
     [Fact]
