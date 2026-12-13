@@ -37,13 +37,13 @@ public class AtajosTests
 
     [Fact]
     public void Lista_TieneUnaEntradaPorAtajo() =>
-        Assert.Equal(["N", "/", "1", "2", "3", "4", "5", "?", "Esc"], Atajos.Lista(new Acordate.Models.Configuracion()).Select(a => a.Tecla));
+        Assert.Equal(["N", "/", "1", "2", "3", "4", "5", "6", "?", "Esc"], Atajos.Lista(new Acordate.Models.Configuracion()).Select(a => a.Tecla));
 
     [Fact]
     public void Lista_SigueLasPestanasVisibles()
     {
         var lista = Atajos.Lista(new Acordate.Models.Configuracion { PestanasOcultas = ["calendario"] });
-        Assert.Equal(["N", "/", "1", "2", "3", "4", "?", "Esc"], lista.Select(a => a.Tecla));
+        Assert.Equal(["N", "/", "1", "2", "3", "4", "5", "?", "Esc"], lista.Select(a => a.Tecla));
         Assert.Equal("Ir a Recordatorios", lista.Single(a => a.Tecla == "2").Descripcion);
     }
 }

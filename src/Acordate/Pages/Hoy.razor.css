@@ -1,0 +1,9 @@
+.hoy { max-width: 560px; }
+.fecha { font-size: 15px; font-weight: 400; opacity: .7; margin-left: 8px; }
+.seccion { margin: 0 0 18px; }
+.seccion h2 { font-size: 15px; margin: 0 0 8px; opacity: .85; }
+.cards { display: flex; flex-direction: column; gap: 8px; }
+.externo { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; margin-bottom: 6px; border: none; border-radius: 8px;
+    background: var(--ac-card); color: var(--ac-texto); font: inherit; text-align: left; cursor: pointer; }
+.externo .punto { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.externo .titulo { font-weight: 600; }

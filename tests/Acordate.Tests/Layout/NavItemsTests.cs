@@ -10,16 +10,16 @@ public class NavItemsTests
 
     [Fact]
     public void PorDefecto_TodasEnElOrdenDeSiempre() =>
-        Assert.Equal(["inicio", "calendario", "recordatorios", "notas", "etiquetas"], Claves(new Configuracion()));
+        Assert.Equal(["inicio", "calendario", "recordatorios", "notas", "etiquetas", "hoy"], Claves(new Configuracion()));
 
     [Fact]
     public void ConOrden_LasNombradasPrimeroYLasDemasAlFinal() =>
-        Assert.Equal(["inicio", "notas", "calendario", "recordatorios", "etiquetas"],
+        Assert.Equal(["inicio", "notas", "calendario", "recordatorios", "etiquetas", "hoy"],
             Claves(new Configuracion { OrdenPestanas = ["notas", "calendario", "inventada"] }));
 
     [Fact]
     public void Ocultas_NoAparecen_PeroInicioSiempre() =>
-        Assert.Equal(["inicio", "recordatorios", "notas", "etiquetas"],
+        Assert.Equal(["inicio", "recordatorios", "notas", "etiquetas", "hoy"],
             Claves(new Configuracion { PestanasOcultas = ["calendario", "inicio", "inventada"] }));
 
     [Fact]

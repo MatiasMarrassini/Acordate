@@ -452,7 +452,7 @@ public class ConfiguracionPageTests : MudBunitContext
         Assert.Equal(["calendario"], _cfg.Actual.PestanasOcultas);
 
         cut.Find("[data-test=bajar-recordatorios]").Click();
-        Assert.Equal(["inicio", "calendario", "notas", "recordatorios", "etiquetas"], _cfg.Actual.OrdenPestanas);
+        Assert.Equal(["inicio", "calendario", "notas", "recordatorios", "etiquetas", "hoy"], _cfg.Actual.OrdenPestanas);
 
         cut.Find("input[data-test=mostrar-calendario]").Change(true);
         Assert.Empty(_cfg.Actual.PestanasOcultas);

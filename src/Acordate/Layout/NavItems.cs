@@ -18,6 +18,7 @@ public static class NavItems
         new("Recordatorios", Icons.Material.Outlined.ViewKanban, "recordatorios", "recordatorios"),
         new("Notas", Icons.Material.Outlined.StickyNote2, "notas", "notas"),
         new("Etiquetas", Icons.Material.Outlined.Label, "etiquetas", "etiquetas"),
+        new("Hoy", Icons.Material.Outlined.Today, "hoy", "hoy"),
     ];
 
     /// <summary>Todas en el orden elegido (Inicio siempre primero; las que no están en el orden, al final).</summary>
