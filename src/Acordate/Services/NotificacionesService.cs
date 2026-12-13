@@ -135,7 +135,7 @@ public sealed class NotificacionesService(
         foreach (var a in avisos.Except(atrasados))
             await notificador.MostrarAsync(
                 a.Externo ? $"📅 Acordate: {a.Titulo}" : $"{PresentacionRecordatorio.Marca(a.Importancia)} Acordate: {a.Titulo}",
-                a.Detalle, a.Clave, Destino(a));
+                a.Detalle, a.Clave, Destino(a), posponible: true);
 
         if (atrasados.Count > 0)
             await notificador.MostrarAsync(
@@ -163,6 +163,16 @@ public sealed class NotificacionesService(
         _enPantalla.Clear();
         Cambio?.Invoke();
     }
+
+    /// <summary>«10 min» o «1 hora» tocados en la notificación de Windows (tanda E3, punto 18).</summary>
+    public Task PosponerDesdeNotificacionAsync(string clave, int minutos) => minutos switch
+    {
+        10 => PosponerAsync(clave, Posponer.Minutos10),
+        60 => PosponerAsync(clave, Posponer.Hora1),
+        _ => Task.CompletedTask,
+    };
+
+    public Task EscucharNotificacionesAsync() => notificador.EscucharAccionesAsync(PosponerDesdeNotificacionAsync);
 
     public Task ProbarAsync() =>
         // Un tag nuevo cada vez: con el mismo, el navegador reemplaza la anterior sin volver a mostrarla.

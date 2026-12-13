@@ -14,6 +14,8 @@ public sealed class NotificadorFalso : INotificadorNavegador
     public PermisoNotificaciones PermisoTrasPedir { get; set; } = PermisoNotificaciones.Concedido;
     public int PedidosDePermiso { get; private set; }
     public List<(string Titulo, string Cuerpo, string Tag, string Destino)> Mostradas { get; } = [];
+    /// <summary>Los tags de las notificaciones que se mostraron con los botones para posponer (tanda E3).</summary>
+    public List<string> Posponibles { get; } = [];
 
     public Task<PermisoNotificaciones> PermisoAsync() => Task.FromResult(Permiso);
 
@@ -24,9 +26,12 @@ public sealed class NotificadorFalso : INotificadorNavegador
         return Task.FromResult(Permiso);
     }
 
-    public Task MostrarAsync(string titulo, string cuerpo, string tag, string destino)
+    public Task MostrarAsync(string titulo, string cuerpo, string tag, string destino) => MostrarAsync(titulo, cuerpo, tag, destino, false);
+
+    public Task MostrarAsync(string titulo, string cuerpo, string tag, string destino, bool posponible)
     {
         Mostradas.Add((titulo, cuerpo, tag, destino));
+        if (posponible) Posponibles.Add(tag);
         return Task.CompletedTask;
     }
 }
@@ -219,6 +224,47 @@ public class NotificacionesServiceTests
         var n = Assert.Single(_notificador.Mostradas);
         Assert.Equal("📅 Acordate: Dentista", n.Titulo);
         Assert.Equal("calendario?dia=2026-12-09", n.Destino); // tanda E1, punto 4: abre el Calendario en ese día
+    }
+
+    // ---- Posponer desde la notificación de Windows (tanda E3, punto 18) ----
+
+    [Fact]
+    public async Task CadaAviso_SeMuestraConLosBotonesDePosponer_ElResumenNo()
+    {
+        var r = await Importante("Banco", 8, 30);
+        var svc = Nuevo();
+        IrA(8, 0);
+        await svc.ChequearAsync();
+        IrA(8, 31);
+        await svc.ChequearAsync();
+
+        Assert.Equal([svc.EnPantalla[0].Clave], _notificador.Posponibles);
+    }
+
+    [Fact]
+    public async Task DesdeLaNotificacion_PosponerUnaHora()
+    {
+        var (svc, _) = await AvisoMostradoAsync();
+
+        await svc.PosponerDesdeNotificacionAsync(svc.EnPantalla[0].Clave, 60);
+
+        Assert.Empty(svc.EnPantalla);
+        IrA(9, 30);
+        await svc.ChequearAsync();
+        Assert.Empty(_notificador.Mostradas);
+        IrA(9, 32);
+        await svc.ChequearAsync();
+        Assert.Single(_notificador.Mostradas);
+    }
+
+    [Fact]
+    public async Task DesdeLaNotificacion_MinutosRaros_NoHaceNada()
+    {
+        var (svc, _) = await AvisoMostradoAsync();
+
+        await svc.PosponerDesdeNotificacionAsync(svc.EnPantalla[0].Clave, 7);
+
+        Assert.Single(svc.EnPantalla);
     }
 
     // ---- Posponer (tanda A) ----
