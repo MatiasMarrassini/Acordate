@@ -223,4 +223,40 @@ public class CargaRapidaIaTests : MudBunitContext
         var r = (await _repo.ObtenerTodosAsync())[0];
         Assert.Equal(((DateOnly?)new DateOnly(2026, 12, dia), (TimeOnly?)TimeOnly.Parse(hora)), (r.Fecha, r.Hora));
     }
+
+    // ---- Tanda E1, punto 14 ----
+
+    [Fact]
+    public async Task RepeticionPropia_SeConserva()
+    {
+        _cliente.Respuesta = """{"titulo":"Llamar a la abuela","fecha":null,"hora":"16:00"}""";
+        Conectar();
+        Abrir("todos los lunes a la tarde llamar a la abuela");
+        _provider.Find("[data-test=entender-ia]").Click();
+        _provider.WaitForAssertion(() => Assert.Contains("Entendido con IA", _provider.Find("[data-test=vista-previa]").TextContent));
+
+        _provider.Find("[data-test=crear-rapido]").Click();
+
+        _provider.WaitForAssertion(() => Assert.Single(_repo.ObtenerTodosAsync().Result));
+        var r = (await _repo.ObtenerTodosAsync())[0];
+        Assert.Equal(TipoRecordatorio.Rutina, r.Tipo);
+        Assert.Equal([DayOfWeek.Monday], r.Repeticion!.Dias!);
+        Assert.Equal(new TimeOnly(16, 0), r.Hora);
+    }
+
+    [Fact]
+    public async Task TagQueVuelveEnElTitulo_SeSaca()
+    {
+        _cliente.Respuesta = """{"titulo":"Llamar a la abuela #familia","fecha":"2026-12-19","hora":"16:00"}""";
+        Conectar();
+        Abrir("#familia el finde llamar a la abuela");
+        _provider.Find("[data-test=entender-ia]").Click();
+        _provider.WaitForAssertion(() => Assert.Contains("Entendido con IA", _provider.Find("[data-test=vista-previa]").TextContent));
+
+        _provider.Find("[data-test=crear-rapido]").Click();
+
+        _provider.WaitForAssertion(() => Assert.Single(_repo.ObtenerTodosAsync().Result));
+        Assert.Equal("Llamar a la abuela", (await _repo.ObtenerTodosAsync())[0].Titulo);
+        Assert.Contains("#", RespuestasIa.InstruccionesCarga(new DateOnly(2026, 12, 12)));
+    }
 }

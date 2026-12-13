@@ -112,8 +112,14 @@
                 _errorIa = RespuestasIa.Invalida;
                 return;
             }
+            // Los #tags no van en el título (la IA a veces los devuelve igual).
+            carga = carga with { Titulo = SinTags(carga.Titulo) };
+            // Si el intérprete propio entendió una repetición («todos los lunes…»), sigue siendo una rutina:
+            // la IA aporta el título y la hora.
+            if (Propia.Repeticion is { } repeticion)
+                carga = carga with { Repeticion = repeticion, Tipo = TipoRecordatorio.Rutina, Fecha = null, Hora = carga.Hora ?? Propia.Hora };
             // Una hora sin día, como en el intérprete propio: hoy, o mañana si esa hora ya pasó.
-            if (carga is { Fecha: null, Hora: { } h })
+            else if (carga is { Fecha: null, Hora: { } h })
             {
                 var ahora = TimeOnly.FromDateTime(Tiempo.GetLocalNow().DateTime);
                 carga = carga with { Fecha = h < ahora ? Hoy.AddDays(1) : Hoy, Tipo = TipoRecordatorio.Importante };
@@ -144,6 +150,9 @@
     {
         if (e.Key == "Enter") await CrearAsync();
     }
+
+    private static string SinTags(string titulo) =>
+        string.Join(' ', titulo.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(p => !p.StartsWith('#')));
 
     // Un doble Enter mientras se guarda no crea dos: el segundo no hace nada.
     private bool _creando;

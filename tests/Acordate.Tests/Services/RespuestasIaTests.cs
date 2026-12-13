@@ -100,4 +100,37 @@ public class RespuestasIaTests
         Assert.Contains("sábado 2026-12-12", RespuestasIa.InstruccionesFechas(hoy));
         Assert.False(string.IsNullOrWhiteSpace(RespuestasIa.InstruccionesPasos));
     }
+
+    // ---- Tanda E1, punto 15 ----
+
+    [Fact]
+    public void LeerCarga_LlavesEnElTextoDeAntes()
+    {
+        var c = RespuestasIa.LeerCarga("""Claro {ver abajo}: {"titulo":"Banco","fecha":null,"hora":null}""");
+        Assert.Equal("Banco", c?.Titulo);
+    }
+
+    [Fact]
+    public void LeerCarga_ComaFinalYHoraConSegundos()
+    {
+        var c = RespuestasIa.LeerCarga("""{"titulo":"Banco","fecha":"2026-12-14","hora":"18:30:00",}""");
+        Assert.Equal(new TimeOnly(18, 30), c?.Hora);
+    }
+
+    [Fact]
+    public void LeerPasos_SinCercosNiIntroduccionNiNegritas()
+    {
+        var pasos = RespuestasIa.LeerPasos("Estos son los pasos:\n```\n1. **Comprar** harina\n2) Pesar 3.5 kg de harina\n3.5 kg de azúcar\n- Amasar\n```");
+        Assert.Equal(["Comprar harina", "Pesar 3.5 kg de harina", "3.5 kg de azúcar", "Amasar"], pasos);
+    }
+
+    [Fact]
+    public void LeerFechas_SinRepetidasYComoMucho10()
+    {
+        var item = """{"linea":"pagar luz","titulo":"Pagar luz","fecha":"2026-12-20","hora":null}""";
+        var otras = string.Join(",", Enumerable.Range(1, 12).Select(i => $$"""{"linea":"l{{i}}","titulo":"T{{i}}","fecha":"2026-12-{{i + 10:00}}","hora":null}"""));
+        var fechas = RespuestasIa.LeerFechas($"[{item},{item},{otras}]");
+        Assert.Equal(10, fechas.Count);
+        Assert.Single(fechas, f => f.TextoLinea == "pagar luz");
+    }
 }
