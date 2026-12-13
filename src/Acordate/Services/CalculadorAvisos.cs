@@ -38,7 +38,7 @@ public static class CalculadorAvisos
                 var momento = dia.ToDateTime(r.Hora ?? cfg.HoraAvisoTodoElDia) - Anticipacion(r.AvisoAnticipado);
                 if (momento <= desdeExclusivo || momento > hastaInclusivo) continue;
 
-                var aviso = new Aviso(r.Id, dia, momento, r.Titulo, Detalle(r, dia, hoy), r.Importancia);
+                var aviso = new Aviso(r.Id, dia, momento, r.Titulo, Detalle(cfg, r, dia, hoy), r.Importancia);
                 if (!yaAvisados.Contains(aviso.Clave)) avisos.Add(aviso);
             }
         }
@@ -54,13 +54,14 @@ public static class CalculadorAvisos
         IEnumerable<EventoExterno> eventos,
         DateTime desdeExclusivo,
         DateTime hastaInclusivo,
-        IReadOnlySet<string> yaAvisados)
+        IReadOnlySet<string> yaAvisados,
+        bool doce = false)
     {
         var hoy = DateOnly.FromDateTime(hastaInclusivo);
         return eventos
             .Where(e => !e.TodoElDia)
             .Select(e => new Aviso(e.Id, e.PrimerDia, e.Inicio - AnticipacionExternos, e.Titulo,
-                PresentacionRecordatorio.TextoFecha(e.PrimerDia, TimeOnly.FromDateTime(e.Inicio), hoy), Importancia.Media) { Externo = true })
+                PresentacionRecordatorio.TextoFecha(e.PrimerDia, TimeOnly.FromDateTime(e.Inicio), hoy, doce: doce), Importancia.Media) { Externo = true })
             .Where(a => a.Momento > desdeExclusivo && a.Momento <= hastaInclusivo && !yaAvisados.Contains(a.Clave))
             .OrderBy(a => a.Momento)
             .ToList();
@@ -71,8 +72,8 @@ public static class CalculadorAvisos
         && !r.Archivado
         && (r.Tipo == TipoRecordatorio.Rutina || r.Estado != EstadoTablero.Finalizado);
 
-    private static string Detalle(Recordatorio r, DateOnly ocurrencia, DateOnly hoy) =>
+    private static string Detalle(Configuracion cfg, Recordatorio r, DateOnly ocurrencia, DateOnly hoy) =>
         r.Hora is null && ocurrencia == hoy
             ? "Hoy · todo el día"
-            : PresentacionRecordatorio.TextoFecha(ocurrencia, r.Hora, hoy);
+            : PresentacionRecordatorio.TextoFecha(ocurrencia, r.Hora, hoy, doce: !cfg.Formato24h);
 }

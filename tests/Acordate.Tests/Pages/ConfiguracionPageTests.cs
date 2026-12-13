@@ -428,4 +428,16 @@ public class ConfiguracionPageTests : MudBunitContext
         cut.WaitForAssertion(() => Assert.True(Ia.UsoCargaRapida));
         Assert.True(Ia.UsoMejorarNotas);
     }
+
+    [Fact]
+    public void FormatoDeHora_12GuardaYVolverA24()
+    {
+        var cut = Render<ConfiguracionPage>();
+
+        cut.Find("[data-test=formato-12]").Click();
+        Assert.False(_cfg.Actual.Formato24h);
+
+        cut.Find("[data-test=formato-24]").Click();
+        Assert.True(_cfg.Actual.Formato24h);
+    }
 }

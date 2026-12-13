@@ -18,17 +18,28 @@ public static class PresentacionRecordatorio
     };
 
     /// <summary>Resumen de la sección «Cuándo» del diálogo.</summary>
-    public static string ResumenCuando(DateOnly? fecha, TimeOnly? hora, DateOnly hoy, TimeOnly? horaFin = null, bool rutina = false) =>
-        fecha is not null ? TextoFecha(fecha, hora, hoy, horaFin)
-        : hora is { } h ? (horaFin is { } fin ? $"De {h:HH\\:mm} a {fin:HH\\:mm}" : $"A las {h:HH\\:mm}")
+    public static string ResumenCuando(DateOnly? fecha, TimeOnly? hora, DateOnly hoy, TimeOnly? horaFin = null, bool rutina = false, bool doce = false) =>
+        fecha is not null ? TextoFecha(fecha, hora, hoy, horaFin, doce)
+        : hora is { } h ? (horaFin is { } fin ? $"De {Hora(h, doce)} a {Hora(fin, doce)}" : $"A las {Hora(h, doce)}")
         : rutina ? "Sin hora"
         : "Sin fecha";
 
     /// <summary>«18:00» o «18:00 – 20:00». Sin hora, vacío.</summary>
-    public static string TextoHoras(TimeOnly? hora, TimeOnly? horaFin, string separador = " – ") =>
+    public static string TextoHoras(TimeOnly? hora, TimeOnly? horaFin, string separador = " – ", bool doce = false) =>
         hora is not { } h ? ""
-        : horaFin is { } fin ? $"{h:HH\\:mm}{separador}{fin:HH\\:mm}"
-        : $"{h:HH\\:mm}";
+        : horaFin is { } fin ? $"{Hora(h, doce)}{separador}{Hora(fin, doce)}"
+        : Hora(h, doce);
+
+    /// <summary>«18:05», o con el formato de 12 horas (Configuración → General) «6:05 p. m.».</summary>
+    public static string Hora(TimeOnly h, bool doce = false) =>
+        !doce ? $"{h:HH\\:mm}"
+        : $"{(h.Hour % 12 == 0 ? 12 : h.Hour % 12)}:{h.Minute:00} {(h.Hour < 12 ? "a. m." : "p. m.")}";
+
+    public static string Hora(DateTime h, bool doce = false) => Hora(TimeOnly.FromDateTime(h), doce);
+
+    /// <summary>Si la configuración pide 12 horas. Sin el servicio (algunas pruebas), 24 horas.</summary>
+    public static bool Doce(IServiceProvider servicios) =>
+        servicios.GetService(typeof(ConfiguracionService)) is ConfiguracionService cfg && !cfg.Actual.Formato24h;
 
     public static string TextoRepeticion(Repeticion? r, DateOnly? fecha = null) => r?.Frecuencia switch
     {
@@ -62,7 +73,7 @@ public static class PresentacionRecordatorio
     public static string ResumenAvisos(bool notificar, AvisoAnticipado aviso, bool google) =>
         (notificar ? TextoAviso(aviso) : "Sin aviso") + (google ? " · Google" : "");
 
-    public static string TextoFecha(DateOnly? fecha, TimeOnly? hora, DateOnly hoy, TimeOnly? horaFin = null)
+    public static string TextoFecha(DateOnly? fecha, TimeOnly? hora, DateOnly hoy, TimeOnly? horaFin = null, bool doce = false)
     {
         if (fecha is not { } f) return "";
 
@@ -75,7 +86,7 @@ public static class PresentacionRecordatorio
             _ => $"{f.Day} {MesesCortos[f.Month - 1]} {f.Year}",
         };
 
-        return hora is not null ? $"{texto} · {TextoHoras(hora, horaFin)}" : texto;
+        return hora is not null ? $"{texto} · {TextoHoras(hora, horaFin, doce: doce)}" : texto;
     }
 
     public static string VariableColor(Importancia i) => i switch

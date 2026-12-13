@@ -118,4 +118,25 @@ public class PresentacionRecordatorioTests
         r.EnviarAGoogle = enviar;
         Assert.Equal(esperado, PresentacionRecordatorio.SeMandaAGoogle(r));
     }
+
+    // ---- Tanda E2, punto 10: formato de 12 horas ----
+
+    [Theory]
+    [InlineData("09:30", true, "9:30 a. m.")]
+    [InlineData("00:30", true, "12:30 a. m.")]
+    [InlineData("12:00", true, "12:00 p. m.")]
+    [InlineData("18:05", true, "6:05 p. m.")]
+    [InlineData("18:05", false, "18:05")]
+    [InlineData("09:30", false, "09:30")]
+    public void Hora_En12Y24(string hora, bool doce, string texto) =>
+        Assert.Equal(texto, PresentacionRecordatorio.Hora(TimeOnly.Parse(hora), doce));
+
+    [Fact]
+    public void TextosConHora_En12()
+    {
+        var hoy = new DateOnly(2026, 12, 9);
+        Assert.Equal("Hoy · 6:00 p. m.", PresentacionRecordatorio.TextoFecha(hoy, new TimeOnly(18, 0), hoy, doce: true));
+        Assert.Equal("6:00 p. m. – 8:00 p. m.", PresentacionRecordatorio.TextoHoras(new TimeOnly(18, 0), new TimeOnly(20, 0), doce: true));
+        Assert.Equal("A las 9:00 a. m.", PresentacionRecordatorio.ResumenCuando(null, new TimeOnly(9, 0), hoy, rutina: true, doce: true));
+    }
 }

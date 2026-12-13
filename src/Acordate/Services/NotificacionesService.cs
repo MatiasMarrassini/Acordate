@@ -56,7 +56,7 @@ public sealed class NotificacionesService(
         var todos = await repo.ObtenerTodosAsync();
         var avisos = CalculadorAvisos.Calcular(todos, desde, ahora, cfg.Actual, estado.Avisados);
         if (google is not null && cfg.Actual.AvisarEventosGoogle)
-            avisos = [.. avisos.Concat(CalculadorAvisos.CalcularExternos(await google.EventosAsync(), desde, ahora, estado.Avisados)).OrderBy(a => a.Momento)];
+            avisos = [.. avisos.Concat(CalculadorAvisos.CalcularExternos(await google.EventosAsync(), desde, ahora, estado.Avisados, !cfg.Actual.Formato24h)).OrderBy(a => a.Momento)];
         avisos = [.. avisos.Concat(PospuestosVencidos(estado, todos, ahora)).OrderBy(a => a.Momento)];
 
         if (avisos.Count > 0)

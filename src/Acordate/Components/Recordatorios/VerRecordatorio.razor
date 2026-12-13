@@ -1,3 +1,4 @@
+@inject IServiceProvider ServiciosHora
 @* Vista de lectura de un recordatorio: lo que se quiere ver al abrirlo. Editar y borrar son acciones aparte. *@
 @using Acordate.Services
 @implements IDisposable
@@ -31,7 +32,7 @@
 
                 <ul class="datos">
                     <li><MudIcon Icon="@Icons.Material.Outlined.Event" Size="Size.Small" />
-                        @PresentacionRecordatorio.ResumenCuando(_r.Fecha, _r.Hora, Hoy, _r.HoraFin, _r.Tipo == TipoRecordatorio.Rutina) · @PresentacionRecordatorio.TextoRepeticion(_r.Repeticion, _r.Fecha)</li>
+                        @PresentacionRecordatorio.ResumenCuando(_r.Fecha, _r.Hora, Hoy, _r.HoraFin, _r.Tipo == TipoRecordatorio.Rutina, PresentacionRecordatorio.Doce(ServiciosHora)) · @PresentacionRecordatorio.TextoRepeticion(_r.Repeticion, _r.Fecha)</li>
                     <li><MudIcon Icon="@Icons.Material.Outlined.Notifications" Size="Size.Small" />
                         @PresentacionRecordatorio.ResumenAvisos(_r.Notificar, _r.AvisoAnticipado, GoogleVisible && PresentacionRecordatorio.SeMandaAGoogle(_r)) · @_r.Tipo</li>
                 </ul>

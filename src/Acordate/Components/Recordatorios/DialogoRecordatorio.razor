@@ -359,7 +359,7 @@
     private bool MostrarGoogle => Google.Estado is Acordate.Services.Google.EstadoGoogle.Conectado
         or Acordate.Services.Google.EstadoGoogle.Reconectar or Acordate.Services.Google.EstadoGoogle.Error;
 
-    private string ResumenCuando => PresentacionRecordatorio.ResumenCuando(_r!.Fecha, _r.Hora, DateOnly.FromDateTime(Ahora), _r.HoraFin, _r.Tipo == TipoRecordatorio.Rutina);
+    private string ResumenCuando => PresentacionRecordatorio.ResumenCuando(_r!.Fecha, _r.Hora, DateOnly.FromDateTime(Ahora), _r.HoraFin, _r.Tipo == TipoRecordatorio.Rutina, !Cfg.Actual.Formato24h);
     private string ResumenRepeticion => PresentacionRecordatorio.TextoRepeticion(_r!.Repeticion, _r.Fecha);
     private string ResumenAvisos => PresentacionRecordatorio.ResumenAvisos(_r!.Notificar, _r.AvisoAnticipado, MostrarGoogle && PresentacionRecordatorio.SeMandaAGoogle(_r));
     private string ResumenTipo => _r!.Tipo.ToString();

@@ -1,3 +1,4 @@
+@inject IServiceProvider ServiciosHora
 @using Acordate.Services
 
 <article class="ac-card card" @onclick="AlClick">
@@ -11,7 +12,7 @@
             @if (Recordatorio.Fecha is not null)
             {
                 <span class="chip-fecha @(Vencida ? "vencida" : "")">
-                    @PresentacionRecordatorio.TextoFecha(Recordatorio.Fecha, Recordatorio.Hora, Hoy, Recordatorio.HoraFin)
+                    @PresentacionRecordatorio.TextoFecha(Recordatorio.Fecha, Recordatorio.Hora, Hoy, Recordatorio.HoraFin, PresentacionRecordatorio.Doce(ServiciosHora))
                 </span>
             }
             @if (PresentacionRecordatorio.ResumenChecklist(Recordatorio.Checklist) is { } progreso)

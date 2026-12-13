@@ -1,3 +1,4 @@
+@inject IServiceProvider ServiciosHora
 @using Acordate.Models
 @using Acordate.Services
 @using Acordate.Services.Ia
@@ -27,7 +28,7 @@
                 <span class="chip">@TextoTipo(Carga.Tipo)</span>
                 @if (Carga.Fecha is not null || Carga.Hora is not null)
                 {
-                    <span class="chip">@PresentacionRecordatorio.TextoFecha(Carga.Fecha, Carga.Hora, Hoy, Carga.HoraFin)</span>
+                    <span class="chip">@PresentacionRecordatorio.TextoFecha(Carga.Fecha, Carga.Hora, Hoy, Carga.HoraFin, PresentacionRecordatorio.Doce(ServiciosHora))</span>
                 }
                 @if (Carga.Repeticion is { } rep)
                 {

@@ -1,3 +1,4 @@
+@inject IServiceProvider ServiciosHora
 @using System.Text.Json
 @using Acordate.Services
 @implements IAsyncDisposable
@@ -42,7 +43,7 @@
                         <button type="button" class="sugerencia" data-test="sugerencia-@s.Linea" title="Crear un recordatorio con «@s.TextoLinea»"
                                 @onclick="() => CrearDesdeSugerenciaAsync(sugerencia)">
                             <MudIcon Icon="@Icons.Material.Outlined.EventAvailable" Size="Size.Small" />
-                            <span>@s.Carga.Titulo · @Acordate.Services.PresentacionRecordatorio.TextoFecha(s.Carga.Fecha, s.Carga.Hora, Hoy)</span>
+                            <span>@s.Carga.Titulo · @Acordate.Services.PresentacionRecordatorio.TextoFecha(s.Carga.Fecha, s.Carga.Hora, Hoy, doce: Acordate.Services.PresentacionRecordatorio.Doce(ServiciosHora))</span>
                         </button>
                     }
                     @for (var i = 0; i < SugerenciasIa.Count; i++)
@@ -51,7 +52,7 @@
                         <button type="button" class="sugerencia ia" data-test="sugerencia-ia-@i" title="Crear un recordatorio con «@sugerencia.TextoLinea» (lo entendió la IA)"
                                 @onclick="() => CrearDesdeSugerenciaAsync(sugerencia)">
                             <span aria-hidden="true">✨</span>
-                            <span>@sugerencia.Carga.Titulo · @Acordate.Services.PresentacionRecordatorio.TextoFecha(sugerencia.Carga.Fecha, sugerencia.Carga.Hora, Hoy)</span>
+                            <span>@sugerencia.Carga.Titulo · @Acordate.Services.PresentacionRecordatorio.TextoFecha(sugerencia.Carga.Fecha, sugerencia.Carga.Hora, Hoy, doce: Acordate.Services.PresentacionRecordatorio.Doce(ServiciosHora))</span>
                         </button>
                     }
                     @if (PuedeBuscarFechas)
