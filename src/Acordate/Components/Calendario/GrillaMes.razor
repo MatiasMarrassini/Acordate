@@ -36,7 +36,7 @@
                      @onkeydown="e => TeclaChipAsync(e, () => AlAbrir.InvokeAsync(r.Id))" @onkeydown:stopPropagation
                      draggable="@(arrastrable ? "true" : "false")"
                      style="border-left:3px solid @color;background:color-mix(in srgb, @color 20%, transparent)"
-                     @ondragstart="() => _arrastrado = r" @ondragend="Limpiar"
+                     @ondragstart="() => { _arrastrado = r; _diaOrigen = esteDia; }" @ondragend="Limpiar"
                      @onclick="() => AlAbrir.InvokeAsync(r.Id)" @onclick:stopPropagation>@r.Titulo</div>
             }
             @foreach (var e in externos.Take(lugarExternos))
@@ -87,6 +87,8 @@
     private IReadOnlyDictionary<DateOnly, IReadOnlyList<Recordatorio>> _eventos = new Dictionary<DateOnly, IReadOnlyList<Recordatorio>>();
     private IReadOnlyDictionary<DateOnly, IReadOnlyList<EventoExterno>> _externos = new Dictionary<DateOnly, IReadOnlyList<EventoExterno>>();
     private Recordatorio? _arrastrado;
+    // El día del chip que se agarró: uno de varios días se ve en cada uno y se corre lo mismo que se movió ese chip.
+    private DateOnly _diaOrigen;
     private DateOnly? _sobre;
 
     // Teclado: un solo día entra al Tab; las flechas lo mueven dentro de la grilla visible.
@@ -139,8 +141,10 @@
     {
         var r = _arrastrado;
         Limpiar();
-        if (r is null || !AlMover.HasDelegate || r.Fecha == dia) return;
-        await AlMover.InvokeAsync((r.Id, dia));
+        if (r is null || !AlMover.HasDelegate || r.Fecha is not { } inicio) return;
+        var nuevo = inicio.AddDays(dia.DayNumber - _diaOrigen.DayNumber);
+        if (nuevo == inicio) return;
+        await AlMover.InvokeAsync((r.Id, nuevo));
     }
 
     private void Limpiar()

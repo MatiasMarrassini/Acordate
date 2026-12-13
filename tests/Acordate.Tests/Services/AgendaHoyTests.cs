@@ -46,4 +46,16 @@ public class AgendaHoyTests
         Assert.Empty(a.ConHora);
         Assert.Single(a.Rutinas);
     }
+
+    [Fact]
+    public void RepetidaAtrasada_NoApareceDosVeces()
+    {
+        var pastilla = R("Pastilla", 8, 9, TipoRecordatorio.General);
+        pastilla.Repeticion = new Repeticion(FrecuenciaRepeticion.Diaria);
+
+        var a = AgendaHoy.Armar([pastilla], Hoy);
+
+        Assert.Single(a.Atrasados);
+        Assert.Empty(a.ConHora);
+    }
 }
