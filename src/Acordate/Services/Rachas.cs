@@ -10,8 +10,45 @@ public enum EstadoDiaRacha { Hecho, NoHecho, NoTocaba, HoyPendiente, Futuro }
 /// Rachas de una rutina (tanda D): ocurrencias seguidas tildadas, contando solo los días en que la rutina ocurre.
 /// Se calculan desde <see cref="Recordatorio.DiasCompletados"/>: no se guarda ningún contador.
 /// </summary>
+/// <summary>Cuántas tocaron y se hicieron esta semana (de lunes a hoy) y el porcentaje de los últimos 30 días.</summary>
+public sealed record ResumenRutina(int HechasSemana, int TocaSemana, int? PorcentajeMes);
+
 public static class Rachas
 {
+    /// <summary>Tanda E3, punto 22. Hoy sin tildar cuenta en la semana (está pendiente) pero no baja el porcentaje del mes.</summary>
+    public static ResumenRutina Resumen(Recordatorio r, DateOnly hoy)
+    {
+        var inicio = Inicio(r);
+        var lunes = hoy.AddDays(-(((int)hoy.DayOfWeek + 6) % 7));
+        int hechasSemana = 0, tocaSemana = 0;
+        for (var dia = lunes > inicio ? lunes : inicio; dia <= hoy; dia = dia.AddDays(1))
+        {
+            if (!Recurrencia.OcurreEn(r, dia)) continue;
+            tocaSemana++;
+            if (r.DiasCompletados.Contains(dia)) hechasSemana++;
+        }
+
+        var desde = hoy.AddDays(-29);
+        int hechasMes = 0, tocaMes = 0;
+        for (var dia = desde > inicio ? desde : inicio; dia <= hoy; dia = dia.AddDays(1))
+        {
+            if (!Recurrencia.OcurreEn(r, dia)) continue;
+            var hecha = r.DiasCompletados.Contains(dia);
+            if (dia == hoy && !hecha) continue;
+            tocaMes++;
+            if (hecha) hechasMes++;
+        }
+
+        return new ResumenRutina(hechasSemana, tocaSemana,
+            tocaMes == 0 ? null : (int)Math.Round(hechasMes * 100.0 / tocaMes, MidpointRounding.AwayFromZero));
+    }
+
+    public static string TextoResumen(ResumenRutina s) => string.Join(" · ", new[]
+    {
+        s.TocaSemana > 0 ? $"Esta semana {s.HechasSemana}/{s.TocaSemana}" : null,
+        s.PorcentajeMes is { } p ? $"Último mes {p} %" : null,
+    }.OfType<string>());
+
     private static DateOnly Inicio(Recordatorio r) => r.Fecha ?? DateOnly.FromDateTime(r.CreadoEn);
 
     public static Racha Calcular(Recordatorio r, DateOnly hoy)

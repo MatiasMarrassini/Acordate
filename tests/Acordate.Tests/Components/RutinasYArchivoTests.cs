@@ -302,4 +302,17 @@ public class RutinasYArchivoTests : MudBunitContext
         _dialogos.WaitForElement("[data-test=chip-Facultad]");
         Assert.NotNull(_dialogos.Find("[data-test=chip-Urgente]"));
     }
+
+    // ---- Tanda E3, punto 22 ----
+
+    [Fact]
+    public void Rutinas_MuestranSuResumen()
+    {
+        RutinaConRacha(7, 8);
+        var cut = Render<RecordatoriosPage>();
+
+        cut.Find("[data-test=vista-rutinas]").Click();
+
+        Assert.Contains("Esta semana", cut.Find("[data-test=resumen-rutina]").TextContent);
+    }
 }

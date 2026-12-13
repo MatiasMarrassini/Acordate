@@ -65,6 +65,7 @@
                 @if (_r.Tipo == TipoRecordatorio.Rutina)
                 {
                     <GrillaRacha Rutina="_r" Hoy="Hoy" />
+                    <p class="resumen-rutina" data-test="resumen-rutina">@Rachas.TextoResumen(Rachas.Resumen(_r, Hoy))</p>
                 }
 
                 <section class="historial">
