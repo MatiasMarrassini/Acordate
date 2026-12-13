@@ -14,4 +14,6 @@ public sealed class Nota : IEntidad
     public string? Color { get; set; }
     public DateTime CreadoEn { get; set; }
     public DateTime ActualizadoEn { get; set; }
+    /// <summary>Último cambio de cualquier tipo (para juntar con Drive); fijar y el color también cuentan.</summary>
+    public DateTime ModificadoEn { get; set; }
 }

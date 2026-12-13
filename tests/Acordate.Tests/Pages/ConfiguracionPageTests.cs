@@ -33,7 +33,7 @@ public class ConfiguracionPageTests : MudBunitContext
 
         var claves = cut.FindAll("[data-test^=cat-]").Select(e => e.GetAttribute("data-test")).ToList();
 
-        Assert.Equal(["cat-general", "cat-pestanas", "cat-diseno", "cat-etiquetas", "cat-plantillas", "cat-notificaciones", "cat-integraciones", "cat-ia", "cat-datos"], claves);
+        Assert.Equal(["cat-cuenta", "cat-general", "cat-pestanas", "cat-diseno", "cat-etiquetas", "cat-plantillas", "cat-notificaciones", "cat-integraciones", "cat-ia", "cat-datos"], claves);
     }
 
     [Fact]

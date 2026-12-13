@@ -58,6 +58,8 @@ public sealed class ClienteGoogleFalso(TimeProvider tiempo, bool configurado = t
     /// <summary>Lo que hay en cada calendario escrito por Acordate: calendario → evento → lo último mandado.</summary>
     public Dictionary<string, Dictionary<string, EventoGoogleDeseado>> Escritos { get; } = [];
     public List<string> Borrados { get; } = [];
+    /// <summary>Como en Google: un evento borrado queda cancelado y su id no se puede volver a crear (409).</summary>
+    public HashSet<string> Cancelados { get; } = [];
     /// <summary>Lo que devuelve cada llamada a CambiosAsync; vacía = sin cambios.</summary>
     public Queue<(List<EventoRemoto> Eventos, string SyncToken)> CambiosPendientes { get; } = new();
     public List<string?> TokensPedidos { get; } = [];
@@ -90,8 +92,10 @@ public sealed class ClienteGoogleFalso(TimeProvider tiempo, bool configurado = t
     {
         if (PausaEscritura is { } pausa) await pausa.Task;
         Escribir();
-        var id = $"ev{Escrituras}";
-        Calendario(calendarioId)[id] = e;
+        var id = MapeoRecordatorio.IdEventoGoogle(e.AcordateId);
+        var cal = Calendario(calendarioId);
+        if (cal.ContainsKey(id) || Cancelados.Contains(id)) throw new ErrorGoogle(409, "Conflict");
+        cal[id] = e;
         return Remoto(id, e);
     }
 
@@ -99,7 +103,9 @@ public sealed class ClienteGoogleFalso(TimeProvider tiempo, bool configurado = t
     {
         Escribir();
         var cal = Calendario(calendarioId);
-        if (Reemplazar404SiNoExiste && !cal.ContainsKey(eventoId)) throw new ErrorGoogle(404, "Not Found");
+        if (Reemplazar404SiNoExiste && !cal.ContainsKey(eventoId) && !Cancelados.Contains(eventoId)) throw new ErrorGoogle(404, "Not Found");
+        // Reemplazar un evento cancelado lo vuelve a confirmar.
+        Cancelados.Remove(eventoId);
         cal[eventoId] = e;
         return Task.FromResult(Remoto(eventoId, e));
     }
@@ -107,7 +113,7 @@ public sealed class ClienteGoogleFalso(TimeProvider tiempo, bool configurado = t
     public Task BorrarEventoAsync(string calendarioId, string eventoId)
     {
         Escribir();
-        Calendario(calendarioId).Remove(eventoId);
+        if (Calendario(calendarioId).Remove(eventoId)) Cancelados.Add(eventoId);
         Borrados.Add(eventoId);
         return Task.CompletedTask;
     }

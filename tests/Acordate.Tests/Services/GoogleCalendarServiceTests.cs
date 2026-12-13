@@ -325,9 +325,24 @@ public class GoogleCalendarServiceTests
         await Task.Delay(50);
         Assert.Equal(antes, _cliente.LlamadasEventos);
     }
+
+    // ---- Revisión final de Drive: el permiso de Google es uno solo para Calendar y Drive ----
+
+    [Fact]
+    public async Task Desconectar_ConDriveActivo_NoRevocaElPermiso()
+    {
+        var sync = new AlmacenSyncEnMemoria();
+        await sync.GuardarAsync(new EstadoSync { Activa = true, Cuenta = "yo@example.com" });
+        var svc = new GoogleCalendarService(_cliente, _cache, _cfg, _tiempo, sync: sync);
+        await svc.ConectarAsync();
+
+        await svc.DesconectarAsync();
+
+        Assert.False(_cliente.Revocado);
+        Assert.Equal(EstadoGoogle.Desconectado, svc.Estado);
+    }
 }
 
-/// <summary>Repositorio en memoria que cuenta las escrituras de a una (guardar/borrar) frente al reemplazo atómico.</summary>
 public sealed class RepositorioContador<T> : IRepositorio<T> where T : IEntidad
 {
     private readonly RepositorioEnMemoria<T> _interno = new();

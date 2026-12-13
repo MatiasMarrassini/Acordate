@@ -4,6 +4,7 @@ using Acordate.Components.Configuracion;
 using Acordate.Models;
 using Acordate.Services;
 using Acordate.Services.Ia;
+using Acordate.Services.Sync;
 using Acordate.Storage;
 using Acordate.Tests.Fakes;
 using Bunit;
@@ -108,5 +109,77 @@ public class SeccionDatosTests : MudBunitContext
         var args = modulo.Invocations.Single(i => i.Identifier == "descargarArchivo").Arguments;
         Assert.EndsWith(".ics", (string)args[0]!);
         Assert.Contains("SUMMARY:Turno", (string)args[1]!);
+    }
+
+    // ---- Sincronización con Drive, tarea 6 ----
+
+    private (SincronizacionDrive Sync, ClienteDriveFalso Drive, AlmacenSyncEnMemoria Almacen) ConCuenta()
+    {
+        var tiempo = new FakeTimeProvider(new DateTimeOffset(2026, 12, 12, 15, 0, 0, TimeSpan.Zero));
+        var almacen = new AlmacenSyncEnMemoria();
+        var drive = new ClienteDriveFalso();
+        drive.PonerArchivo(SincronizacionDrive.Serializar(new ArchivoSync(ArchivoSync.VersionActual, [], [], new Configuracion(), [])));
+        var sync = new SincronizacionDrive(drive, almacen, _recordatorios, _notas, _cfg,
+            new RecordatoriosService(_recordatorios, _cfg, tiempo), new NotasService(_notas, tiempo), new RegistroBorrados(almacen, tiempo), tiempo);
+        almacen.GuardarAsync(new EstadoSync { Activa = true, Cuenta = "yo@example.com" }).GetAwaiter().GetResult();
+        sync.IniciarAsync().GetAwaiter().GetResult();
+        Services.AddSingleton(sync);
+        return (sync, drive, almacen);
+    }
+
+    // Subir un backup válido en bUnit abre el diálogo de MudBlazor y tira el proceso de pruebas (pasa también sin cuenta),
+    // así que se prueba el texto que elige la sección.
+    [Fact]
+    public void Importar_ConCuenta_Avisa()
+    {
+        Assert.StartsWith("Esto reemplaza tus datos en este dispositivo y en Drive. Lo que tus otros dispositivos tengan de más se va a volver a sumar",
+            SeccionDatos.TextoConfirmarImportar(syncActiva: true));
+        Assert.StartsWith("Esto reemplaza todos tus datos actuales", SeccionDatos.TextoConfirmarImportar(syncActiva: false));
+    }
+
+    [Fact]
+    public async Task BorrarTodo_ConCuenta_PreguntaSiTambienDrive()
+    {
+        var (sync, drive, _) = ConCuenta();
+        var dialogos = Render<MudDialogProvider>();
+        var cut = Render<SeccionDatos>();
+
+        cut.Find("[data-test=borrar-todo]").Click();
+        dialogos.WaitForAssertion(() => Assert.Contains("Continuar", dialogos.Markup));
+        dialogos.FindAll("button").First(b => b.TextContent.Trim() == "Continuar").Click();
+        dialogos.WaitForAssertion(() => Assert.Contains("Sí, borrar todo", dialogos.Markup));
+        dialogos.FindAll("button").First(b => b.TextContent.Trim() == "Sí, borrar todo").Click();
+        dialogos.WaitForAssertion(() => Assert.Contains("También Drive", dialogos.Markup));
+        Assert.Contains("Solo este dispositivo", dialogos.Markup);
+        dialogos.FindAll("button").First(b => b.TextContent.Trim() == "También Drive").Click();
+
+        cut.WaitForAssertion(() => Assert.Null(drive.Json));
+        Assert.Equal(EstadoDrive.Desactivada, sync.Estado);
+        await Task.CompletedTask;
+    }
+
+    [Fact]
+    public async Task BorrarTodo_ConCuenta_SoloEsteDispositivo_NoTocaDrive()
+    {
+        var (sync, drive, almacen) = ConCuenta();
+        await _cfg.ActualizarAsync(c => c with { Etiquetas = [new Etiqueta(Guid.NewGuid(), "Facultad", "azul")] });
+        var dialogos = Render<MudDialogProvider>();
+        var cut = Render<SeccionDatos>();
+
+        cut.Find("[data-test=borrar-todo]").Click();
+        dialogos.WaitForAssertion(() => Assert.Contains("Continuar", dialogos.Markup));
+        dialogos.FindAll("button").First(b => b.TextContent.Trim() == "Continuar").Click();
+        dialogos.WaitForAssertion(() => Assert.Contains("Sí, borrar todo", dialogos.Markup));
+        dialogos.FindAll("button").First(b => b.TextContent.Trim() == "Sí, borrar todo").Click();
+        dialogos.WaitForAssertion(() => Assert.Contains("Solo este dispositivo", dialogos.Markup));
+        dialogos.FindAll("button").First(b => b.TextContent.Trim() == "Solo este dispositivo").Click();
+
+        // Sin salir de la cuenta, lo de Drive volvería a bajar en la próxima ronda.
+        cut.WaitForAssertion(() => Assert.Equal(EstadoDrive.Desactivada, sync.Estado));
+        Assert.NotNull(drive.Json);
+        // El dispositivo olvida la cuenta y los borrados: al volver a entrar baja todo de Drive sin borrar nada allá.
+        cut.WaitForAssertion(() => Assert.Null(almacen.LeerAsync().GetAwaiter().GetResult().Cuenta));
+        Assert.Empty((await almacen.LeerAsync()).Borrados);
+        Assert.Equal(default, _cfg.Actual.ModificadoEn);
     }
 }

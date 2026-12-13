@@ -17,4 +17,6 @@ public sealed record Plantilla
     public AvisoAnticipado AvisoAnticipado { get; init; }
     public IReadOnlyList<string> Checklist { get; init; } = [];
     public IReadOnlyList<Guid> Etiquetas { get; init; } = [];
+    /// <summary>Último cambio (para juntar con Drive).</summary>
+    public DateTime ModificadoEn { get; init; }
 }

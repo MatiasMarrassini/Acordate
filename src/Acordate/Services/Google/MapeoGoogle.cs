@@ -81,12 +81,25 @@ public static class MapeoGoogle
         {
             ["summary"] = e.Titulo,
             ["description"] = e.Descripcion,
+            // Reemplazar un evento cancelado (borrado en Google) lo vuelve a confirmar.
+            ["status"] = "confirmed",
             ["start"] = inicio,
             ["end"] = fin,
             ["reminders"] = new JsonObject { ["useDefault"] = false, ["overrides"] = new JsonArray() },
             ["extendedProperties"] = new JsonObject { ["private"] = new JsonObject { ["acordateId"] = e.AcordateId.ToString() } },
         };
         if (e.Rrule is { } rrule) cuerpo["recurrence"] = new JsonArray(rrule);
+        return cuerpo;
+    }
+
+    /// <summary>
+    /// Para crear: lleva el id derivado del recordatorio, así dos dispositivos que lo mandan antes de juntarse
+    /// no lo duplican (el segundo recibe 409).
+    /// </summary>
+    public static JsonObject CuerpoNuevo(EventoGoogleDeseado e, string zonaIana)
+    {
+        var cuerpo = Cuerpo(e, zonaIana);
+        cuerpo["id"] = MapeoRecordatorio.IdEventoGoogle(e.AcordateId);
         return cuerpo;
     }
 

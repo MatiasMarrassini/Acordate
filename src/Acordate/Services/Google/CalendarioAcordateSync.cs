@@ -94,7 +94,7 @@ public sealed class CalendarioAcordateSync(IClienteGoogle cliente, IRepositorio<
                 // Copia fresca: el usuario pudo haberlo cambiado mientras se esperaba a Google.
                 if (await repo.ObtenerAsync(enlazado.Id) is not { } r || r.GoogleEventId != e.Id) continue;
                 if (ConciliadorGoogle.Aplicar(r, e, Ahora) != ResultadoRemoto.Ignorado)
-                    await recordatorios.GuardarDesdeGoogleAsync(r);
+                    await recordatorios.GuardarDesdeGoogleAsync(r, contenidoCambio: true);
             }
             else if (e.AcordateId is { } id && !e.Cancelado && !e.EsOcurrencia
                      && await repo.ObtenerAsync(id) is { GoogleEventId: null, EnviarAGoogle: true } sinEnlace)
@@ -138,7 +138,7 @@ public sealed class CalendarioAcordateSync(IClienteGoogle cliente, IRepositorio<
             {
                 var remoto = enviado.GoogleEventId is { } id
                     ? await ReemplazarOCrearAsync(calendario, id, deseado)
-                    : await cliente.CrearEventoAsync(calendario, deseado);
+                    : await CrearAsync(calendario, deseado);
                 (eventoId, etag) = (remoto.Id, remoto.Etag);
             }
 
@@ -164,7 +164,18 @@ public sealed class CalendarioAcordateSync(IClienteGoogle cliente, IRepositorio<
         catch (ErrorGoogle e) when (e.Status is 404 or 410)
         {
             // Ya no existe (por ejemplo, se restauró un recordatorio cuyo evento se borró en Google): se crea de nuevo.
-            return await cliente.CrearEventoAsync(calendario, deseado);
+            return await CrearAsync(calendario, deseado);
+        }
+    }
+
+    // El id sale del recordatorio: si ya existe (otro dispositivo lo creó, o quedó cancelado al borrarlo en Google),
+    // se reemplaza ese mismo evento con lo actual, que además lo vuelve a confirmar.
+    private async Task<EventoRemoto> CrearAsync(string calendario, EventoGoogleDeseado deseado)
+    {
+        try { return await cliente.CrearEventoAsync(calendario, deseado); }
+        catch (ErrorGoogle e) when (e.Status == 409)
+        {
+            return await cliente.ReemplazarEventoAsync(calendario, MapeoRecordatorio.IdEventoGoogle(deseado.AcordateId), deseado);
         }
     }
 }

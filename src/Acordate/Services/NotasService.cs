@@ -1,10 +1,11 @@
 using Acordate.Models;
+using Acordate.Services.Sync;
 using Acordate.Storage;
 
 namespace Acordate.Services;
 
 /// <summary>Notas rápidas estilo Keep (diseño §10): se guardan solas y una nota vacía no queda.</summary>
-public sealed class NotasService(IRepositorio<Nota> repo, TimeProvider tiempo)
+public sealed class NotasService(IRepositorio<Nota> repo, TimeProvider tiempo, RegistroBorrados? borrados = null)
 {
     public static readonly IReadOnlyList<string> Colores = ["rojo", "naranja", "amarillo", "verde", "azul", "violeta"];
 
@@ -17,12 +18,15 @@ public sealed class NotasService(IRepositorio<Nota> repo, TimeProvider tiempo)
 
     public Task<Nota?> ObtenerAsync(Guid id) => repo.ObtenerAsync(id);
 
+    /// <summary>Avisa a las vistas que las notas cambiaron por fuera (la sincronización con Drive).</summary>
+    public void AvisarCambio() => Cambio?.Invoke();
+
     /// <summary>Saca un tag de todas las notas (al borrarlo). No toca la fecha de edición.</summary>
     public async Task QuitarEtiquetaAsync(Guid etiqueta)
     {
         var cambio = false;
         foreach (var n in await repo.ObtenerTodosAsync())
-            if (n.Etiquetas.Remove(etiqueta)) { await repo.GuardarAsync(n); cambio = true; }
+            if (n.Etiquetas.Remove(etiqueta)) { await GuardarMarcadoAsync(n); cambio = true; }
         if (cambio) Cambio?.Invoke();
     }
 
@@ -40,13 +44,14 @@ public sealed class NotasService(IRepositorio<Nota> repo, TimeProvider tiempo)
             // Como en Keep: vaciar una nota la elimina, y una nueva vacía nunca se guarda.
             if (await repo.ObtenerAsync(nota.Id) is null) return;
             await repo.BorrarAsync(nota.Id);
+            if (borrados is not null) await borrados.AnotarAsync(TipoBorrado.Nota, nota.Id);
             Cambio?.Invoke();
             return;
         }
 
         nota.ActualizadoEn = Ahora;
         if (nota.Color is not null && !Colores.Contains(nota.Color)) nota.Color = null;
-        await repo.GuardarAsync(nota);
+        await GuardarMarcadoAsync(nota);
         Cambio?.Invoke();
     }
 
@@ -58,13 +63,15 @@ public sealed class NotasService(IRepositorio<Nota> repo, TimeProvider tiempo)
     public async Task BorrarAsync(Guid id)
     {
         await repo.BorrarAsync(id);
+        if (borrados is not null) await borrados.AnotarAsync(TipoBorrado.Nota, id);
         Cambio?.Invoke();
     }
 
     /// <summary>Deshacer un borrado: la vuelve a guardar tal cual.</summary>
     public async Task RestaurarAsync(Nota copia)
     {
-        await repo.GuardarAsync(copia);
+        if (borrados is not null) await borrados.QuitarAsync(copia.Id);
+        await GuardarMarcadoAsync(copia);
         Cambio?.Invoke();
     }
 
@@ -75,7 +82,7 @@ public sealed class NotasService(IRepositorio<Nota> repo, TimeProvider tiempo)
         var nuevo = DocumentoNota.AlternarTilde(formato, linea);
         if (nuevo == formato) return;
         n.Formato = nuevo;
-        await repo.GuardarAsync(n);
+        await GuardarMarcadoAsync(n);
         Cambio?.Invoke();
     }
 
@@ -84,7 +91,14 @@ public sealed class NotasService(IRepositorio<Nota> repo, TimeProvider tiempo)
     {
         if (await repo.ObtenerAsync(id) is not { } n) return;
         cambio(n);
-        await repo.GuardarAsync(n);
+        await GuardarMarcadoAsync(n);
         Cambio?.Invoke();
+    }
+
+    // Todo guardado deja la marca para juntar con Drive (también fijar, el color y tildar).
+    private Task GuardarMarcadoAsync(Nota n)
+    {
+        n.ModificadoEn = tiempo.GetUtcNow().UtcDateTime;
+        return repo.GuardarAsync(n);
     }
 }
