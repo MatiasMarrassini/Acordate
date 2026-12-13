@@ -25,6 +25,8 @@ builder.Services.AddSingleton<IAlmacenConfiguracion, AlmacenConfiguracionIndexed
 // Servicios
 builder.Services.AddMudServices();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<IAlmacenSync, AlmacenSyncIndexedDb>();
+builder.Services.AddSingleton<Acordate.Services.Sync.RegistroBorrados>();
 builder.Services.AddSingleton<ConfiguracionService>();
 builder.Services.AddSingleton<ModuloTema>();
 builder.Services.AddSingleton<IPreferenciaSistema, PreferenciaSistemaJs>();

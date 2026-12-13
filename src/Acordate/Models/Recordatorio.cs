@@ -38,6 +38,8 @@ public sealed class Recordatorio : IEntidad
 
     public DateTime CreadoEn { get; set; }
     public DateTime ActualizadoEn { get; set; }
+    /// <summary>Último cambio de cualquier tipo (para juntar con Drive). <see cref="ActualizadoEn"/> sigue siendo el de Google.</summary>
+    public DateTime ModificadoEn { get; set; }
     public DateTime? FinalizadoEn { get; set; }
     public bool Archivado { get; set; }
 

@@ -1,10 +1,11 @@
 using Acordate.Models;
+using Acordate.Services.Sync;
 using Acordate.Storage;
 
 namespace Acordate.Services;
 
 /// <summary>Casos de uso de los recordatorios: tablero, rutinas y archivo (diseño §8).</summary>
-public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, ConfiguracionService cfg, TimeProvider tiempo)
+public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, ConfiguracionService cfg, TimeProvider tiempo, RegistroBorrados? borrados = null)
 {
     public event Action? Cambio;
 
@@ -114,7 +115,7 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
         {
             // Los tags y la checklist no viajan a Google: no cuenta como cambio (si no, pisaría lo que se haya movido en Google).
             editado.ActualizadoEn = anterior.ActualizadoEn;
-            await repo.GuardarAsync(editado);
+            await GuardarMarcadoAsync(editado);
             Cambio?.Invoke();
             return;
         }
@@ -165,7 +166,7 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
     {
         var cambio = false;
         foreach (var r in await repo.ObtenerTodosAsync())
-            if (r.Etiquetas.Remove(etiqueta)) { await repo.GuardarAsync(r); cambio = true; }
+            if (r.Etiquetas.Remove(etiqueta)) { await GuardarMarcadoAsync(r); cambio = true; }
         if (cambio) Cambio?.Invoke();
     }
 
@@ -174,7 +175,7 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
     {
         if (await repo.ObtenerAsync(id) is not { } r || r.Checklist.Find(i => i.Id == itemId) is not { } item) return;
         item.Hecho = !item.Hecho;
-        await repo.GuardarAsync(r);
+        await GuardarMarcadoAsync(r);
         Cambio?.Invoke();
     }
 
@@ -222,7 +223,7 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
         var aGuardar = Renumerar(listaDestino);
         if (origen != destino) aGuardar.AddRange(Renumerar(Columna(origen)));
 
-        foreach (var r in aGuardar) await repo.GuardarAsync(r);
+        foreach (var r in aGuardar) await GuardarMarcadoAsync(r);
         Cambio?.Invoke();
     }
 
@@ -252,7 +253,7 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
         {
             r.Archivado = true;
             r.ActualizadoEn = Ahora;
-            await repo.GuardarAsync(r);
+            await GuardarMarcadoAsync(r);
         }
 
         if (vencidos.Count > 0) Cambio?.Invoke();
@@ -277,6 +278,7 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
         if (await repo.ObtenerAsync(id) is { GoogleEventId: { } evento })
             await cfg.ActualizarAsync(c => c with { EventosGoogleABorrar = [.. c.EventosGoogleABorrar, evento] });
         await repo.BorrarAsync(id);
+        if (borrados is not null) await borrados.AnotarAsync(TipoBorrado.Recordatorio, id);
         Cambio?.Invoke();
     }
 
@@ -289,6 +291,7 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
         copia.GoogleEventId = null;
         copia.GoogleEtag = null;
         copia.UltimaSync = null;
+        if (borrados is not null) await borrados.QuitarAsync(copia.Id);
         await GuardarYAvisarAsync(copia);
     }
 
@@ -304,16 +307,25 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
     }
 
     /// <summary>Lo usa la sincronización con Google: guarda tal cual, sin marcarlo como cambiado localmente.</summary>
-    public async Task GuardarDesdeGoogleAsync(Recordatorio r)
+    /// Con <paramref name="contenidoCambio"/> (algo editado en Google) cuenta como cambio para Drive; lo demás (ids, etag) no.
+    public async Task GuardarDesdeGoogleAsync(Recordatorio r, bool contenidoCambio = false)
     {
+        if (contenidoCambio) r.ModificadoEn = Ahora;
         await repo.GuardarAsync(r);
         Cambio?.Invoke();
+    }
+
+    // Todo guardado hecho por el usuario deja la marca para juntar con Drive.
+    private Task GuardarMarcadoAsync(Recordatorio r)
+    {
+        r.ModificadoEn = Ahora;
+        return repo.GuardarAsync(r);
     }
 
     private async Task GuardarYAvisarAsync(Recordatorio r)
     {
         r.ActualizadoEn = Ahora;
-        await repo.GuardarAsync(r);
+        await GuardarMarcadoAsync(r);
         Cambio?.Invoke();
     }
 }

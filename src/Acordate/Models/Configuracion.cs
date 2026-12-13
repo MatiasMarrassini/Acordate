@@ -49,4 +49,7 @@ public sealed record Configuracion
     public string? SyncTokenAcordate { get; init; }
     /// <summary>Eventos de recordatorios borrados definitivamente que todavía hay que borrar en Google.</summary>
     public IReadOnlyList<string> EventosGoogleABorrar { get; init; } = [];
+
+    /// <summary>Último cambio de lo que viaja a Drive (ver <c>ConfigViajera</c>).</summary>
+    public DateTime ModificadoEn { get; init; }
 }
