@@ -43,6 +43,8 @@ public sealed record Configuracion
     public bool GoogleConectado { get; init; }
     /// <summary>La persona quiere usar Google Calendar: viaja con la cuenta, así vale en todos sus dispositivos.</summary>
     public bool UsarCalendarGoogle { get; init; }
+    /// <summary>Este dispositivo ya pasó por la migración al inicio único (no viaja: se hace una sola vez por dispositivo).</summary>
+    public bool MigradoInicioUnico { get; init; }
 
     // ---- Fase 6b: el calendario «Acordate» ----
     /// <summary>Id del calendario propio en Google; null hasta la primera sincronización.</summary>

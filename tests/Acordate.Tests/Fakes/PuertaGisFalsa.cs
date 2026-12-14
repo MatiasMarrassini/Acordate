@@ -9,14 +9,17 @@ public sealed class PuertaGisFalsa : IPuertaGis
 
     /// <summary>La respuesta del próximo pedido. Con Scope null, Google dio lo que se pidió.</summary>
     public RespuestaGis? Respuesta { get; set; } = new("tok", 3600, null, null);
-    public List<(string ClientId, string Permisos, bool Interactivo)> Pedidos { get; } = [];
+    public List<(string ClientId, string Permisos, bool Interactivo, string? Hint)> Pedidos { get; } = [];
+    /// <summary>Si no es null, cada pedido espera a que se complete (un pedido lento a Google).</summary>
+    public TaskCompletionSource? Pausa { get; set; }
     public List<string> Revocados { get; } = [];
 
-    public Task<RespuestaGis?> PedirAsync(string clientId, string permisos, bool interactivo)
+    public async Task<RespuestaGis?> PedirAsync(string clientId, string permisos, bool interactivo, string? hint)
     {
-        Pedidos.Add((clientId, permisos, interactivo));
+        Pedidos.Add((clientId, permisos, interactivo, hint));
+        if (Pausa is { } pausa) await pausa.Task;
         var r = Respuesta;
-        return Task.FromResult(r is { Token: not null, Scope: null } ? r with { Scope = permisos } : r);
+        return r is { Token: not null, Scope: null } ? r with { Scope = permisos } : r;
     }
 
     public Task RevocarAsync(string token)

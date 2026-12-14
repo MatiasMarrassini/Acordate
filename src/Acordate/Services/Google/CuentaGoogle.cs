@@ -20,6 +20,13 @@ public sealed class CuentaGoogle(SincronizacionDrive drive, GoogleCalendarServic
         await calendar.IniciarAsync();
     }
 
+    /// <summary>«Reconectar» cuando venció la sesión: es una sola, así que también vuelve Calendar.</summary>
+    public async Task ReconectarAsync()
+    {
+        await drive.ReconectarAsync();
+        if (drive.Estado != EstadoDrive.Reconectar && calendar.Estado == EstadoGoogle.Reconectar) await calendar.IniciarAsync();
+    }
+
     /// <summary>«Salir»: frena Calendar en este dispositivo y deja de sincronizar Drive. No borra nada.</summary>
     public async Task SalirAsync()
     {

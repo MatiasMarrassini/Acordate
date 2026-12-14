@@ -24,7 +24,13 @@ public sealed class ClienteDrive(SesionGoogle sesion) : IClienteDrive
         try
         {
             // Con ventana es «Entrar con Google»: se piden Drive y Calendar juntos.
-            return interactivo ? await sesion.EntrarAsync() : await sesion.TokenAsync(Permiso, interactivo: false) is not null;
+            if (!interactivo) return await sesion.TokenAsync(Permiso, interactivo: false) is not null;
+            return await sesion.EntrarAsync() switch
+            {
+                ResultadoSesion.Listo => true,
+                ResultadoSesion.SinDrive => throw new ErrorDrive(403, "Acordate necesita permiso para guardar en tu Drive."),
+                _ => false,
+            };
         }
         catch (ErrorSesionGoogle e)
         {

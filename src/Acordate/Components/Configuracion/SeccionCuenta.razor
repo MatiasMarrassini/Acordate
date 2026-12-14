@@ -51,6 +51,10 @@
             case EstadoDrive.Desactivada:
                 <p class="ayuda">Entrá con tu cuenta de Google para tener los mismos recordatorios, notas y configuración en todos tus dispositivos. Se guardan en una carpeta privada de tu Drive que ninguna otra app puede leer.</p>
                 <p class="ayuda">Es opcional: sin entrar, Acordate sigue guardando todo en este navegador.</p>
+                @if (_sinPermisoDrive)
+                {
+                    <p class="mal" data-test="sin-permiso-drive">Acordate necesita permiso para guardar en tu Drive. Volvé a entrar y dejá tildado el permiso de Drive.</p>
+                }
                 <div>
                     <button type="button" class="opcion" data-test="entrar-google" disabled="@_entrando" @onclick="EntrarAsync">
                         <MudIcon Icon="@Icons.Custom.Brands.Google" />
@@ -68,7 +72,7 @@
                 @if (Drive.Estado == EstadoDrive.Reconectar)
                 {
                     <div>
-                        <button type="button" class="opcion" data-test="reconectar-drive" @onclick="() => Drive.ReconectarAsync()">
+                        <button type="button" class="opcion" data-test="reconectar-drive" @onclick="() => Cuenta.ReconectarAsync()">
                             <MudIcon Icon="@Icons.Custom.Brands.Google" />
                             <span>Reconectar</span>
                         </button>
@@ -94,7 +98,7 @@
                 <p class="ayuda">Salir deja de sincronizar este dispositivo. No borra nada, ni acá ni en Drive.</p>
 
                 <p class="etiqueta">Google Calendar</p>
-                <MudSwitch T="bool" Color="Color.Primary" data-test="interruptor-calendar" Label="Sincronizar con Google Calendar"
+                <MudSwitch @key="_claveInterruptor" T="bool" Color="Color.Primary" data-test="interruptor-calendar" Label="Sincronizar con Google Calendar"
                            Value="@Actual.UsarCalendarGoogle" Disabled="@(Google.Estado == EstadoGoogle.Conectando)"
                            ValueChanged="AlternarCalendarAsync" />
                 <p class="ayuda">Vale para todos tus dispositivos.</p>
@@ -153,6 +157,10 @@
 @code {
     private ResultadoEntrar? _pendiente;
     private bool _entrando;
+    private bool _sinPermisoDrive;
+    // Si se canceló la ventana de Google, el interruptor se vuelve a crear para que muestre la preferencia (apagado):
+    // MudSwitch guarda lo que se tocó y no vuelve solo si el valor de afuera no cambió.
+    private int _claveInterruptor;
 
     protected override void OnInitialized()
     {
@@ -167,7 +175,11 @@
         ? PresentacionRecordatorio.TextoFecha(DateOnly.FromDateTime(u), TimeOnly.FromDateTime(u), DateOnly.FromDateTime(Tiempo.GetLocalNow().DateTime), doce: !Actual.Formato24h)
         : "todavía no";
 
-    private Task AlternarCalendarAsync(bool prender) => prender ? Google.PrenderAsync() : Google.ApagarAsync();
+    private async Task AlternarCalendarAsync(bool prender)
+    {
+        await (prender ? Google.PrenderAsync() : Google.ApagarAsync());
+        if (Actual.UsarCalendarGoogle != prender) _claveInterruptor++;
+    }
 
     private bool EsProblema => Drive.Estado is EstadoDrive.Reconectar or EstadoDrive.Error or EstadoDrive.VersionNueva;
 
@@ -175,7 +187,7 @@
     {
         EstadoDrive.Sincronizando => "Sincronizando…",
         EstadoDrive.SinConexion => "Sin conexión. Se va a sincronizar cuando vuelva.",
-        EstadoDrive.Reconectar => "La sesión con Google venció.",
+        EstadoDrive.Reconectar => Drive.MensajeError ?? "La sesión con Google venció.",
         EstadoDrive.Error => Drive.MensajeError ?? "No se pudo sincronizar. Se va a reintentar en unos minutos.",
         EstadoDrive.VersionNueva => "Actualizá Acordate en este dispositivo para seguir sincronizando.",
         _ => null,
@@ -192,6 +204,7 @@
         {
             var r = await Cuenta.EntrarAsync();
             _pendiente = r is ResultadoEntrar.HayDatosParaJuntar or ResultadoEntrar.OtraCuenta ? r : null;
+            _sinPermisoDrive = r == ResultadoEntrar.SinPermisoDrive;
         }
         finally
         {

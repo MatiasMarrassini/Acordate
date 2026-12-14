@@ -25,7 +25,7 @@ export function cargar() {
 
 // Devuelve { token, expiraEnSeg, scope } (scope: los permisos que Google dio); null si el usuario cancela o Google pide interacción;
 // { error: "red" } si no se pudo cargar Google (sin conexión).
-export async function pedirToken(clientId, scope, interactivo) {
+export async function pedirToken(clientId, scope, interactivo, hint) {
     try { await cargar(); }
     catch { return { error: "red" }; }
 
@@ -36,6 +36,7 @@ export async function pedirToken(clientId, scope, interactivo) {
             client_id: clientId,
             scope,
             include_granted_scopes: true,
+            ...(hint ? { hint } : {}),
             callback: r => terminar(r && r.access_token && !r.error ? { token: r.access_token, expiraEnSeg: Number(r.expires_in) || 3600, scope: r.scope || null } : null),
             // popup_closed (canceló), popup_failed_to_open (bloqueada: hace falta un clic), etc.
             error_callback: () => terminar(null),

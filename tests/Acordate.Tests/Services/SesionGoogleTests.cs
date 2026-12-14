@@ -26,7 +26,7 @@ public class SesionGoogleTests
     [Fact]
     public async Task EntrarAsync_PideLosTresPermisosConVentana()
     {
-        Assert.True(await _sesion.EntrarAsync());
+        Assert.Equal(ResultadoSesion.Listo, await _sesion.EntrarAsync());
 
         var pedido = Assert.Single(_gis.Pedidos);
         Assert.Equal(SesionGoogle.Todos, pedido.Permisos);
@@ -40,7 +40,7 @@ public class SesionGoogleTests
     {
         _gis.Respuesta = new("tok", 3600, null, LecturaCalendar);
 
-        Assert.False(await _sesion.EntrarAsync());
+        Assert.Equal(ResultadoSesion.SinDrive, await _sesion.EntrarAsync());
         Assert.False(await _sesion.TieneAsync(Drive));
     }
 
@@ -49,7 +49,7 @@ public class SesionGoogleTests
     {
         _gis.Respuesta = new("tok", 3600, null, $"{Drive} {LecturaCalendar}");
 
-        Assert.True(await _sesion.EntrarAsync());
+        Assert.Equal(ResultadoSesion.Listo, await _sesion.EntrarAsync());
 
         Assert.False(await _sesion.TieneAsync(ClienteGoogle.Permisos));
         Assert.True(await _sesion.TieneAsync(Drive));
@@ -130,5 +130,37 @@ public class SesionGoogleTests
         Assert.Null(_sesion.TokenActual);
         Assert.Empty((await _almacen.LeerAsync()).PermisosGoogle);
         Assert.False(await _sesion.TieneAsync(Drive));
+    }
+
+    [Fact]
+    public async Task EntrarAsync_Cancelado()
+    {
+        _gis.Respuesta = null;
+        Assert.Equal(ResultadoSesion.Cancelado, await _sesion.EntrarAsync());
+    }
+
+    [Fact]
+    public async Task TokenAsync_DosALaVez_UnSoloPedido()
+    {
+        await _almacen.GuardarAsync(new EstadoSync { Activa = true, PermisosGoogle = [Drive] });
+        var pausa = new TaskCompletionSource();
+        _gis.Pausa = pausa;
+
+        var a = _sesion.TokenAsync(Drive, interactivo: false);
+        var b = _sesion.TokenAsync(Drive, interactivo: false);
+        pausa.SetResult();
+
+        Assert.Equal(["tok", "tok"], await Task.WhenAll(a, b));
+        Assert.Single(_gis.Pedidos);
+    }
+
+    [Fact]
+    public async Task TokenAsync_ConVentana_SugiereLaCuentaDeLaSesion()
+    {
+        await _almacen.GuardarAsync(new EstadoSync { Activa = true, Cuenta = "yo@example.com", PermisosGoogle = [Drive] });
+
+        await _sesion.TokenAsync(ClienteGoogle.Permisos, interactivo: true);
+
+        Assert.Equal("yo@example.com", Assert.Single(_gis.Pedidos).Hint);
     }
 }

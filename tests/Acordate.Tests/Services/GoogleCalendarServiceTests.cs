@@ -494,6 +494,51 @@ public class GoogleCalendarServiceTests
         Assert.Empty(Cache());
         Assert.False(_cliente.Revocado);
     }
+
+    // ---- Revisión final del inicio único ----
+
+    [Fact]
+    public async Task Legado_MigraUnaSolaVez_NoReprendeLoApagadoEnOtroDispositivo()
+    {
+        var almacenCfg = new AlmacenConfiguracionEnMemoria();
+        var cfg1 = new ConfiguracionService(almacenCfg);
+        await cfg1.InicializarAsync();
+        await cfg1.ActualizarAsync(c => c with { GoogleConectado = true });
+        var sync = new AlmacenSyncEnMemoria();
+        await sync.GuardarAsync(new EstadoSync { Activa = true, Cuenta = "yo@example.com" });
+        await new GoogleCalendarService(_cliente, _cache, cfg1, _tiempo, sync: sync).IniciarAsync();
+        Assert.True(cfg1.Actual.UsarCalendarGoogle);
+
+        // Otra vez abierto: mientras estaba cerrado, otro dispositivo apagó Calendar (llega por Drive antes que Calendar arranque).
+        var cfg2 = new ConfiguracionService(almacenCfg);
+        await cfg2.InicializarAsync();
+        await cfg2.ReemplazarDesdeSyncAsync(c => c with { UsarCalendarGoogle = false });
+        Assert.True(cfg2.Actual.GoogleConectado);
+        var svc2 = new GoogleCalendarService(_cliente, _cache, cfg2, _tiempo, sync: sync);
+
+        await svc2.IniciarAsync();
+
+        Assert.False(cfg2.Actual.UsarCalendarGoogle);
+        Assert.Equal(EstadoGoogle.Desconectado, svc2.Estado);
+    }
+
+    [Fact]
+    public async Task IniciarAsync_DosVecesALaVez_TraeLosCalendarios()
+    {
+        await _cfg.ActualizarAsync(c => c with { UsarCalendarGoogle = true });
+        var svc = await ConSesion(activa: true);
+        var pausa = new TaskCompletionSource();
+        _cliente.Pausa = pausa;
+
+        var a = svc.IniciarAsync();
+        var b = svc.IniciarAsync();
+        pausa.SetResult();
+        await Task.WhenAll(a, b);
+
+        Assert.Equal(EstadoGoogle.Conectado, svc.Estado);
+        Assert.Equal(2, svc.Calendarios.Count);
+        Assert.Equal(["Dentista"], Cache().Select(e => e.Titulo));
+    }
 }
 
 public sealed class RepositorioContador<T> : IRepositorio<T> where T : IEntidad

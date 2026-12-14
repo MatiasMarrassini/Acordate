@@ -68,4 +68,19 @@ public class CuentaGoogleTests
         Assert.True(_cfg.Actual.UsarCalendarGoogle);
         Assert.True(_drive.Revocado);
     }
+
+    [Fact]
+    public async Task ReconectarAsync_TraeCalendarDeVuelta()
+    {
+        await _cfg.ActualizarAsync(c => c with { UsarCalendarGoogle = true });
+        await _cuenta.EntrarAsync();
+        _google.RespuestaToken = false;
+        await _calendar.IniciarAsync();
+        Assert.Equal(EstadoGoogle.Reconectar, _calendar.Estado);
+        _google.RespuestaToken = true;
+
+        await _cuenta.ReconectarAsync();
+
+        Assert.Equal(EstadoGoogle.Conectado, _calendar.Estado);
+    }
 }

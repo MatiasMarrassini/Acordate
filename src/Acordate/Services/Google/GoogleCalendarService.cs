@@ -56,7 +56,16 @@ public sealed class GoogleCalendarService(IClienteGoogle cliente, IRepositorio<E
     /// Al abrir la app (y cuando la preferencia llega por Drive): Calendar anda si hay sesión de Google
     /// y la persona lo quiere usar. Nunca abre ventanas.
     /// </summary>
-    public async Task IniciarAsync()
+    public Task IniciarAsync()
+    {
+        // Un solo arranque a la vez: el que llega mientras otro está en curso espera ese mismo.
+        if (_iniciando is { IsCompleted: false } enCurso) return enCurso;
+        return _iniciando = IniciarUnaVezAsync();
+    }
+
+    private Task? _iniciando;
+
+    private async Task IniciarUnaVezAsync()
     {
         Escuchar();
         if (!cliente.Configurado) { Cambiar(EstadoGoogle.SinConfigurar); return; }
@@ -69,9 +78,18 @@ public sealed class GoogleCalendarService(IClienteGoogle cliente, IRepositorio<E
             return;
         }
         // Quien ya tenía Calendar conectado antes del inicio único: la preferencia queda prendida para la cuenta.
-        if (cfg.Actual.GoogleConectado && !cfg.Actual.UsarCalendarGoogle)
-            await cfg.ActualizarAsync(c => c with { UsarCalendarGoogle = true });
-        if (!cfg.Actual.UsarCalendarGoogle) { Cambiar(EstadoGoogle.Desconectado); return; }
+        // Una sola vez por dispositivo: después, «GoogleConectado» con la preferencia apagada es que la apagaron en otro.
+        if (!cfg.Actual.MigradoInicioUnico)
+        {
+            var prender = cfg.Actual.GoogleConectado && !cfg.Actual.UsarCalendarGoogle;
+            await cfg.ActualizarAsync(c => c with { MigradoInicioUnico = true, UsarCalendarGoogle = c.UsarCalendarGoogle || prender });
+        }
+        if (!cfg.Actual.UsarCalendarGoogle)
+        {
+            if (cfg.Actual.GoogleConectado) await cfg.ActualizarAsync(c => c with { GoogleConectado = false });
+            Cambiar(EstadoGoogle.Desconectado);
+            return;
+        }
 
         _generacion++;
         bool conToken;

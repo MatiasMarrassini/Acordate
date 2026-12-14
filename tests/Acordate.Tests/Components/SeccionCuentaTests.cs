@@ -278,4 +278,30 @@ public class SeccionCuentaTests : MudBunitContext
         cut.WaitForAssertion(() => Assert.Equal(EstadoGoogle.Desconectado, _google.Estado));
         Assert.True(_cfg.Actual.UsarCalendarGoogle);
     }
+
+    [Fact]
+    public async Task EntrarSinPermisoDeDrive_MuestraAviso()
+    {
+        await _sync.IniciarAsync();
+        _drive.ErrorToken = new ErrorDrive(403, "sin permiso de Drive");
+        var cut = Render<SeccionCuenta>();
+
+        cut.Find("[data-test=entrar-google]").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains("Acordate necesita permiso para guardar en tu Drive", cut.Find("[data-test=sin-permiso-drive]").TextContent));
+    }
+
+    [Fact]
+    public async Task Interruptor_PrenderCancelado_VuelveAApagado()
+    {
+        await Activa();
+        await _google.IniciarAsync();
+        _cliente.RespuestaToken = false;
+        var cut = Render<SeccionCuenta>();
+
+        cut.Find("input[data-test=interruptor-calendar], [data-test=interruptor-calendar] input").Change(true);
+
+        cut.WaitForAssertion(() => Assert.False(cut.Find("input[data-test=interruptor-calendar], [data-test=interruptor-calendar] input").HasAttribute("checked")));
+        Assert.False(_cfg.Actual.UsarCalendarGoogle);
+    }
 }

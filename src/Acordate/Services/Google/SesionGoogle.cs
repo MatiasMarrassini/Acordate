@@ -8,6 +8,8 @@ namespace Acordate.Services.Google;
 /// <summary>No se pudo llegar a Google (sin red o el script no cargó).</summary>
 public sealed class ErrorSesionGoogle(string mensaje) : Exception(mensaje);
 
+public enum ResultadoSesion { Listo, Cancelado, SinDrive }
+
 /// <summary>
 /// La única sesión de Google del dispositivo: un solo token para Drive y Calendar. Recuerda qué permisos se dieron,
 /// porque renovar en silencio pidiendo uno que no se dio falla (Google necesitaría un clic).
@@ -18,6 +20,8 @@ public sealed class SesionGoogle(IPuertaGis gis, IConfiguration config, Registro
     private static readonly TimeSpan Margen = TimeSpan.FromMinutes(2);
 
     private HashSet<string>? _dados;
+    // Drive y Calendar renuevan con el mismo vencimiento: un solo pedido a Google a la vez.
+    private readonly SemaphoreSlim _pedido = new(1, 1);
 
     private string? ClientId => config["Google:ClientId"] is { Length: > 0 } id ? id : null;
 
@@ -28,14 +32,35 @@ public sealed class SesionGoogle(IPuertaGis gis, IConfiguration config, Registro
     private DateTime Ahora => tiempo.GetLocalNow().DateTime;
 
     /// <summary>«Entrar con Google»: los tres permisos en una sola ventana. False si se canceló o no se dio Drive.</summary>
-    public async Task<bool> EntrarAsync()
+    public async Task<ResultadoSesion> EntrarAsync()
     {
-        if (!await PedirAsync(Todos, interactivo: true, sumar: false)) return false;
-        return await TieneAsync(ClienteDrive.Permiso);
+        await _pedido.WaitAsync();
+        try
+        {
+            if (!await PedirAsync(Todos, interactivo: true, sumar: false)) return ResultadoSesion.Cancelado;
+            return await TieneAsync(ClienteDrive.Permiso) ? ResultadoSesion.Listo : ResultadoSesion.SinDrive;
+        }
+        finally
+        {
+            _pedido.Release();
+        }
     }
 
     /// <summary>Un token que sirve para <paramref name="permisos"/>, o null si no se dieron (o se canceló).</summary>
     public async Task<string?> TokenAsync(string permisos, bool interactivo)
+    {
+        await _pedido.WaitAsync();
+        try
+        {
+            return await TokenUnoPorVezAsync(permisos, interactivo);
+        }
+        finally
+        {
+            _pedido.Release();
+        }
+    }
+
+    private async Task<string?> TokenUnoPorVezAsync(string permisos, bool interactivo)
     {
         var pedidos = Separar(permisos);
         var dados = await DadosAsync();
@@ -72,7 +97,9 @@ public sealed class SesionGoogle(IPuertaGis gis, IConfiguration config, Registro
     private async Task<bool> PedirAsync(string permisos, bool interactivo, bool sumar)
     {
         if (ClientId is not { } clientId) return false;
-        var r = await gis.PedirAsync(clientId, permisos, interactivo);
+        // Con ventana se sugiere la cuenta de la sesión, para no cambiar de cuenta sin querer.
+        var hint = interactivo ? (await almacen.LeerAsync()).Cuenta : null;
+        var r = await gis.PedirAsync(clientId, permisos, interactivo, hint);
         if (r?.Error == "red") throw new ErrorSesionGoogle("No se pudo cargar Google Identity Services");
         if (r?.Token is null) return false;
 

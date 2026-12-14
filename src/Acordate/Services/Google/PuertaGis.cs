@@ -9,7 +9,8 @@ public sealed record RespuestaGis(string? Token, int ExpiraEnSeg, string? Error,
 public interface IPuertaGis
 {
     /// <summary>Null si el usuario canceló o Google necesita un clic.</summary>
-    Task<RespuestaGis?> PedirAsync(string clientId, string permisos, bool interactivo);
+    /// <param name="hint">La cuenta que se sugiere en la ventana de Google (la de la sesión), o null.</param>
+    Task<RespuestaGis?> PedirAsync(string clientId, string permisos, bool interactivo, string? hint);
     Task RevocarAsync(string token);
 }
 
@@ -20,11 +21,11 @@ public sealed class PuertaGis(IJSRuntime js) : IPuertaGis
     private Task<IJSObjectReference> Modulo() =>
         _modulo ??= js.InvokeAsync<IJSObjectReference>("import", "./js/acordate-google.js").AsTask();
 
-    public async Task<RespuestaGis?> PedirAsync(string clientId, string permisos, bool interactivo)
+    public async Task<RespuestaGis?> PedirAsync(string clientId, string permisos, bool interactivo, string? hint)
     {
         try
         {
-            return await (await Modulo()).InvokeAsync<RespuestaGis?>("pedirToken", clientId, permisos, interactivo);
+            return await (await Modulo()).InvokeAsync<RespuestaGis?>("pedirToken", clientId, permisos, interactivo, hint);
         }
         catch (JSException e)
         {

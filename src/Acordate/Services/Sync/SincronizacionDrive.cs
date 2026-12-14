@@ -6,7 +6,7 @@ namespace Acordate.Services.Sync;
 
 public enum EstadoDrive { SinConfigurar, Desactivada, Sincronizando, Sincronizada, SinConexion, Reconectar, Error, VersionNueva }
 
-public enum ResultadoEntrar { Listo, Cancelado, OtraCuenta, HayDatosParaJuntar }
+public enum ResultadoEntrar { Listo, Cancelado, OtraCuenta, HayDatosParaJuntar, SinPermisoDrive }
 
 /// <summary>
 /// Sincroniza todo con el archivo <c>acordate.json</c> de Drive (diseño de Drive): baja, junta con lo local, aplica y sube.
@@ -133,6 +133,11 @@ public sealed class SincronizacionDrive : IDisposable
             await SincronizarAsync();
             return ResultadoEntrar.Listo;
         }
+        catch (ErrorDrive ex) when (ex.Status == 403)
+        {
+            // Se destildó el permiso de Drive en la pantalla de Google: no se entra.
+            return ResultadoEntrar.SinPermisoDrive;
+        }
         catch (ErrorDrive ex)
         {
             AnotarError(ex);
@@ -166,7 +171,16 @@ public sealed class SincronizacionDrive : IDisposable
     {
         try
         {
-            if (await _drive.PedirTokenAsync(interactivo: true)) await SincronizarAsync();
+            if (!await _drive.PedirTokenAsync(interactivo: true)) return;
+            // En la ventana de Google se puede elegir otra cuenta: entonces no se sincroniza contra esa.
+            if (Cuenta is { } cuenta && await _drive.CuentaAsync() is var otra && otra != cuenta)
+            {
+                try { await _drive.RevocarAsync(); } catch (Exception) { /* sin red: el token vence solo */ }
+                MensajeError = $"Elegiste otra cuenta de Google ({otra}). Volvé a conectar con {cuenta}.";
+                CambiarEstado(EstadoDrive.Reconectar);
+                return;
+            }
+            await SincronizarAsync();
         }
         catch (ErrorDrive ex)
         {
