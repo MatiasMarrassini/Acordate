@@ -16,7 +16,7 @@
     },
     {
       "name": "landing",
-      "runtimeExecutable": "C:/Users/marra/AppData/Local/Programs/Python/Python312/python.exe",
+      "runtimeExecutable": "python",
       "runtimeArgs": [
         "-m",
         "http.server",
