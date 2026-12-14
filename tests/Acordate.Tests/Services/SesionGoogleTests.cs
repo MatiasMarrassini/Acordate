@@ -1,0 +1,166 @@
+using Acordate.Models;
+using Acordate.Services.Google;
+using Acordate.Services.Sync;
+using Acordate.Storage;
+using Acordate.Tests.Fakes;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Acordate.Tests.Services;
+
+public class SesionGoogleTests
+{
+    private const string Drive = ClienteDrive.Permiso;
+    private const string LecturaCalendar = "https://www.googleapis.com/auth/calendar.readonly";
+    private readonly FakeTimeProvider _tiempo = new(new DateTimeOffset(2026, 12, 14, 13, 0, 0, TimeSpan.Zero));
+    private readonly PuertaGisFalsa _gis = new();
+    private readonly AlmacenSyncEnMemoria _almacen = new();
+    private readonly SesionGoogle _sesion;
+
+    public SesionGoogleTests()
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Google:ClientId"] = "id.apps.googleusercontent.com" }).Build();
+        _sesion = new SesionGoogle(_gis, config, new RegistroBorrados(_almacen, _tiempo), _almacen, _tiempo);
+    }
+
+    [Fact]
+    public async Task EntrarAsync_PideLosTresPermisosConVentana()
+    {
+        Assert.Equal(ResultadoSesion.Listo, await _sesion.EntrarAsync());
+
+        var pedido = Assert.Single(_gis.Pedidos);
+        Assert.Equal(SesionGoogle.Todos, pedido.Permisos);
+        Assert.True(pedido.Interactivo);
+        Assert.Contains(Drive, SesionGoogle.Todos);
+        Assert.Contains(ClienteGoogle.Permisos, SesionGoogle.Todos);
+    }
+
+    [Fact]
+    public async Task EntrarAsync_SinDrive_DevuelveFalse()
+    {
+        _gis.Respuesta = new("tok", 3600, null, LecturaCalendar);
+
+        Assert.Equal(ResultadoSesion.SinDrive, await _sesion.EntrarAsync());
+        Assert.False(await _sesion.TieneAsync(Drive));
+    }
+
+    [Fact]
+    public async Task EntrarAsync_GuardaLosPermisosDados()
+    {
+        _gis.Respuesta = new("tok", 3600, null, $"{Drive} {LecturaCalendar}");
+
+        Assert.Equal(ResultadoSesion.Listo, await _sesion.EntrarAsync());
+
+        Assert.False(await _sesion.TieneAsync(ClienteGoogle.Permisos));
+        Assert.True(await _sesion.TieneAsync(Drive));
+        Assert.Equal(new[] { Drive, LecturaCalendar }.Order(), (await _almacen.LeerAsync()).PermisosGoogle.Order());
+    }
+
+    [Fact]
+    public async Task TokenAsync_EnSilencio_PideSoloLosPermisosDados()
+    {
+        await _almacen.GuardarAsync(new EstadoSync { Activa = true, PermisosGoogle = [Drive] });
+
+        Assert.Equal("tok", await _sesion.TokenAsync(Drive, interactivo: false));
+
+        var pedido = Assert.Single(_gis.Pedidos);
+        Assert.Equal(Drive, pedido.Permisos);
+        Assert.False(pedido.Interactivo);
+    }
+
+    [Fact]
+    public async Task TokenAsync_PermisoNoDado_EnSilencio_DevuelveNullSinPedir()
+    {
+        await _almacen.GuardarAsync(new EstadoSync { Activa = true, PermisosGoogle = [Drive] });
+
+        Assert.Null(await _sesion.TokenAsync(ClienteGoogle.Permisos, interactivo: false));
+        Assert.Empty(_gis.Pedidos);
+    }
+
+    [Fact]
+    public async Task TokenAsync_PermisoNoDado_ConVentana_PideSoloEsos()
+    {
+        await _almacen.GuardarAsync(new EstadoSync { Activa = true, PermisosGoogle = [Drive] });
+
+        Assert.Equal("tok", await _sesion.TokenAsync(ClienteGoogle.Permisos, interactivo: true));
+
+        var pedido = Assert.Single(_gis.Pedidos);
+        Assert.Equal(ClienteGoogle.Permisos, pedido.Permisos);
+        Assert.True(pedido.Interactivo);
+        Assert.True(await _sesion.TieneAsync(ClienteGoogle.Permisos));
+        Assert.Contains(Drive, (await _almacen.LeerAsync()).PermisosGoogle);
+    }
+
+    [Fact]
+    public async Task TokenAsync_TokenVigente_NoVuelveAPedir()
+    {
+        await _almacen.GuardarAsync(new EstadoSync { Activa = true, PermisosGoogle = [Drive] });
+
+        await _sesion.TokenAsync(Drive, interactivo: false);
+        await _sesion.TokenAsync(Drive, interactivo: false);
+
+        Assert.Single(_gis.Pedidos);
+    }
+
+    [Fact]
+    public async Task TokenAsync_DispositivoAnterior_SinPermisosAnotados_AsumeLosTres()
+    {
+        // Quien ya había entrado antes de la sesión única: tenía Drive y Calendar dados.
+        await _almacen.GuardarAsync(new EstadoSync { Activa = true });
+
+        Assert.Equal("tok", await _sesion.TokenAsync(ClienteGoogle.Permisos, interactivo: false));
+        Assert.False(Assert.Single(_gis.Pedidos).Interactivo);
+    }
+
+    [Fact]
+    public async Task GoogleNoCarga_LanzaErrorSesionGoogle()
+    {
+        _gis.Respuesta = new(null, 0, "red", null);
+        await Assert.ThrowsAsync<ErrorSesionGoogle>(() => _sesion.EntrarAsync());
+    }
+
+    [Fact]
+    public async Task RevocarAsync_BorraTokenYPermisos()
+    {
+        await _sesion.EntrarAsync();
+
+        await _sesion.RevocarAsync();
+
+        Assert.Equal(["tok"], _gis.Revocados);
+        Assert.Null(_sesion.TokenActual);
+        Assert.Empty((await _almacen.LeerAsync()).PermisosGoogle);
+        Assert.False(await _sesion.TieneAsync(Drive));
+    }
+
+    [Fact]
+    public async Task EntrarAsync_Cancelado()
+    {
+        _gis.Respuesta = null;
+        Assert.Equal(ResultadoSesion.Cancelado, await _sesion.EntrarAsync());
+    }
+
+    [Fact]
+    public async Task TokenAsync_DosALaVez_UnSoloPedido()
+    {
+        await _almacen.GuardarAsync(new EstadoSync { Activa = true, PermisosGoogle = [Drive] });
+        var pausa = new TaskCompletionSource();
+        _gis.Pausa = pausa;
+
+        var a = _sesion.TokenAsync(Drive, interactivo: false);
+        var b = _sesion.TokenAsync(Drive, interactivo: false);
+        pausa.SetResult();
+
+        Assert.Equal(["tok", "tok"], await Task.WhenAll(a, b));
+        Assert.Single(_gis.Pedidos);
+    }
+
+    [Fact]
+    public async Task TokenAsync_ConVentana_SugiereLaCuentaDeLaSesion()
+    {
+        await _almacen.GuardarAsync(new EstadoSync { Activa = true, Cuenta = "yo@example.com", PermisosGoogle = [Drive] });
+
+        await _sesion.TokenAsync(ClienteGoogle.Permisos, interactivo: true);
+
+        Assert.Equal("yo@example.com", Assert.Single(_gis.Pedidos).Hint);
+    }
+}

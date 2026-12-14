@@ -388,14 +388,15 @@ public class SincronizacionDriveTests
     }
 
     [Fact]
-    public async Task Salir_ConCalendarConectado_NoRevocaElPermiso()
+    public async Task Salir_ConCalendarConectado_RevocaIgual()
     {
+        // La sesión de Google es una sola: salir es salir de todo.
         await _cfg.ActualizarAsync(c => c with { GoogleConectado = true });
         await Activa();
 
         await _sync.SalirAsync();
 
-        Assert.False(_drive.Revocado);
+        Assert.True(_drive.Revocado);
     }
 
     [Fact]
@@ -478,5 +479,32 @@ public class SincronizacionDriveTests
         Assert.Equal(utc, (await _notas.ObtenerAsync(n.Id))!.ModificadoEn);
         Assert.Equal(utc, Assert.Single((await _almacen.LeerAsync()).Borrados).En);
         Assert.Equal(utc, _cfg.Actual.ModificadoEn);
+    }
+
+    // ---- Revisión final del inicio único ----
+
+    [Fact]
+    public async Task Entrar_SinPermisoDeDrive_LoDice()
+    {
+        await _sync.IniciarAsync();
+        _drive.ErrorToken = new ErrorDrive(403, "sin permiso de Drive");
+
+        Assert.Equal(ResultadoEntrar.SinPermisoDrive, await _sync.EntrarAsync());
+        Assert.Equal(EstadoDrive.Desactivada, _sync.Estado);
+    }
+
+    [Fact]
+    public async Task Reconectar_ConOtraCuenta_NoSincronizaYAvisa()
+    {
+        await Activa();
+        _drive.Cuenta = "otro@example.com";
+        var subidasAntes = _drive.Json;
+
+        await _sync.ReconectarAsync();
+
+        Assert.Equal(EstadoDrive.Reconectar, _sync.Estado);
+        Assert.Contains("otra cuenta", _sync.MensajeError);
+        Assert.Equal(subidasAntes, _drive.Json);
+        Assert.True(_drive.Revocado);
     }
 }

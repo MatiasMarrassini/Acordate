@@ -1,13 +1,12 @@
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
-using Microsoft.Extensions.Configuration;
-using Microsoft.JSInterop;
+using Acordate.Services.Google;
 
 namespace Acordate.Services.Sync;
 
-/// <summary>Cliente real: token con Google Identity Services (el mismo módulo que Calendar) y la API REST de Drive v3.</summary>
-public sealed class ClienteDrive(IJSRuntime js, IConfiguration config, TimeProvider tiempo) : IClienteDrive
+/// <summary>Cliente real: el token de la sesión única de Google y la API REST de Drive v3.</summary>
+public sealed class ClienteDrive(SesionGoogle sesion) : IClienteDrive
 {
     public const string Permiso = "https://www.googleapis.com/auth/drive.appdata";
     public const string Nombre = "acordate.json";
@@ -16,45 +15,31 @@ public sealed class ClienteDrive(IJSRuntime js, IConfiguration config, TimeProvi
 
     // Propio, con más espera que el compartido: el archivo puede llevar fotos de las notas.
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(60) };
-    private Task<IJSObjectReference>? _modulo;
-    private string? _token;
 
-    private string? ClientId => config["Google:ClientId"] is { Length: > 0 } id ? id : null;
-
-    public bool Configurado => ClientId is not null;
-    public DateTime? TokenVenceEn { get; private set; }
-
-    private Task<IJSObjectReference> Modulo() =>
-        _modulo ??= js.InvokeAsync<IJSObjectReference>("import", "./js/acordate-google.js").AsTask();
-
-    private sealed record RespuestaToken(string? Token, int ExpiraEnSeg, string? Error);
+    public bool Configurado => sesion.Configurado;
+    public DateTime? TokenVenceEn => sesion.VenceEn;
 
     public async Task<bool> PedirTokenAsync(bool interactivo)
     {
-        if (ClientId is not { } clientId) return false;
-        // Mientras el token siga vigente, no hace falta pedir otro.
-        if (!interactivo && _token is not null && TokenVenceEn > tiempo.GetLocalNow().DateTime.AddMinutes(2)) return true;
         try
         {
-            var r = await (await Modulo()).InvokeAsync<RespuestaToken?>("pedirToken", clientId, Permiso, interactivo);
-            if (r?.Error == "red") throw new ErrorDrive(null, "No se pudo cargar Google Identity Services");
-            if (r?.Token is null) return false;
-            _token = r.Token;
-            TokenVenceEn = tiempo.GetLocalNow().DateTime.AddSeconds(r.ExpiraEnSeg);
-            return true;
+            // Con ventana es «Entrar con Google»: se piden Drive y Calendar juntos.
+            if (!interactivo) return await sesion.TokenAsync(Permiso, interactivo: false) is not null;
+            return await sesion.EntrarAsync() switch
+            {
+                ResultadoSesion.Listo => true,
+                ResultadoSesion.SinDrive => throw new ErrorDrive(403, "Acordate necesita permiso para guardar en tu Drive."),
+                _ => false,
+            };
         }
-        catch (JSException e)
+        catch (ErrorSesionGoogle e)
         {
             throw new ErrorDrive(null, e.Message);
         }
     }
 
-    public async Task RevocarAsync()
-    {
-        if (_token is { } t) await (await Modulo()).InvokeVoidAsync("revocar", t);
-        _token = null;
-        TokenVenceEn = null;
-    }
+    /// <summary>Revoca el permiso entero de Google (es uno solo para Drive y Calendar).</summary>
+    public Task RevocarAsync() => sesion.RevocarAsync();
 
     public async Task<string> CuentaAsync()
     {
@@ -108,7 +93,7 @@ public sealed class ClienteDrive(IJSRuntime js, IConfiguration config, TimeProvi
     private async Task<string> TextoAsync(HttpMethod metodo, string url, HttpContent? cuerpo = null)
     {
         using var pedido = new HttpRequestMessage(metodo, url) { Content = cuerpo };
-        pedido.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _token);
+        pedido.Headers.Authorization = new AuthenticationHeaderValue("Bearer", sesion.TokenActual);
         HttpResponseMessage respuesta;
         try
         {

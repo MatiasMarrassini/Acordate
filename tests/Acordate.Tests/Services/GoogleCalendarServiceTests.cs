@@ -77,7 +77,7 @@ public class GoogleCalendarServiceTests
         Assert.Equal(EstadoGoogle.Desconectado, _svc.Estado);
         Assert.Equal(["principal@x"], _cfg.Actual.CalendariosGoogle);
         Assert.False(_cfg.Actual.GoogleConectado);
-        Assert.True(_cliente.Revocado);
+        Assert.False(_cliente.Revocado);
     }
 
     [Fact]
@@ -340,6 +340,204 @@ public class GoogleCalendarServiceTests
 
         Assert.False(_cliente.Revocado);
         Assert.Equal(EstadoGoogle.Desconectado, svc.Estado);
+    }
+    // ---- Inicio único: la preferencia de Calendar viaja con la cuenta ----
+
+    private async Task<GoogleCalendarService> ConSesion(bool activa)
+    {
+        var sync = new AlmacenSyncEnMemoria();
+        await sync.GuardarAsync(new EstadoSync { Activa = activa, Cuenta = "yo@example.com" });
+        return new GoogleCalendarService(_cliente, _cache, _cfg, _tiempo, sync: sync);
+    }
+
+    [Fact]
+    public async Task IniciarAsync_PreferenciaPrendida_SesionActiva_Arranca()
+    {
+        await _cfg.ActualizarAsync(c => c with { UsarCalendarGoogle = true });
+        var svc = await ConSesion(activa: true);
+
+        await svc.IniciarAsync();
+
+        Assert.Equal(EstadoGoogle.Conectado, svc.Estado);
+        Assert.True(_cfg.Actual.GoogleConectado);
+        Assert.Equal(0, _cliente.PedidosInteractivos);
+    }
+
+    [Fact]
+    public async Task IniciarAsync_PreferenciaPrendida_SinSesion_NoArranca()
+    {
+        await _cfg.ActualizarAsync(c => c with { UsarCalendarGoogle = true });
+        var svc = await ConSesion(activa: false);
+
+        await svc.IniciarAsync();
+
+        Assert.Equal(EstadoGoogle.Desconectado, svc.Estado);
+        Assert.Equal(0, _cliente.PedidosSilenciosos + _cliente.PedidosInteractivos);
+    }
+
+    [Fact]
+    public async Task IniciarAsync_PreferenciaPrendida_SinPermiso_FaltaPermiso()
+    {
+        await _cfg.ActualizarAsync(c => c with { UsarCalendarGoogle = true });
+        _cliente.RespuestaToken = false;
+        var svc = await ConSesion(activa: true);
+
+        await svc.IniciarAsync();
+
+        Assert.Equal(EstadoGoogle.Reconectar, svc.Estado);
+        Assert.True(svc.FaltaPermiso);
+    }
+
+    [Fact]
+    public async Task IniciarAsync_PreferenciaApagada_NoArranca()
+    {
+        var svc = await ConSesion(activa: true);
+
+        await svc.IniciarAsync();
+
+        Assert.Equal(EstadoGoogle.Desconectado, svc.Estado);
+        Assert.False(svc.FaltaPermiso);
+    }
+
+    [Fact]
+    public async Task IniciarAsync_Legado_GoogleConectadoConSesion_PrendePreferencia()
+    {
+        await _cfg.ActualizarAsync(c => c with { GoogleConectado = true });
+        var svc = await ConSesion(activa: true);
+
+        await svc.IniciarAsync();
+
+        Assert.True(_cfg.Actual.UsarCalendarGoogle);
+        Assert.Equal(EstadoGoogle.Conectado, svc.Estado);
+    }
+
+    [Fact]
+    public async Task PrenderAsync_GuardaLaPreferencia()
+    {
+        var svc = await ConSesion(activa: true);
+
+        await svc.PrenderAsync();
+
+        Assert.True(_cfg.Actual.UsarCalendarGoogle);
+        Assert.Equal(EstadoGoogle.Conectado, svc.Estado);
+        Assert.Equal(1, _cliente.PedidosInteractivos);
+    }
+
+    [Fact]
+    public async Task PrenderAsync_Cancelado_NoGuardaLaPreferencia()
+    {
+        _cliente.RespuestaToken = false;
+        var svc = await ConSesion(activa: true);
+
+        await svc.PrenderAsync();
+
+        Assert.False(_cfg.Actual.UsarCalendarGoogle);
+        Assert.Equal(EstadoGoogle.Desconectado, svc.Estado);
+    }
+
+    [Fact]
+    public async Task ApagarAsync_GuardaPreferenciaYConservaCalendarioAcordate()
+    {
+        var svc = await ConSesion(activa: true);
+        await svc.PrenderAsync();
+        await _cfg.ActualizarAsync(c => c with { CalendarioAcordateId = "acordate@group" });
+
+        await svc.ApagarAsync();
+
+        Assert.False(_cfg.Actual.UsarCalendarGoogle);
+        Assert.False(_cfg.Actual.GoogleConectado);
+        Assert.Equal("acordate@group", _cfg.Actual.CalendarioAcordateId);
+        Assert.False(_cliente.Revocado);
+        Assert.Empty(Cache());
+    }
+
+    [Fact]
+    public async Task DetenerEnDispositivoAsync_NoTocaLaPreferencia()
+    {
+        var svc = await ConSesion(activa: true);
+        await svc.PrenderAsync();
+
+        await svc.DetenerEnDispositivoAsync();
+
+        Assert.True(_cfg.Actual.UsarCalendarGoogle);
+        Assert.False(_cfg.Actual.GoogleConectado);
+        Assert.Equal(EstadoGoogle.Desconectado, svc.Estado);
+        Assert.Empty(Cache());
+    }
+
+    [Fact]
+    public async Task PreferenciaLlegaPorSync_Arranca()
+    {
+        var svc = await ConSesion(activa: true);
+        await svc.IniciarAsync();
+        Assert.Equal(EstadoGoogle.Desconectado, svc.Estado);
+
+        await _cfg.ReemplazarDesdeSyncAsync(c => c with { UsarCalendarGoogle = true });
+
+        for (var i = 0; i < 50 && svc.Estado != EstadoGoogle.Conectado; i++) await Task.Delay(10);
+        Assert.Equal(EstadoGoogle.Conectado, svc.Estado);
+        Assert.Equal(0, _cliente.PedidosInteractivos);
+    }
+
+    [Fact]
+    public async Task PreferenciaApagadaPorSync_Frena()
+    {
+        await _cfg.ActualizarAsync(c => c with { UsarCalendarGoogle = true });
+        var svc = await ConSesion(activa: true);
+        await svc.IniciarAsync();
+        Assert.Equal(EstadoGoogle.Conectado, svc.Estado);
+
+        await _cfg.ReemplazarDesdeSyncAsync(c => c with { UsarCalendarGoogle = false });
+
+        for (var i = 0; i < 50 && svc.Estado != EstadoGoogle.Desconectado; i++) await Task.Delay(10);
+        Assert.Equal(EstadoGoogle.Desconectado, svc.Estado);
+        Assert.Empty(Cache());
+        Assert.False(_cliente.Revocado);
+    }
+
+    // ---- Revisión final del inicio único ----
+
+    [Fact]
+    public async Task Legado_MigraUnaSolaVez_NoReprendeLoApagadoEnOtroDispositivo()
+    {
+        var almacenCfg = new AlmacenConfiguracionEnMemoria();
+        var cfg1 = new ConfiguracionService(almacenCfg);
+        await cfg1.InicializarAsync();
+        await cfg1.ActualizarAsync(c => c with { GoogleConectado = true });
+        var sync = new AlmacenSyncEnMemoria();
+        await sync.GuardarAsync(new EstadoSync { Activa = true, Cuenta = "yo@example.com" });
+        await new GoogleCalendarService(_cliente, _cache, cfg1, _tiempo, sync: sync).IniciarAsync();
+        Assert.True(cfg1.Actual.UsarCalendarGoogle);
+
+        // Otra vez abierto: mientras estaba cerrado, otro dispositivo apagó Calendar (llega por Drive antes que Calendar arranque).
+        var cfg2 = new ConfiguracionService(almacenCfg);
+        await cfg2.InicializarAsync();
+        await cfg2.ReemplazarDesdeSyncAsync(c => c with { UsarCalendarGoogle = false });
+        Assert.True(cfg2.Actual.GoogleConectado);
+        var svc2 = new GoogleCalendarService(_cliente, _cache, cfg2, _tiempo, sync: sync);
+
+        await svc2.IniciarAsync();
+
+        Assert.False(cfg2.Actual.UsarCalendarGoogle);
+        Assert.Equal(EstadoGoogle.Desconectado, svc2.Estado);
+    }
+
+    [Fact]
+    public async Task IniciarAsync_DosVecesALaVez_TraeLosCalendarios()
+    {
+        await _cfg.ActualizarAsync(c => c with { UsarCalendarGoogle = true });
+        var svc = await ConSesion(activa: true);
+        var pausa = new TaskCompletionSource();
+        _cliente.Pausa = pausa;
+
+        var a = svc.IniciarAsync();
+        var b = svc.IniciarAsync();
+        pausa.SetResult();
+        await Task.WhenAll(a, b);
+
+        Assert.Equal(EstadoGoogle.Conectado, svc.Estado);
+        Assert.Equal(2, svc.Calendarios.Count);
+        Assert.Equal(["Dentista"], Cache().Select(e => e.Titulo));
     }
 }
 

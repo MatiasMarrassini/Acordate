@@ -22,7 +22,10 @@ public sealed class ClienteDriveFalso : IClienteDrive
     /// <summary>Se ejecuta (una vez) justo después de bajar: para simular lo que pasa durante una sincronización.</summary>
     public Func<Task>? DespuesDeBajar { get; set; }
 
-    public Task<bool> PedirTokenAsync(bool interactivo) => Task.FromResult(DaToken);
+    /// <summary>Si no es null, pedir el token lo lanza (por ejemplo, 403 si no se dio el permiso de Drive).</summary>
+    public ErrorDrive? ErrorToken { get; set; }
+
+    public Task<bool> PedirTokenAsync(bool interactivo) => ErrorToken is { } e ? Task.FromException<bool>(e) : Task.FromResult(DaToken);
 
     public Task RevocarAsync()
     {

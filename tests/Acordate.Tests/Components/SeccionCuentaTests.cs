@@ -1,6 +1,7 @@
 using Acordate.Components.Configuracion;
 using Acordate.Models;
 using Acordate.Services;
+using Acordate.Services.Google;
 using Acordate.Services.Sync;
 using Acordate.Storage;
 using Acordate.Tests.Fakes;
@@ -20,6 +21,8 @@ public class SeccionCuentaTests : MudBunitContext
     private readonly ClienteDriveFalso _drive = new();
     private readonly ConfiguracionService _cfg;
     private readonly SincronizacionDrive _sync;
+    private readonly ClienteGoogleFalso _cliente;
+    private readonly GoogleCalendarService _google;
 
     public SeccionCuentaTests()
     {
@@ -33,6 +36,11 @@ public class SeccionCuentaTests : MudBunitContext
         Services.AddSingleton(_cfg);
         Services.AddSingleton(_sync);
         Services.AddSingleton(new BackupService(_recordatorios, _notas, _cfg, _tiempo, _almacen));
+        _cliente = new ClienteGoogleFalso(_tiempo);
+        _cliente.ListaCalendarios.Add(new CalendarioGoogle("feriados", "Feriados en Argentina", "#16a765", false));
+        _google = new GoogleCalendarService(_cliente, new RepositorioEnMemoria<EventoExterno>(), _cfg, _tiempo, sync: _almacen);
+        Services.AddSingleton(_google);
+        Services.AddSingleton(new CuentaGoogle(_sync, _google));
     }
 
     private async Task Activa()
@@ -158,5 +166,142 @@ public class SeccionCuentaTests : MudBunitContext
                 Assert.Equal("Reemplazar con lo de este dispositivo", cut.Find("[data-test=reemplazar-drive]").TextContent.Trim());
                 break;
         }
+    }
+
+    // ---- Inicio único: Calendar dentro de Cuenta y sincronización ----
+
+    [Fact]
+    public async Task Fuera_NoMuestraInterruptor()
+    {
+        await _sync.IniciarAsync();
+
+        var cut = Render<SeccionCuenta>();
+
+        Assert.Empty(cut.FindAll("[data-test=interruptor-calendar]"));
+    }
+
+    [Fact]
+    public async Task Dentro_MuestraInterruptorCalendarApagado()
+    {
+        await Activa();
+        await _google.IniciarAsync();
+
+        var cut = Render<SeccionCuenta>();
+
+        Assert.False(cut.Find("input[data-test=interruptor-calendar], [data-test=interruptor-calendar] input").HasAttribute("checked"));
+        Assert.Empty(cut.FindAll("[data-test^=calendario-]"));
+    }
+
+    [Fact]
+    public async Task Interruptor_Prender_MuestraCalendarios()
+    {
+        await Activa();
+        await _google.IniciarAsync();
+        var cut = Render<SeccionCuenta>();
+
+        cut.Find("input[data-test=interruptor-calendar], [data-test=interruptor-calendar] input").Change(true);
+
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("[data-test^=calendario-] input").Count));
+        Assert.True(_cfg.Actual.UsarCalendarGoogle);
+        Assert.True(cut.Find("[data-test='calendario-principal@x'] input").HasAttribute("checked"));
+    }
+
+    [Fact]
+    public async Task Interruptor_Apagar_OcultaCalendarios()
+    {
+        await Activa();
+        await _google.PrenderAsync();
+        var cut = Render<SeccionCuenta>();
+        Assert.NotEmpty(cut.FindAll("[data-test^=calendario-]"));
+
+        cut.Find("input[data-test=interruptor-calendar], [data-test=interruptor-calendar] input").Change(false);
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-test^=calendario-]")));
+        Assert.False(_cfg.Actual.UsarCalendarGoogle);
+    }
+
+    [Fact]
+    public async Task DestildarCalendario_LoSacaDeLaConfig()
+    {
+        await Activa();
+        await _google.PrenderAsync();
+        var cut = Render<SeccionCuenta>();
+
+        cut.Find("[data-test='calendario-principal@x'] input").Change(false);
+
+        cut.WaitForAssertion(() => Assert.Empty(_cfg.Actual.CalendariosGoogle));
+    }
+
+    [Fact]
+    public async Task FaltaPermiso_MuestraAvisoYBoton()
+    {
+        await _cfg.ActualizarAsync(c => c with { UsarCalendarGoogle = true });
+        await Activa();
+        _cliente.RespuestaToken = false;
+        await _google.IniciarAsync();
+
+        var cut = Render<SeccionCuenta>();
+
+        Assert.NotNull(cut.Find("[data-test=falta-permiso-calendar]"));
+        Assert.NotNull(cut.Find("[data-test=dar-permiso-calendar]"));
+        Assert.True(cut.Find("input[data-test=interruptor-calendar], [data-test=interruptor-calendar] input").HasAttribute("checked"));
+    }
+
+    [Fact]
+    public async Task ConPendientes_LoDice()
+    {
+        await Activa();
+        var repo = new RepositorioEnMemoria<Recordatorio>();
+        var svcR = new RecordatoriosService(repo, _cfg, _tiempo);
+        var google = new GoogleCalendarService(_cliente, new RepositorioEnMemoria<EventoExterno>(), _cfg, _tiempo,
+            new CalendarioAcordateSync(_cliente, repo, svcR, _cfg, _tiempo), _almacen);
+        await google.PrenderAsync();
+        _tiempo.Advance(TimeSpan.FromMinutes(1));
+        await svcR.CrearAsync(RecordatorioFactory.Crear(TipoRecordatorio.Importante, "Banco", _tiempo.GetLocalNow().DateTime));
+        _cliente.ErrorEscritura = new ErrorGoogle(null, "sin red");
+        await google.SincronizarAsync();
+
+        Assert.Equal(1, google.Pendientes);
+        Assert.Equal("1 cambio sin mandar todavía.", SeccionCuenta.TextoPendientes(google.Pendientes));
+    }
+
+    [Fact]
+    public async Task Salir_FrenaCalendarTambien()
+    {
+        await _cfg.ActualizarAsync(c => c with { UsarCalendarGoogle = true });
+        await Activa();
+        await _google.IniciarAsync();
+        var cut = Render<SeccionCuenta>();
+
+        cut.Find("[data-test=salir-cuenta]").Click();
+
+        cut.WaitForAssertion(() => Assert.Equal(EstadoGoogle.Desconectado, _google.Estado));
+        Assert.True(_cfg.Actual.UsarCalendarGoogle);
+    }
+
+    [Fact]
+    public async Task EntrarSinPermisoDeDrive_MuestraAviso()
+    {
+        await _sync.IniciarAsync();
+        _drive.ErrorToken = new ErrorDrive(403, "sin permiso de Drive");
+        var cut = Render<SeccionCuenta>();
+
+        cut.Find("[data-test=entrar-google]").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains("Acordate necesita permiso para guardar en tu Drive", cut.Find("[data-test=sin-permiso-drive]").TextContent));
+    }
+
+    [Fact]
+    public async Task Interruptor_PrenderCancelado_VuelveAApagado()
+    {
+        await Activa();
+        await _google.IniciarAsync();
+        _cliente.RespuestaToken = false;
+        var cut = Render<SeccionCuenta>();
+
+        cut.Find("input[data-test=interruptor-calendar], [data-test=interruptor-calendar] input").Change(true);
+
+        cut.WaitForAssertion(() => Assert.False(cut.Find("input[data-test=interruptor-calendar], [data-test=interruptor-calendar] input").HasAttribute("checked")));
+        Assert.False(_cfg.Actual.UsarCalendarGoogle);
     }
 }
