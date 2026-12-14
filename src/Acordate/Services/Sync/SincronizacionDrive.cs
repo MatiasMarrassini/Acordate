@@ -179,9 +179,8 @@ public sealed class SincronizacionDrive : IDisposable
     {
         _espera?.Dispose();
         await _borrados.ActualizarAsync(e => e with { Activa = false, ReemplazarRemoto = false });
-        // El permiso de Google es uno solo: con Calendar conectado en este dispositivo no se revoca (lo dejaría sin permiso).
-        if (!_cfg.Actual.GoogleConectado)
-            try { await _drive.RevocarAsync(); } catch (Exception) { /* sin red: el token vence solo */ }
+        // La sesión de Google es una sola (Drive y Calendar): salir es salir de todo en este dispositivo.
+        try { await _drive.RevocarAsync(); } catch (Exception) { /* sin red: el token vence solo */ }
         ArchivoDanado = false;
         CambiarEstado(EstadoDrive.Desactivada);
     }

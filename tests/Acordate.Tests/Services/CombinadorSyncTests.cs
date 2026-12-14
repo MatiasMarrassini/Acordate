@@ -159,6 +159,13 @@ public class CombinadorSyncTests
     }
 
     [Fact]
+    public void UsarCalendarGoogle_Viaja()
+    {
+        Assert.True(ConfigViajera.Extraer(new Configuracion { UsarCalendarGoogle = true }).UsarCalendarGoogle);
+        Assert.True(ConfigViajera.Aplicar(new Configuracion(), new Configuracion { UsarCalendarGoogle = true }).UsarCalendarGoogle);
+    }
+
+    [Fact]
     public void ConfigViajera_NoLlevaLoDelDispositivo()
     {
         var local = new Configuracion { GoogleConectado = true, SyncTokenAcordate = "tok", EventosGoogleABorrar = ["x"], Tema = Tema.Claro };

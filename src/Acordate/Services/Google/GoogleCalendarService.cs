@@ -46,11 +46,34 @@ public sealed class GoogleCalendarService(IClienteGoogle cliente, IRepositorio<E
         return (await cache.ObtenerTodosAsync()).Where(e => elegidos.Contains(e.CalendarioId)).ToList();
     }
 
+    /// <summary>La preferencia está prendida pero este dispositivo no tiene (o perdió) el permiso de Calendar.</summary>
+    public bool FaltaPermiso => Estado == EstadoGoogle.Reconectar;
+
+    private bool _escuchando;
+    private bool _usarAnterior;
+
+    /// <summary>
+    /// Al abrir la app (y cuando la preferencia llega por Drive): Calendar anda si hay sesión de Google
+    /// y la persona lo quiere usar. Nunca abre ventanas.
+    /// </summary>
     public async Task IniciarAsync()
     {
+        Escuchar();
         if (!cliente.Configurado) { Cambiar(EstadoGoogle.SinConfigurar); return; }
-        if (!cfg.Actual.GoogleConectado) { Cambiar(EstadoGoogle.Desconectado); return; }
 
+        if (!await SesionActivaAsync())
+        {
+            // Calendar sin sesión (antes del inicio único se podía): queda apagado hasta entrar con Google.
+            if (cfg.Actual.GoogleConectado) await cfg.ActualizarAsync(c => c with { GoogleConectado = false });
+            Cambiar(EstadoGoogle.Desconectado);
+            return;
+        }
+        // Quien ya tenía Calendar conectado antes del inicio único: la preferencia queda prendida para la cuenta.
+        if (cfg.Actual.GoogleConectado && !cfg.Actual.UsarCalendarGoogle)
+            await cfg.ActualizarAsync(c => c with { UsarCalendarGoogle = true });
+        if (!cfg.Actual.UsarCalendarGoogle) { Cambiar(EstadoGoogle.Desconectado); return; }
+
+        _generacion++;
         bool conToken;
         try
         {
@@ -66,8 +89,9 @@ public sealed class GoogleCalendarService(IClienteGoogle cliente, IRepositorio<E
 
         if (conToken)
         {
+            if (!cfg.Actual.GoogleConectado) await cfg.ActualizarAsync(c => c with { GoogleConectado = true });
             Cambiar(EstadoGoogle.Conectado);
-            await SincronizarAsync();
+            await SincronizarAsync(elegirPrincipalSiNoHay: true);
         }
         else
         {
@@ -75,8 +99,10 @@ public sealed class GoogleCalendarService(IClienteGoogle cliente, IRepositorio<E
         }
     }
 
-    public async Task ConectarAsync()
+    /// <summary>El interruptor en «prendido»: si falta el permiso de Calendar, lo pide con la ventana de Google.</summary>
+    public async Task PrenderAsync()
     {
+        Escuchar();
         if (!cliente.Configurado) return;
         var anterior = Estado;
         _generacion++;
@@ -90,28 +116,64 @@ public sealed class GoogleCalendarService(IClienteGoogle cliente, IRepositorio<E
             return;
         }
 
-        await cfg.ActualizarAsync(c => c with { GoogleConectado = true });
+        await cfg.ActualizarAsync(c => c with { GoogleConectado = true, UsarCalendarGoogle = true });
         Cambiar(EstadoGoogle.Conectado);
         await SincronizarAsync(elegirPrincipalSiNoHay: true);
     }
 
-    public Task ReconectarAsync() => ConectarAsync();
+    public Task ConectarAsync() => PrenderAsync();
+    public Task ReconectarAsync() => PrenderAsync();
 
-    public async Task DesconectarAsync()
+    /// <summary>El interruptor en «apagado»: vale para toda la cuenta. No revoca: la sesión sigue para Drive.</summary>
+    public async Task ApagarAsync()
+    {
+        await DetenerAsync();
+        await cfg.ActualizarAsync(c => c with { UsarCalendarGoogle = false });
+    }
+
+    public Task DesconectarAsync() => ApagarAsync();
+
+    /// <summary>«Salir» en este dispositivo: frena Calendar acá sin cambiar la preferencia de la cuenta.</summary>
+    public Task DetenerEnDispositivoAsync() => DetenerAsync();
+
+    private async Task DetenerAsync()
     {
         _generacion++;
-        // El permiso de Google es uno solo (Calendar y Drive): con Drive sincronizando no se revoca, solo se olvida Calendar.
-        var driveActivo = sync is not null && (await sync.LeerAsync()).Activa;
-        if (!driveActivo)
-            try { await cliente.RevocarAsync(); }
-        catch (Exception e) { Console.Error.WriteLine($"Acordate: no se pudo revocar el token de Google: {e.Message}"); }
-
+        Cambiar(EstadoGoogle.Desconectado);
         await cache.ReemplazarTodosAsync([]);
-        await cfg.ActualizarAsync(c => c with { GoogleConectado = false, CalendarioAcordateId = null, SyncTokenAcordate = null });
+        // El id del calendario «Acordate» viaja y se conserva: al volver a prender se usa el mismo.
+        await cfg.ActualizarAsync(c => c with { GoogleConectado = false, SyncTokenAcordate = null });
         UltimaSync = null;
         _ultimoIntento = null;
         MensajeError = null;
-        Cambiar(EstadoGoogle.Desconectado);
+        Cambio?.Invoke();
+    }
+
+    private async Task<bool> SesionActivaAsync() => sync is null || (await sync.LeerAsync()).Activa;
+
+    /// <summary>Si la preferencia cambia desde otro dispositivo (llega por Drive), Calendar arranca o frena solo.</summary>
+    private void Escuchar()
+    {
+        if (_escuchando) return;
+        _escuchando = true;
+        _usarAnterior = cfg.Actual.UsarCalendarGoogle;
+        cfg.Cambio += () => _ = AlCambiarConfigAsync();
+    }
+
+    private async Task AlCambiarConfigAsync()
+    {
+        var usar = cfg.Actual.UsarCalendarGoogle;
+        if (usar == _usarAnterior) return;
+        _usarAnterior = usar;
+        try
+        {
+            if (usar && Estado == EstadoGoogle.Desconectado) await IniciarAsync();
+            else if (!usar && Estado is not (EstadoGoogle.Desconectado or EstadoGoogle.SinConfigurar or EstadoGoogle.Conectando)) await DetenerAsync();
+        }
+        catch (Exception e)
+        {
+            Console.Error.WriteLine($"Acordate: no se pudo aplicar el cambio de Google Calendar: {e.Message}");
+        }
     }
 
     public async Task ElegirCalendarioAsync(string id, bool elegido)

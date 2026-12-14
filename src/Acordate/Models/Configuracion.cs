@@ -39,8 +39,10 @@ public sealed record Configuracion
     public IReadOnlyList<Etiqueta> Etiquetas { get; init; } = [];
     /// <summary>Calendarios de Google cuyos eventos se muestran (diseño §11.2).</summary>
     public IReadOnlyList<string> CalendariosGoogle { get; init; } = [];
-    /// <summary>Había sesión con Google: al abrir se intenta reconectar en silencio.</summary>
+    /// <summary>Calendar está andando en este dispositivo (no viaja). Antes del inicio único era «hay sesión con Google».</summary>
     public bool GoogleConectado { get; init; }
+    /// <summary>La persona quiere usar Google Calendar: viaja con la cuenta, así vale en todos sus dispositivos.</summary>
+    public bool UsarCalendarGoogle { get; init; }
 
     // ---- Fase 6b: el calendario «Acordate» ----
     /// <summary>Id del calendario propio en Google; null hasta la primera sincronización.</summary>

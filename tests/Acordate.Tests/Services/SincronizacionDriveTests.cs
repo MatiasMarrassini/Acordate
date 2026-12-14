@@ -388,14 +388,15 @@ public class SincronizacionDriveTests
     }
 
     [Fact]
-    public async Task Salir_ConCalendarConectado_NoRevocaElPermiso()
+    public async Task Salir_ConCalendarConectado_RevocaIgual()
     {
+        // La sesión de Google es una sola: salir es salir de todo.
         await _cfg.ActualizarAsync(c => c with { GoogleConectado = true });
         await Activa();
 
         await _sync.SalirAsync();
 
-        Assert.False(_drive.Revocado);
+        Assert.True(_drive.Revocado);
     }
 
     [Fact]
