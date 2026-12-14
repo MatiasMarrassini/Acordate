@@ -20,4 +20,6 @@ public sealed record EstadoSync
     public DateTime? UltimaSync { get; init; }
     /// <summary>Después de importar un backup: la próxima ronda sube lo local sin juntar.</summary>
     public bool ReemplazarRemoto { get; init; }
+    /// <summary>Los permisos de Google que se dieron en este dispositivo (no viajan).</summary>
+    public IReadOnlyList<string> PermisosGoogle { get; init; } = [];
 }

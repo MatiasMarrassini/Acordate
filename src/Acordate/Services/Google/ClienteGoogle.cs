@@ -3,57 +3,34 @@ using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Acordate.Models;
-using Microsoft.Extensions.Configuration;
-using Microsoft.JSInterop;
 
 namespace Acordate.Services.Google;
 
-/// <summary>Cliente real: token con Google Identity Services (JS) y la API REST de Calendar v3 con HttpClient.</summary>
-public sealed class ClienteGoogle(IJSRuntime js, HttpClient http, IConfiguration config, TimeProvider tiempo) : IClienteGoogle
+/// <summary>Cliente real: el token de la sesión única de Google y la API REST de Calendar v3 con HttpClient.</summary>
+public sealed class ClienteGoogle(SesionGoogle sesion, HttpClient http, TimeProvider tiempo) : IClienteGoogle
 {
     /// <summary>Leer todos los calendarios y gestionar solo el que crea la app (diseño §11.2).</summary>
     public const string Permisos = "https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.app.created";
     private const string Api = "https://www.googleapis.com/calendar/v3";
 
-    private Task<IJSObjectReference>? _modulo;
-    private string? _token;
 
-    private string? ClientId => config["Google:ClientId"] is { Length: > 0 } id ? id : null;
-
-    public bool Configurado => ClientId is not null;
-    public DateTime? TokenVenceEn { get; private set; }
-
-    private Task<IJSObjectReference> Modulo() =>
-        _modulo ??= js.InvokeAsync<IJSObjectReference>("import", "./js/acordate-google.js").AsTask();
-
-    /// <summary>Lo que devuelve pedirToken: el token, o Error = "red" si no se pudo llegar a Google.</summary>
-    private sealed record RespuestaToken(string? Token, int ExpiraEnSeg, string? Error);
+    public bool Configurado => sesion.Configurado;
+    public DateTime? TokenVenceEn => sesion.VenceEn;
 
     public async Task<bool> PedirTokenAsync(bool interactivo)
     {
-        if (ClientId is not { } clientId) return false;
         try
         {
-            var r = await (await Modulo()).InvokeAsync<RespuestaToken?>("pedirToken", clientId, Permisos, interactivo);
-            if (r?.Error == "red") throw new ErrorGoogle(null, "No se pudo cargar Google Identity Services");
-            if (r?.Token is null) return false;
-            _token = r.Token;
-            TokenVenceEn = tiempo.GetLocalNow().DateTime.AddSeconds(r.ExpiraEnSeg);
-            return true;
+            return await sesion.TokenAsync(Permisos, interactivo) is not null;
         }
-        catch (JSException e)
+        catch (ErrorSesionGoogle e)
         {
-            // Típicamente, el módulo o el script de Google no cargan (sin red): es un error de conexión, no un "volvé a entrar".
             throw new ErrorGoogle(null, e.Message);
         }
     }
 
-    public async Task RevocarAsync()
-    {
-        if (_token is { } t) await (await Modulo()).InvokeVoidAsync("revocar", t);
-        _token = null;
-        TokenVenceEn = null;
-    }
+    /// <summary>Revoca el permiso entero de Google (es uno solo para Drive y Calendar).</summary>
+    public Task RevocarAsync() => sesion.RevocarAsync();
 
     public async Task<IReadOnlyList<CalendarioGoogle>> CalendariosAsync() =>
         MapeoGoogle.Calendarios(await GetAsync($"{Api}/users/me/calendarList?minAccessRole=reader"));
@@ -123,7 +100,7 @@ public sealed class ClienteGoogle(IJSRuntime js, HttpClient http, IConfiguration
     private async Task<JsonElement> EnviarAsync(HttpMethod metodo, string url, JsonObject? cuerpo)
     {
         using var pedido = new HttpRequestMessage(metodo, url);
-        pedido.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _token);
+        pedido.Headers.Authorization = new AuthenticationHeaderValue("Bearer", sesion.TokenActual);
         if (cuerpo is not null) pedido.Content = new StringContent(cuerpo.ToJsonString(), System.Text.Encoding.UTF8, "application/json");
         HttpResponseMessage respuesta;
         try

@@ -27,6 +27,8 @@ builder.Services.AddMudServices();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IAlmacenSync, AlmacenSyncIndexedDb>();
 builder.Services.AddSingleton<Acordate.Services.Sync.RegistroBorrados>();
+builder.Services.AddSingleton<IPuertaGis, PuertaGis>();
+builder.Services.AddSingleton<SesionGoogle>();
 builder.Services.AddSingleton<Acordate.Services.Sync.IClienteDrive, Acordate.Services.Sync.ClienteDrive>();
 builder.Services.AddSingleton<Acordate.Services.Sync.SincronizacionDrive>();
 builder.Services.AddSingleton<Acordate.Services.Sync.ObservadorVisibilidad>();

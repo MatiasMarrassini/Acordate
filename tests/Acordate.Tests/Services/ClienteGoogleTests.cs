@@ -4,7 +4,9 @@ using Acordate.Models;
 using Acordate.Services.Google;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Time.Testing;
-using Microsoft.JSInterop;
+using Acordate.Services.Sync;
+using Acordate.Storage;
+using Acordate.Tests.Fakes;
 
 namespace Acordate.Tests.Services;
 
@@ -12,14 +14,16 @@ public class ClienteGoogleTests
 {
     private readonly FakeTimeProvider _tiempo = new(new DateTimeOffset(2026, 12, 9, 13, 0, 0, TimeSpan.Zero));
     private readonly ManejadorFalso _http = new();
-    private readonly JsFalso _js = new();
+    private readonly PuertaGisFalsa _gis = new();
     private readonly ClienteGoogle _cliente;
 
     public ClienteGoogleTests()
     {
         _tiempo.SetLocalTimeZone(TimeZoneInfo.FindSystemTimeZoneById("America/Argentina/Buenos_Aires"));
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Google:ClientId"] = "id.apps.googleusercontent.com" }).Build();
-        _cliente = new ClienteGoogle(_js, new HttpClient(_http), config, _tiempo);
+        var almacen = new AlmacenSyncEnMemoria();
+        var sesion = new SesionGoogle(_gis, config, new RegistroBorrados(almacen, _tiempo), almacen, _tiempo);
+        _cliente = new ClienteGoogle(sesion, new HttpClient(_http), _tiempo);
     }
 
     private static readonly CalendarioGoogle Feriados = new("es.ar#holiday@group.v.calendar.google.com", "Feriados", "#16a765", false);
@@ -72,15 +76,15 @@ public class ClienteGoogleTests
     [Fact]
     public async Task PedirToken_UsuarioCancela_DevuelveFalse()
     {
-        _js.RespuestaToken = "null";
+        _gis.Respuesta = null;
         Assert.False(await _cliente.PedirTokenAsync(interactivo: true));
     }
 
     [Fact]
     public async Task PedirToken_GoogleNoCarga_LanzaErrorGoogleSinStatus()
     {
-        _js.RespuestaToken = """{"error":"red"}""";
-        var e = await Assert.ThrowsAsync<ErrorGoogle>(() => _cliente.PedirTokenAsync(interactivo: false));
+        _gis.Respuesta = new(null, 0, "red", null);
+        var e = await Assert.ThrowsAsync<ErrorGoogle>(() => _cliente.PedirTokenAsync(interactivo: true));
         Assert.Null(e.Status);
     }
 
@@ -93,7 +97,7 @@ public class ClienteGoogleTests
     public async Task PedirToken_PideLosDosPermisos()
     {
         await _cliente.PedirTokenAsync(interactivo: true);
-        var permisos = (string)_js.ArgumentosToken![1]!;
+        var permisos = _gis.Pedidos[^1].Permisos;
         Assert.Contains("https://www.googleapis.com/auth/calendar.readonly", permisos);
         Assert.Contains("https://www.googleapis.com/auth/calendar.app.created", permisos);
     }
@@ -164,26 +168,4 @@ public class ClienteGoogleTests
         }
     }
 
-    /// <summary>IJSRuntime que devuelve un módulo cuyo pedirToken contesta el JSON configurado.</summary>
-    private sealed class JsFalso : IJSRuntime, IJSObjectReference
-    {
-        public string RespuestaToken { get; set; } = """{"token":"tok","expiraEnSeg":3600}""";
-        public object?[]? ArgumentosToken { get; private set; }
-
-        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args) => identifier switch
-        {
-            "import" => new((TValue)(object)this),
-            "pedirToken" => Token<TValue>(args),
-            _ => new(default(TValue)!),
-        };
-
-        private ValueTask<TValue> Token<TValue>(object?[]? args)
-        {
-            ArgumentosToken = args;
-            return new(JsonSerializer.Deserialize<TValue>(RespuestaToken, JsonSerializerOptions.Web)!);
-        }
-
-        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) => InvokeAsync<TValue>(identifier, args);
-        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
-    }
 }

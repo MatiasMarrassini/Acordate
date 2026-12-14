@@ -1,0 +1,104 @@
+using Acordate.Models;
+using Acordate.Services.Sync;
+using Acordate.Storage;
+using Microsoft.Extensions.Configuration;
+
+namespace Acordate.Services.Google;
+
+/// <summary>No se pudo llegar a Google (sin red o el script no cargó).</summary>
+public sealed class ErrorSesionGoogle(string mensaje) : Exception(mensaje);
+
+/// <summary>
+/// La única sesión de Google del dispositivo: un solo token para Drive y Calendar. Recuerda qué permisos se dieron,
+/// porque renovar en silencio pidiendo uno que no se dio falla (Google necesitaría un clic).
+/// </summary>
+public sealed class SesionGoogle(IPuertaGis gis, IConfiguration config, RegistroBorrados registro, IAlmacenSync almacen, TimeProvider tiempo)
+{
+    public const string Todos = ClienteDrive.Permiso + " " + ClienteGoogle.Permisos;
+    private static readonly TimeSpan Margen = TimeSpan.FromMinutes(2);
+
+    private HashSet<string>? _dados;
+
+    private string? ClientId => config["Google:ClientId"] is { Length: > 0 } id ? id : null;
+
+    public bool Configurado => ClientId is not null;
+    public string? TokenActual { get; private set; }
+    public DateTime? VenceEn { get; private set; }
+
+    private DateTime Ahora => tiempo.GetLocalNow().DateTime;
+
+    /// <summary>«Entrar con Google»: los tres permisos en una sola ventana. False si se canceló o no se dio Drive.</summary>
+    public async Task<bool> EntrarAsync()
+    {
+        if (!await PedirAsync(Todos, interactivo: true, sumar: false)) return false;
+        return await TieneAsync(ClienteDrive.Permiso);
+    }
+
+    /// <summary>Un token que sirve para <paramref name="permisos"/>, o null si no se dieron (o se canceló).</summary>
+    public async Task<string?> TokenAsync(string permisos, bool interactivo)
+    {
+        var pedidos = Separar(permisos);
+        var dados = await DadosAsync();
+        var todosDados = pedidos.IsSubsetOf(dados);
+
+        if (todosDados && TokenActual is not null && VenceEn > Ahora + Margen) return TokenActual;
+        if (!interactivo)
+        {
+            // En silencio solo se pide lo que ya se dio: pedir algo nuevo necesita la ventana.
+            if (!todosDados) return null;
+            if (!await PedirAsync(string.Join(' ', dados), interactivo: false, sumar: true)) return null;
+        }
+        else if (!await PedirAsync(permisos, interactivo: true, sumar: true))
+        {
+            return null;
+        }
+
+        return pedidos.IsSubsetOf(await DadosAsync()) ? TokenActual : null;
+    }
+
+    public async Task<bool> TieneAsync(string permisos) => Separar(permisos).IsSubsetOf(await DadosAsync());
+
+    /// <summary>Revoca el permiso entero y olvida los permisos dados («Salir»).</summary>
+    public async Task RevocarAsync()
+    {
+        if (TokenActual is { } t)
+            try { await gis.RevocarAsync(t); }
+            catch (Exception e) { Console.Error.WriteLine($"Acordate: no se pudo revocar el token de Google: {e.Message}"); }
+        TokenActual = null;
+        VenceEn = null;
+        await GuardarDadosAsync([]);
+    }
+
+    private async Task<bool> PedirAsync(string permisos, bool interactivo, bool sumar)
+    {
+        if (ClientId is not { } clientId) return false;
+        var r = await gis.PedirAsync(clientId, permisos, interactivo);
+        if (r?.Error == "red") throw new ErrorSesionGoogle("No se pudo cargar Google Identity Services");
+        if (r?.Token is null) return false;
+
+        TokenActual = r.Token;
+        VenceEn = Ahora.AddSeconds(r.ExpiraEnSeg);
+        var dados = Separar(r.Scope ?? permisos);
+        if (sumar) dados.UnionWith(await DadosAsync());
+        await GuardarDadosAsync(dados);
+        return true;
+    }
+
+    private async Task<HashSet<string>> DadosAsync()
+    {
+        if (_dados is not null) return _dados;
+        var e = await almacen.LeerAsync();
+        // Quien entró antes de la sesión única no tiene los permisos anotados: había dado Drive y Calendar.
+        _dados = e.PermisosGoogle.Count == 0 && e.Activa ? Separar(Todos) : [.. e.PermisosGoogle];
+        return _dados;
+    }
+
+    private async Task GuardarDadosAsync(HashSet<string> dados)
+    {
+        _dados = dados;
+        await registro.ActualizarAsync(e => e with { PermisosGoogle = [.. dados.Order()] });
+    }
+
+    private static HashSet<string> Separar(string permisos) =>
+        [.. permisos.Split(' ', StringSplitOptions.RemoveEmptyEntries)];
+}
