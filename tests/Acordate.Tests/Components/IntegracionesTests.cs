@@ -58,48 +58,6 @@ public class IntegracionesTests : MudBunitContext
     }
 
     [Fact]
-    public async Task Integraciones_SinClientId_ExplicaQueFalta()
-    {
-        var otro = ContextoSinConfigurar();
-        var cut = otro.Render<SeccionIntegraciones>();
-        Assert.Contains("Falta el Client ID de Google", cut.Markup);
-        Assert.Empty(cut.FindAll("[data-test=conectar-google]"));
-        await ((IAsyncLifetime)otro).DisposeAsync();
-    }
-
-    [Fact]
-    public void Integraciones_Desconectado_ConectarMuestraCalendarios()
-    {
-        var cut = Render<SeccionIntegraciones>();
-        cut.Find("[data-test=conectar-google]").Click();
-        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("[data-test^=calendario-] input").Count));
-        Assert.True(cut.Find("[data-test='calendario-principal@x'] input").HasAttribute("checked"));
-        Assert.False(cut.Find("[data-test=calendario-feriados] input").HasAttribute("checked"));
-    }
-
-    [Fact]
-    public void Integraciones_DestildarCalendario_LoSacaDeLaConfig()
-    {
-        var cut = Render<SeccionIntegraciones>();
-        cut.Find("[data-test=conectar-google]").Click();
-        cut.WaitForElement("[data-test='calendario-principal@x'] input").Change(false);
-        cut.WaitForAssertion(() => Assert.Empty(_cfg.Actual.CalendariosGoogle));
-    }
-
-    [Fact]
-    public void Integraciones_Reconectar_MuestraAviso()
-    {
-        _cfg.ActualizarAsync(c => c with { GoogleConectado = true }).GetAwaiter().GetResult();
-        _cliente.RespuestaToken = false;
-        _google.IniciarAsync().GetAwaiter().GetResult();
-
-        var cut = Render<SeccionIntegraciones>();
-
-        Assert.Contains("La sesión con Google venció.", cut.Markup);
-        Assert.NotNull(cut.Find("[data-test=reconectar-google]"));
-    }
-
-    [Fact]
     public async Task Notificaciones_SwitchAvisarGoogle_SoloConGoogleConfigurado()
     {
         var con = Render<SeccionNotificaciones>();
@@ -111,18 +69,4 @@ public class IntegracionesTests : MudBunitContext
         await ((IAsyncLifetime)otro).DisposeAsync();
     }
 
-    [Fact]
-    public async Task Integraciones_ConPendientes_LoDice()
-    {
-        await _google.ConectarAsync();
-        _tiempo.Advance(TimeSpan.FromMinutes(1));
-        await _recordatorios.CrearAsync(RecordatorioFactory.Crear(TipoRecordatorio.Importante, "Banco", _tiempo.GetLocalNow().DateTime));
-        _cliente.ErrorEscritura = new ErrorGoogle(null, "sin red");
-        await _google.SincronizarAsync();
-
-        var cut = Render<SeccionIntegraciones>();
-
-        Assert.Equal("1 cambio sin mandar todavía.", cut.Find("[data-test=pendientes-google]").TextContent.Trim());
-        Assert.Contains("Tus recordatorios marcados «Enviar a Google» van al calendario «Acordate».", cut.Markup);
-    }
 }

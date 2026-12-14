@@ -1,8 +1,11 @@
 @using Acordate.Services
 @using Acordate.Services.Sync
+@using Acordate.Services.Google
 @inherits SeccionBase
 @implements IDisposable
 @inject SincronizacionDrive Drive
+@inject GoogleCalendarService Google
+@inject CuentaGoogle Cuenta
 @inject BackupService Backup
 @inject TimeProvider Tiempo
 @inject IJSRuntime JS
@@ -83,16 +86,68 @@
                         <MudIcon Icon="@Icons.Material.Outlined.Sync" />
                         <span>Sincronizar ahora</span>
                     </button>
-                    <button type="button" class="opcion" data-test="salir-cuenta" @onclick="() => Drive.SalirAsync()">
+                    <button type="button" class="opcion" data-test="salir-cuenta" @onclick="() => Cuenta.SalirAsync()">
                         <MudIcon Icon="@Icons.Material.Outlined.Logout" />
                         <span>Salir</span>
                     </button>
                 </div>
                 <p class="ayuda">Salir deja de sincronizar este dispositivo. No borra nada, ni acá ni en Drive.</p>
+
+                <p class="etiqueta">Google Calendar</p>
+                <MudSwitch T="bool" Color="Color.Primary" data-test="interruptor-calendar" Label="Sincronizar con Google Calendar"
+                           Value="@Actual.UsarCalendarGoogle" Disabled="@(Google.Estado == EstadoGoogle.Conectando)"
+                           ValueChanged="AlternarCalendarAsync" />
+                <p class="ayuda">Vale para todos tus dispositivos.</p>
+                @if (Google.Estado == EstadoGoogle.Reconectar)
+                {
+                    <p class="mal" data-test="falta-permiso-calendar">Falta permiso para usar Google Calendar en este dispositivo.</p>
+                    <div>
+                        <button type="button" class="opcion" data-test="dar-permiso-calendar" @onclick="() => Google.PrenderAsync()">
+                            <MudIcon Icon="@Icons.Custom.Brands.Google" />
+                            <span>Dar permiso</span>
+                        </button>
+                    </div>
+                }
+                else if (Google.Estado is EstadoGoogle.Conectado or EstadoGoogle.Error)
+                {
+                    @if (Google.Estado == EstadoGoogle.Error)
+                    {
+                        <p class="mal" data-test="error-google">@Google.MensajeError</p>
+                    }
+                    <p class="ayuda">Tus recordatorios marcados «Enviar a Google» van al calendario «Acordate».</p>
+                    @if (Google.Pendientes > 0)
+                    {
+                        <p class="ayuda" data-test="pendientes-google">@TextoPendientes(Google.Pendientes)</p>
+                    }
+                    <p class="ayuda">Elegí qué calendarios querés ver. Sus eventos son de solo lectura.</p>
+                    <div class="calendarios">
+                        @foreach (var cal in Google.Calendarios)
+                        {
+                            var id = cal.Id;
+                            <label class="calendario" data-test="calendario-@id">
+                                <input type="checkbox" checked="@Actual.CalendariosGoogle.Contains(id)"
+                                       @onchange="e => Google.ElegirCalendarioAsync(id, e.Value is true)" />
+                                <span class="punto" style="background:@(cal.Color ?? "var(--ac-texto2)")"></span>
+                                <span>@cal.Nombre</span>
+                            </label>
+                        }
+                    </div>
+                    <p class="ayuda" data-test="ultima-sync">Última sincronización con Calendar: @TextoUltimaSyncCalendar</p>
+                    <div class="botones">
+                        <button type="button" class="opcion" data-test="sincronizar-google" @onclick="() => Google.SincronizarAsync()">
+                            <MudIcon Icon="@Icons.Material.Outlined.Sync" />
+                            <span>Sincronizar Calendar</span>
+                        </button>
+                    </div>
+                }
+                else
+                {
+                    <p class="ayuda">Prendelo para ver tus eventos de Google en el Inicio y el Calendario, y mandar tus recordatorios a un calendario «Acordate».</p>
+                }
                 break;
         }
     }
-    <p class="ayuda">Google Calendar se conecta aparte, en Integraciones, y en cada dispositivo. La clave de la IA tampoco viaja.</p>
+    <p class="ayuda">La clave de la IA no viaja: se queda en cada dispositivo.</p>
 </div>
 
 @code {
@@ -103,7 +158,16 @@
     {
         base.OnInitialized();
         Drive.Cambio += Refrescar;
+        Google.Cambio += Refrescar;
     }
+
+    public static string TextoPendientes(int n) => n == 1 ? "1 cambio sin mandar todavía." : $"{n} cambios sin mandar todavía.";
+
+    private string TextoUltimaSyncCalendar => Google.UltimaSync is { } u
+        ? PresentacionRecordatorio.TextoFecha(DateOnly.FromDateTime(u), TimeOnly.FromDateTime(u), DateOnly.FromDateTime(Tiempo.GetLocalNow().DateTime), doce: !Actual.Formato24h)
+        : "todavía no";
+
+    private Task AlternarCalendarAsync(bool prender) => prender ? Google.PrenderAsync() : Google.ApagarAsync();
 
     private bool EsProblema => Drive.Estado is EstadoDrive.Reconectar or EstadoDrive.Error or EstadoDrive.VersionNueva;
 
@@ -126,7 +190,7 @@
         _entrando = true;
         try
         {
-            var r = await Drive.EntrarAsync();
+            var r = await Cuenta.EntrarAsync();
             _pendiente = r is ResultadoEntrar.HayDatosParaJuntar or ResultadoEntrar.OtraCuenta ? r : null;
         }
         finally
@@ -138,7 +202,7 @@
     private async Task ConfirmarAsync(bool sumarLocal)
     {
         _pendiente = null;
-        await Drive.ConfirmarEntrarAsync(sumarLocal);
+        await Cuenta.ConfirmarEntrarAsync(sumarLocal);
     }
 
     private void Cancelar() => _pendiente = null;
@@ -156,6 +220,7 @@
     void IDisposable.Dispose()
     {
         Drive.Cambio -= Refrescar;
+        Google.Cambio -= Refrescar;
         Dispose();
     }
 }
