@@ -42,8 +42,13 @@ else if (_bienvenida is false)
 
         // La landing manda ?empezar=google|invitado: se usa y se saca de la dirección.
         var uri = new Uri(Nav.Uri);
-        var empezar = System.Web.HttpUtility.ParseQueryString(uri.Query)["empezar"];
-        if (empezar is not null) Nav.NavigateTo(Nav.GetUriWithQueryParameter("empezar", (string?)null), replace: true);
+        var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
+        var empezar = query["empezar"];
+        // El 404.html de GitHub Pages manda los links directos (…/app/notas) como ?ruta=notas.
+        var ruta = query["ruta"];
+        if (RutaInicial.Limpiar(ruta) is { } destino) Nav.NavigateTo(destino, replace: true);
+        else if (empezar is not null || ruta is not null)
+            Nav.NavigateTo(Nav.GetUriWithQueryParameters(new Dictionary<string, object?> { ["empezar"] = null, ["ruta"] = null }), replace: true);
         _paso = BienvenidaService.PasoDesde(empezar);
         _bienvenida = await Bienvenidas.DebeMostrarAsync();
     }

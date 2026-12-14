@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+// La raíz del sitio: /Acordate/ publicada, / en local.
+document.write('<base href="' + (location.pathname.indexOf("/Acordate/") === 0 ? "/Acordate/" : "/") + '">');
+</script>
+<title>No encontramos esa página · Acordate</title>
+<meta name="robots" content="noindex">
+<script>
+// GitHub Pages no conoce las rutas de la app (…/app/notas): las pasa a la app como ?ruta=.
+(function () {
+  var p = location.pathname, i = p.indexOf("/app/");
+  if (i >= 0) {
+    var resto = p.slice(i + 5) + location.search;
+    location.replace(p.slice(0, i + 5) + (resto ? "?ruta=" + encodeURIComponent(resto) : "") + location.hash);
+  }
+})();
+</script>
+
+<meta name="theme-color" content="#4c5fd5">
+<link rel="icon" type="image/svg+xml" href="icono.svg">
+<link rel="stylesheet" href="landing.css">
+</head>
+<body>
+<div class="fondo" aria-hidden="true"><div class="mancha m1"></div><div class="mancha m2"></div><div class="mancha m3"></div><div class="grilla"></div></div>
+<header>
+  <a class="marca" href="./"><svg viewBox="0 0 24 24" fill="none" stroke="#4c5fd5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2-3v-3a7 7 0 0 1 4-6"/><path d="M9 17v1a3 3 0 0 0 6 0v-1"/></svg>Acordate</a>
+  <nav><a href="./#funciones">Funciones</a><a href="privacidad.html">Privacidad</a><a class="boton chico" data-app href="app/">Abrir la app</a></nav>
+</header>
+<main class="legal">
+<h1>No encontramos esa página</h1>
+<p>La dirección que abriste no existe o se movió.</p>
+<p><a class="boton" id="inicio" href="./">Ir al inicio</a></p>
+</main>
+<footer><span>Hecho por Matías Marrassini · <a href="https://github.com/MatiasMarrassini/Acordate">Código en GitHub</a></span><span><a href="privacidad.html">Privacidad</a> · <a href="condiciones.html">Condiciones</a></span></footer>
+<script src="landing.js"></script>
+</body>
+</html>
