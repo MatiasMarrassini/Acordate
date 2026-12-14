@@ -53,8 +53,9 @@ else
 
     <p class="aviso" data-test="ia-aviso">
         En los planes gratuitos, el proveedor puede usar lo que le mandás para mejorar sus productos.
-        Conviene restringir la clave a la API y a las direcciones de la app (localhost y la de GitHub Pages).
-        La clave queda solo en este navegador y no va en el backup.
+        La clave queda solo en este navegador y no va en el backup, pero quien la consiga puede usarla a tu costo:
+        usá una cuenta sin facturación (con Gemini, el nivel gratuito no cobra nada) o ponele un límite de gasto
+        en la consola del proveedor.
     </p>
 
     <button type="button" class="opcion" data-test="ia-probar" disabled="@(_probando || string.IsNullOrWhiteSpace(_clave) || string.IsNullOrWhiteSpace(_modelo))"

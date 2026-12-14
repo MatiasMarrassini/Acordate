@@ -15,4 +15,4 @@ button:disabled { opacity: .6; cursor: default; }
 label { font-size: 13px; color: var(--ac-texto2); }
 input { width: 100%; box-sizing: border-box; margin-top: 6px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--ac-linea); background: transparent; color: var(--ac-texto); font: inherit; }
 input:focus { outline: none; border-color: var(--ac-hoy-texto); }
-.mal { color: #c9372c; font-size: 13px; margin: 10px 0 0; }
+.mal { color: var(--ac-error, #c9372c); font-size: 13px; margin: 10px 0 0; }

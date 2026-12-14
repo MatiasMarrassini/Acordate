@@ -12,7 +12,7 @@ label.etiqueta { display: block; margin-top: 20px; }
     margin: 20px 0 16px; padding: 10px 12px; border-radius: 10px; font-size: 13px;
     background: rgba(255, 170, 0, .12); color: var(--ac-texto);
 }
-.error { color: #c9372c; margin: 10px 0 0; font-size: 14px; }
+.error { color: var(--ac-error, #c9372c); margin: 10px 0 0; font-size: 14px; }
 .estado { color: var(--ac-texto); font-size: 14px; margin: 0 0 20px; }
 .usos { display: flex; flex-direction: column; gap: 4px; }
 .desconectar { margin-top: 24px; }
