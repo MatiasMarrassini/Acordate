@@ -164,12 +164,13 @@
                     try { await sync.BorrarArchivoRemotoAsync(); }
                     catch (Acordate.Services.Sync.ErrorDrive) { Snackbar.Add("No se pudo borrar tu copia en Drive. Probá de nuevo con conexión.", Severity.Error); return; }
                 }
-                await sync.SalirAsync();
+                if (Servicios.GetService<Acordate.Services.Google.CuentaGoogle>() is { } cuenta) await cuenta.SalirAsync();
+                else await sync.SalirAsync();
             }
             // Este dispositivo olvida la cuenta y los borrados anotados: al volver a entrar baja todo de Drive, sin borrar nada allá.
             if (Sync is { } olvidar) await olvidar.OlvidarDispositivoAsync();
             // Google y los avisos son opcionales (en las pruebas pueden no estar registrados).
-            if (Servicios.GetService<Acordate.Services.Google.GoogleCalendarService>() is { } google) await google.DesconectarAsync();
+            if (Servicios.GetService<Acordate.Services.Google.GoogleCalendarService>() is { } google) await google.DetenerEnDispositivoAsync();
             if (Servicios.GetService<NotificacionesService>() is { } avisos) await avisos.OlvidarPospuestosAsync();
             await Recordatorios.ReemplazarTodosAsync([]);
             await Notas.ReemplazarTodosAsync([]);
