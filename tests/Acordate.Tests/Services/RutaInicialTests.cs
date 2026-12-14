@@ -16,5 +16,10 @@ public class RutaInicialTests
     [InlineData("javascript:alert(1)", null)]
     [InlineData("\\\\evil.com", null)]
     [InlineData("/\\evil.com", null)]
+    [InlineData("\t//evil.com", null)]
+    [InlineData(" //evil.com", null)]
+    [InlineData("\n//evil.com", null)]
+    [InlineData("../../Otro/", null)]
+    [InlineData("notas/../../Otro", null)]
     public void Limpiar(string? ruta, string? esperada) => Assert.Equal(esperada, RutaInicial.Limpiar(ruta));
 }

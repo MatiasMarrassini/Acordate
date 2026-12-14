@@ -7,10 +7,13 @@ public static class RutaInicial
     public static string? Limpiar(string? ruta)
     {
         if (string.IsNullOrWhiteSpace(ruta)) return null;
+        // El navegador ignora tabulaciones, saltos de línea y espacios iniciales al armar una URL:
+        // «\t//otro.com» terminaría en otro sitio. Tampoco se acepta «\» ni subir de carpeta con «..».
+        if (ruta.Any(c => c <= ' ' || c == '\\') || ruta.Contains("..")) return null;
         var r = ruta.StartsWith('/') ? ruta[1..] : ruta;
-        if (r.Length == 0 || r[0] is '/' or '\\') return null;
+        if (r.Length == 0 || r[0] == '/') return null;
         var fin = r.IndexOfAny(['/', '?', '#']);
         var primera = fin < 0 ? r : r[..fin];
-        return primera.Contains(':') || primera.Contains('\\') ? null : r;
+        return primera.Contains(':') ? null : r;
     }
 }

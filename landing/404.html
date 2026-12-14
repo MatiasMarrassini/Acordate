@@ -12,10 +12,11 @@ document.write('<base href="' + (location.pathname.indexOf("/Acordate/") === 0 ?
 <script>
 // GitHub Pages no conoce las rutas de la app (…/app/notas): las pasa a la app como ?ruta=.
 (function () {
-  var p = location.pathname, i = p.indexOf("/app/");
-  if (i >= 0) {
-    var resto = p.slice(i + 5) + location.search;
-    location.replace(p.slice(0, i + 5) + (resto ? "?ruta=" + encodeURIComponent(resto) : "") + location.hash);
+  // Solo la carpeta app/ de la raíz del sitio, y una sola vez (si ya trae ?ruta=, no se reenvía: evita un bucle).
+  var p = location.pathname, raiz = p.indexOf("/Acordate/") === 0 ? "/Acordate/" : "/", app = raiz + "app/";
+  if (p.indexOf(app) === 0 && location.search.indexOf("ruta=") < 0) {
+    var resto = p.slice(app.length) + location.search;
+    location.replace(app + (resto ? "?ruta=" + encodeURIComponent(resto) : "") + location.hash);
   }
 })();
 </script>
