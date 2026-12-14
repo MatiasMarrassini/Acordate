@@ -65,6 +65,8 @@ public sealed class SincronizacionDrive : IDisposable
 
     public EstadoDrive Estado { get; private set; }
     public string? Cuenta { get; private set; }
+    /// <summary>El nombre de la cuenta de Google, la última vez que se leyó (no se guarda).</summary>
+    public string? NombreCuenta { get; private set; }
     public DateTime? UltimaSync { get; private set; }
     public string? MensajeError { get; private set; }
     /// <summary>El archivo de Drive no se pudo leer: no se sube nada encima hasta que el usuario elija reemplazarlo.</summary>
@@ -118,7 +120,9 @@ public sealed class SincronizacionDrive : IDisposable
         try
         {
             if (!await _drive.PedirTokenAsync(interactivo: true)) return ResultadoEntrar.Cancelado;
-            var cuenta = await _drive.CuentaAsync();
+            var datos = await _drive.CuentaAsync();
+            var cuenta = datos.Correo;
+            NombreCuenta = datos.Nombre;
             var e = await _almacen.LeerAsync();
             var hayLocal = (await _recordatorios.ObtenerTodosAsync()).Count > 0 || (await _notas.ObtenerTodosAsync()).Count > 0;
             _cuentaPendiente = cuenta;
@@ -173,7 +177,7 @@ public sealed class SincronizacionDrive : IDisposable
         {
             if (!await _drive.PedirTokenAsync(interactivo: true)) return;
             // En la ventana de Google se puede elegir otra cuenta: entonces no se sincroniza contra esa.
-            if (Cuenta is { } cuenta && await _drive.CuentaAsync() is var otra && otra != cuenta)
+            if (Cuenta is { } cuenta && (await _drive.CuentaAsync()).Correo is var otra && otra != cuenta)
             {
                 try { await _drive.RevocarAsync(); } catch (Exception) { /* sin red: el token vence solo */ }
                 MensajeError = $"Elegiste otra cuenta de Google ({otra}). Volvé a conectar con {cuenta}.";

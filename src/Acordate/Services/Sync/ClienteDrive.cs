@@ -41,10 +41,12 @@ public sealed class ClienteDrive(SesionGoogle sesion) : IClienteDrive
     /// <summary>Revoca el permiso entero de Google (es uno solo para Drive y Calendar).</summary>
     public Task RevocarAsync() => sesion.RevocarAsync();
 
-    public async Task<string> CuentaAsync()
+    public async Task<CuentaDrive> CuentaAsync()
     {
-        using var doc = JsonDocument.Parse(await TextoAsync(HttpMethod.Get, $"{Api}/about?fields=user(emailAddress)"));
-        return doc.RootElement.GetProperty("user").GetProperty("emailAddress").GetString() ?? "";
+        using var doc = JsonDocument.Parse(await TextoAsync(HttpMethod.Get, $"{Api}/about?fields=user(emailAddress,displayName)"));
+        var user = doc.RootElement.GetProperty("user");
+        var nombre = user.TryGetProperty("displayName", out var n) ? n.GetString() : null;
+        return new CuentaDrive(user.GetProperty("emailAddress").GetString() ?? "", nombre);
     }
 
     public async Task<(string? Id, string? Json, string? Version)> BajarAsync()

@@ -7,6 +7,9 @@ public sealed class ErrorDrive(int? status, string mensaje) : Exception(mensaje)
 }
 
 /// <summary>El archivo <c>acordate.json</c> en la carpeta privada de la app en Drive (<c>appDataFolder</c>).</summary>
+/// <summary>La cuenta de Google con la que se entró: correo y nombre (puede faltar).</summary>
+public sealed record CuentaDrive(string Correo, string? Nombre);
+
 public interface IClienteDrive
 {
     /// <summary>Hay Client ID configurado.</summary>
@@ -14,8 +17,8 @@ public interface IClienteDrive
     /// <summary>Con <paramref name="interactivo"/> = false no abre ventanas. Devuelve si quedó un token válido.</summary>
     Task<bool> PedirTokenAsync(bool interactivo);
     Task RevocarAsync();
-    /// <summary>El correo de la cuenta de Google.</summary>
-    Task<string> CuentaAsync();
+    /// <summary>La cuenta de Google: correo y nombre.</summary>
+    Task<CuentaDrive> CuentaAsync();
     /// <summary>El archivo y su versión; sin archivo, todo null.</summary>
     Task<(string? Id, string? Json, string? Version)> BajarAsync();
     /// <summary>
