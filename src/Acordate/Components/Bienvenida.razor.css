@@ -1,0 +1,18 @@
+.bienvenida { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+.tarjeta { width: 100%; max-width: 380px; background: var(--ac-card); color: var(--ac-texto); border-radius: 18px; padding: 28px; box-shadow: 0 30px 80px -30px rgba(20, 20, 80, .45); }
+.marca { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--ac-hoy-texto); }
+.marca svg { width: 24px; height: 24px; }
+h1 { font-size: 22px; margin: 16px 0 4px; }
+.ayuda { font-size: 13px; color: var(--ac-texto2); margin: 0 0 18px; }
+.centro { text-align: center; margin: 8px 0 0; }
+button { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; border-radius: 999px; padding: 11px 16px; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+button:disabled { opacity: .6; cursor: default; }
+.google { background: #fff; color: #1f1f1f; border: 1px solid #dadce0; }
+.google.destacado { box-shadow: 0 0 0 3px rgba(76, 95, 213, .35); }
+.google svg { width: 20px; height: 20px; }
+.invitado { background: transparent; color: var(--ac-texto); border: 1px solid var(--ac-linea); margin-top: 8px; }
+.separador { border-top: 1px solid var(--ac-linea); margin: 20px 0 16px; }
+label { font-size: 13px; color: var(--ac-texto2); }
+input { width: 100%; box-sizing: border-box; margin-top: 6px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--ac-linea); background: transparent; color: var(--ac-texto); font: inherit; }
+input:focus { outline: none; border-color: var(--ac-hoy-texto); }
+.mal { color: #c9372c; font-size: 13px; margin: 10px 0 0; }

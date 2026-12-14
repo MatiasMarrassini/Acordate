@@ -507,4 +507,15 @@ public class SincronizacionDriveTests
         Assert.Equal(subidasAntes, _drive.Json);
         Assert.True(_drive.Revocado);
     }
+
+    [Fact]
+    public async Task Entrar_GuardaElNombreDeLaCuenta()
+    {
+        await _sync.IniciarAsync();
+        _drive.Nombre = "Matías Marrassini";
+
+        await _sync.EntrarAsync();
+
+        Assert.Equal("Matías Marrassini", _sync.NombreCuenta);
+    }
 }

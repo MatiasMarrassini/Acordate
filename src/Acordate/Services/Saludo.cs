@@ -10,6 +10,10 @@ public static class Saludo
         ["enero", "febrero", "marzo", "abril", "mayo", "junio",
          "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 
+    /// <summary>El primer nombre de un nombre completo («Matías Ezequiel Marrassini» → «Matías»); vacío → null.</summary>
+    public static string? PrimerNombre(string? completo) =>
+        completo?.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault();
+
     /// <summary>05:00–12:59 "Buen día", 13:00–19:59 "Buenas tardes", el resto "Buenas noches".</summary>
     public static string Para(TimeOnly hora, string nombre)
     {

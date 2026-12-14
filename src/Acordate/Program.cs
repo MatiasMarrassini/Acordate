@@ -60,6 +60,7 @@ builder.Services.AddSingleton<IClienteGoogle, ClienteGoogle>();
 builder.Services.AddSingleton<CalendarioAcordateSync>();
 builder.Services.AddSingleton<GoogleCalendarService>();
 builder.Services.AddSingleton<CuentaGoogle>();
+builder.Services.AddSingleton<BienvenidaService>();
 builder.Services.AddSingleton<TareasPeriodicas>();
 
 var host = builder.Build();

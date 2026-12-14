@@ -4,8 +4,27 @@
     {
       "name": "acordate",
       "runtimeExecutable": "dotnet",
-      "runtimeArgs": ["run", "--project", "src/Acordate", "--launch-profile", "http", "--no-launch-browser"],
+      "runtimeArgs": [
+        "run",
+        "--project",
+        "src/Acordate",
+        "--launch-profile",
+        "http",
+        "--no-launch-browser"
+      ],
       "port": 5278
+    },
+    {
+      "name": "landing",
+      "runtimeExecutable": "C:/Users/marra/AppData/Local/Programs/Python/Python312/python.exe",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "5300",
+        "--directory",
+        "landing"
+      ],
+      "port": 5300
     }
   ]
 }

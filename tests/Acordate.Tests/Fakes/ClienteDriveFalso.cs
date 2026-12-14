@@ -33,7 +33,8 @@ public sealed class ClienteDriveFalso : IClienteDrive
         return Task.CompletedTask;
     }
 
-    public Task<string> CuentaAsync() => Task.FromResult(Cuenta);
+    public string? Nombre { get; set; }
+    public Task<CuentaDrive> CuentaAsync() => Task.FromResult(new CuentaDrive(Cuenta, Nombre));
 
     public async Task<(string? Id, string? Json, string? Version)> BajarAsync()
     {
