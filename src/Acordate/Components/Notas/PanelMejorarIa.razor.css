@@ -7,7 +7,7 @@ header { display: flex; justify-content: space-between; align-items: baseline; g
 .alcance { font-size: 12px; color: var(--ac-texto2); }
 .acciones { display: flex; flex-wrap: wrap; gap: 8px; }
 .estado { margin: 0 0 10px; font-size: 14px; color: var(--ac-texto2); }
-.error { margin: 0 0 10px; font-size: 14px; color: #c9372c; }
+.error { margin: 0 0 10px; font-size: 14px; color: var(--ac-error, #c9372c); }
 .resultado {
     white-space: pre-wrap; font-size: 14px; color: var(--ac-texto); margin-bottom: 10px;
     max-height: 240px; overflow: auto; padding: 8px 10px; border-radius: 8px; background: var(--ac-fondo-tarjeta, transparent);

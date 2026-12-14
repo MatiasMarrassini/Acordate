@@ -245,6 +245,9 @@ public class ConfiguracionPageTests : MudBunitContext
         Assert.NotNull(cut.Find("input[data-test=ia-modelo]"));
         Assert.NotNull(cut.Find("[data-test=ia-probar]"));
         Assert.Contains("planes gratuitos", cut.Find("[data-test=ia-aviso]").TextContent);
+        // Si alguien consigue la clave, la puede usar a tu costo: el aviso dice cómo evitar que cueste plata.
+        Assert.Contains("límite de gasto", cut.Find("[data-test=ia-aviso]").TextContent);
+        Assert.DoesNotContain("direcciones de la app", cut.Find("[data-test=ia-aviso]").TextContent);
         Assert.Empty(cut.FindAll("[data-test=ia-usos]"));
     }
 

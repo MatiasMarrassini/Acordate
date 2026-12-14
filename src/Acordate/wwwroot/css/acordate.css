@@ -39,6 +39,7 @@
 }
 
 .tema-oscuro {
+    --ac-error: #f87168;
     --ac-fondo: #1d2125;
     --ac-panel: #161a1d;
     --ac-card: #22272b;
@@ -130,7 +131,7 @@ html, body {
 .vista-previa { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 28px; margin-top: 10px; }
 .vista-previa .titulo { font-weight: 600; margin-right: 4px; }
 .vista-previa .chip { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: var(--ac-fondo-chip, rgba(127, 127, 127, .15)); color: var(--ac-texto2); }
-.vista-previa .chip.error { background: rgba(201, 55, 44, .15); color: #c9372c; }
+.vista-previa .chip.error { background: rgba(201, 55, 44, .15); color: var(--ac-error, #c9372c); }
 .vista-previa .ayuda { margin: 0; }
 
 /* ---- Búsqueda global (tanda A) ---- */
