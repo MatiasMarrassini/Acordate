@@ -90,11 +90,19 @@ Pedido de Matías: juntar detalles y funciones para elegir y hacerlos de una. Lo
 
 ## Al final
 
-- Probar Google con una cuenta real (Client ID + permiso `calendar.app.created`).
+- ~~Probar Google con una cuenta real~~ ✅ 2026-12-13: Drive y Calendar funcionan.
 - Pendientes del informe de diferencias: formato de hora, sincronizar después de guardar durante otra sincronización, click en la notificación de un evento de Google, qué hace «Borrar todo» con Google.
 - Fase 7: deploy a GitHub Pages y README con capturas.
 
-## Próximo: entrar con Google y guardar en Drive (punto 26)
+## Orden decidido (2026-12-14)
+
+1. **Un solo inicio de sesión con Google.** Un «Entrar con Google» pide Drive y Calendar juntos; en Cuenta y sincronización hay dos interruptores («Sincronizar mis datos con Drive», «Sincronizar con Google Calendar») que valen para toda la cuenta. Calendar sale de Integraciones.
+2. **Landing y bienvenida.** Una landing estática en la raíz del sitio (la app en `/app/`), una bienvenida chica dentro de la app (Google recomendado o invitado con nombre) y páginas de privacidad y condiciones. Google las exige para dejar el modo de prueba.
+3. **Publicar** en GitHub Pages y pedir la verificación a Google.
+4. **Botones de sugerencias y de bugs.**
+5. **Extensión para Edge** (abajo).
+
+## Hecho: entrar con Google y guardar en Drive (punto 26) ✅ probado con la cuenta real el 2026-12-13
 
 - Entrar con la cuenta de Google; los datos se guardan en la carpeta privada de la app en tu Drive.
 - Cada dispositivo sigue con su copia local y sincroniza al abrir, al volver a la app y unos segundos después de cada cambio.
