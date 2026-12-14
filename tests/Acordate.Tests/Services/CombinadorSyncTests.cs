@@ -166,6 +166,14 @@ public class CombinadorSyncTests
     }
 
     [Fact]
+    public void BienvenidaCompletada_NoViaja()
+    {
+        Assert.False(ConfigViajera.Extraer(new Configuracion { BienvenidaCompletada = true }).BienvenidaCompletada);
+        Assert.False(ConfigViajera.Aplicar(new Configuracion(), new Configuracion { BienvenidaCompletada = true }).BienvenidaCompletada);
+        Assert.True(ConfigViajera.Aplicar(new Configuracion { BienvenidaCompletada = true }, new Configuracion()).BienvenidaCompletada);
+    }
+
+    [Fact]
     public void ConfigViajera_NoLlevaLoDelDispositivo()
     {
         var local = new Configuracion { GoogleConectado = true, SyncTokenAcordate = "tok", EventosGoogleABorrar = ["x"], Tema = Tema.Claro };

@@ -45,6 +45,8 @@ public sealed record Configuracion
     public bool UsarCalendarGoogle { get; init; }
     /// <summary>Este dispositivo ya pasó por la migración al inicio único (no viaja: se hace una sola vez por dispositivo).</summary>
     public bool MigradoInicioUnico { get; init; }
+    /// <summary>La bienvenida ya se completó en este dispositivo (no viaja: «Borrar todo» la vuelve a mostrar).</summary>
+    public bool BienvenidaCompletada { get; init; }
 
     // ---- Fase 6b: el calendario «Acordate» ----
     /// <summary>Id del calendario propio en Google; null hasta la primera sincronización.</summary>

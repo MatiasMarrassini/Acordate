@@ -1,9 +1,11 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
 @implements IDisposable
 @using Acordate.Services
 @using Acordate.Theme
 @inject ConfiguracionService Cfg
 @inject TemaService Tema
+@inject BienvenidaService Bienvenidas
+@inject NavigationManager Nav
 
 <MudThemeProvider Theme="AcordateTheme.Tema" IsDarkMode="Tema.EsOscuro" />
 <MudPopoverProvider />
@@ -11,19 +13,45 @@
 <MudSnackbarProvider />
 <Acordate.Components.AtajosTeclado />
 
-<div class="app" style="@FondosApp.Estilo(Cfg.Actual, Tema.EsOscuro)">
-    <Sidebar />
-    <main class="contenido @(Cfg.Actual.BarraLateralFijada ? "con-barra-fijada" : "")">
-        <Acordate.Components.PanelAvisos />
-        @Body
-    </main>
-</div>
+@if (_bienvenida is true)
+{
+    <div class="app" style="@FondosApp.Estilo(Cfg.Actual, Tema.EsOscuro)">
+        <Acordate.Components.Bienvenida Paso="_paso" AlTerminar="TerminarBienvenida" />
+    </div>
+}
+else if (_bienvenida is false)
+{
+    <div class="app" style="@FondosApp.Estilo(Cfg.Actual, Tema.EsOscuro)">
+        <Sidebar />
+        <main class="contenido @(Cfg.Actual.BarraLateralFijada ? "con-barra-fijada" : "")">
+            <Acordate.Components.PanelAvisos />
+            @Body
+        </main>
+    </div>
+}
 
 @code {
-    protected override void OnInitialized()
+    // null mientras se averigua si es un dispositivo nuevo: no se dibuja nada para no mostrar la app un instante.
+    private bool? _bienvenida;
+    private PasoBienvenida _paso;
+
+    protected override async Task OnInitializedAsync()
     {
         Cfg.Cambio += AlCambiar;
         Tema.Cambio += AlCambiar;
+
+        // La landing manda ?empezar=google|invitado: se usa y se saca de la dirección.
+        var uri = new Uri(Nav.Uri);
+        var empezar = System.Web.HttpUtility.ParseQueryString(uri.Query)["empezar"];
+        if (empezar is not null) Nav.NavigateTo(Nav.GetUriWithQueryParameter("empezar", (string?)null), replace: true);
+        _paso = BienvenidaService.PasoDesde(empezar);
+        _bienvenida = await Bienvenidas.DebeMostrarAsync();
+    }
+
+    private void TerminarBienvenida()
+    {
+        _bienvenida = false;
+        Nav.NavigateTo("./");
     }
 
     private void AlCambiar() => InvokeAsync(StateHasChanged);

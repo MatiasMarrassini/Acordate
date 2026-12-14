@@ -11,6 +11,7 @@
 @inject IDialogService Dialogos
 @inject ISnackbar Snackbar
 @inject IServiceProvider Servicios
+@inject NavigationManager Nav
 
 <h2 class="seccion-titulo">Datos</h2>
 
@@ -177,6 +178,8 @@
             await Cfg.RestablecerAsync();
             await Ia.DesconectarAsync();
             Snackbar.Add("Se borraron todos los datos", Severity.Info);
+            // La app vuelve a arrancar como en un dispositivo nuevo, con la bienvenida.
+            Nav.NavigateTo("./", forceLoad: true);
         }
         catch (JSException)
         {

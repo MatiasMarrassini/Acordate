@@ -11,6 +11,7 @@ public static class ConfigViajera
         GoogleConectado = false,
         SyncTokenAcordate = null,
         MigradoInicioUnico = false,
+        BienvenidaCompletada = false,
         EventosGoogleABorrar = [],
     };
 
@@ -20,6 +21,7 @@ public static class ConfigViajera
         GoogleConectado = local.GoogleConectado,
         SyncTokenAcordate = local.SyncTokenAcordate,
         MigradoInicioUnico = local.MigradoInicioUnico,
+        BienvenidaCompletada = local.BienvenidaCompletada,
         EventosGoogleABorrar = local.EventosGoogleABorrar,
     };
 
