@@ -104,4 +104,19 @@ public class BienvenidaTests : MudBunitContext
 
         Assert.NotNull(cut.Find("[data-test=nombre-invitado] input, input[data-test=nombre-invitado]"));
     }
+
+    [Fact]
+    public void Google_ConNombreEnDrive_GanaElDeDrive()
+    {
+        _drive.Nombre = "Matías Marrassini";
+        _drive.PonerArchivo(SincronizacionDrive.Serializar(new ArchivoSync(ArchivoSync.VersionActual, [], [],
+            new Configuracion { NombreUsuario = "Mati", ModificadoEn = new DateTime(2026, 12, 1) }, [])));
+        var cut = Dibujar();
+
+        cut.Find("[data-test=entrar-google]").Click();
+
+        cut.WaitForAssertion(() => Assert.Equal(1, _terminadas));
+        Assert.Equal("Mati", _cfg.Actual.NombreUsuario);
+        Assert.True(_cfg.Actual.BienvenidaCompletada);
+    }
 }

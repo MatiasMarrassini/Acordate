@@ -4,6 +4,7 @@
 @inject BienvenidaService Svc
 @inject CuentaGoogle Cuenta
 @inject SincronizacionDrive Drive
+@inject ConfiguracionService Cfg
 
 <div class="bienvenida">
     <div class="tarjeta">
@@ -61,7 +62,8 @@
             switch (await Cuenta.EntrarAsync())
             {
                 case ResultadoEntrar.Listo:
-                    await Svc.CompletarAsync(Saludo.PrimerNombre(Drive.NombreCuenta));
+                    // Si Drive ya trajo un nombre (puesto en otro dispositivo), gana ese: el de Google solo completa si sigue vacío.
+                    await Svc.CompletarAsync(string.IsNullOrWhiteSpace(Cfg.Actual.NombreUsuario) ? Saludo.PrimerNombre(Drive.NombreCuenta) : null);
                     await AlTerminar.InvokeAsync();
                     return;
                 case ResultadoEntrar.SinPermisoDrive:
