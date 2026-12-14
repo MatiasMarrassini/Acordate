@@ -18,6 +18,12 @@ if ! grep -q '<base href="/" />' "$indice"; then
 fi
 sed -i "s#<base href=\"/\" />#<base href=\"$base\" />#" "$indice"
 
+# Política de seguridad de contenido: la app y cada página de la landing.
+python3 "$raiz/scripts/agregar-csp.py" "$indice" app
+for pagina in "$salida"/*.html; do
+  python3 "$raiz/scripts/agregar-csp.py" "$pagina" landing
+done
+
 # El modo sin conexión verifica cada archivo con su hash: el de index.html cambió, hay que actualizarlo
 # (si no, el service worker no se instala).
 activos="$salida/app/service-worker-assets.js"
