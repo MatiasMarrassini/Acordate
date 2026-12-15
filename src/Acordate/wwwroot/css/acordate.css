@@ -1,3 +1,12 @@
+/* Tanda F4: títulos en Plus Jakarta Sans, servida desde la app (sin pedir nada a Google Fonts). */
+@font-face {
+    font-family: "Plus Jakarta Sans";
+    src: url("../fonts/plus-jakarta-sans-latin.woff2") format("woff2");
+    font-weight: 200 800;
+    font-style: normal;
+    font-display: swap;
+}
+
 /* Acordate — variables de diseño (colores de docs/maqueta-inicio.html) */
 :root {
     --ac-fondo: #4c5fd5;
@@ -101,7 +110,8 @@ html, body {
 .titulo-pagina {
     color: #fff;
     font-size: 26px;
-    font-weight: 600;
+    font-weight: 800;
+    letter-spacing: -.015em;
     margin: 0 0 16px;
 }
 
@@ -208,3 +218,9 @@ html, body {
     .evento { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
     .celda.hoy .numero { font-weight: 700; text-decoration: underline; }
 }
+
+/* Tanda F4: la misma letra en todos los títulos. */
+h1, h2, h3, .titulo-pagina, .mud-typography-h5, .mud-typography-h6 {
+    font-family: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
+}
+h2, h3 { letter-spacing: -.01em; }
