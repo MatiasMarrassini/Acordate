@@ -53,3 +53,27 @@
     color: var(--ac-texto2);
 }
 .grupo-titulo:first-child { margin-top: 4px; }
+
+/* Celular: lista o sección, a lo ancho. */
+.config.celular {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.config.celular .categoria {
+    min-height: 48px;
+    font-size: 16px;
+}
+
+.volver {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin: -4px 0 8px -4px;
+    padding: 0 4px;
+    border: none;
+    background: none;
+    color: var(--mud-palette-primary);
+    font: inherit;
+    font-size: 16px;
+    cursor: pointer;
+}
