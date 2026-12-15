@@ -224,3 +224,89 @@ h1, h2, h3, .titulo-pagina, .mud-typography-h5, .mud-typography-h6 {
     font-family: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
 }
 h2, h3 { letter-spacing: -.01em; }
+
+/* Pantalla de carga (antes de que arranque la app): con los colores de Acordate y en castellano. */
+.carga {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    background: #4c5fd5;
+    color: #ffffff;
+    font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+}
+
+.carga-logo {
+    width: 56px;
+    height: 56px;
+}
+
+.carga-texto {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.carga-barra {
+    width: 160px;
+    height: 4px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, .3);
+    overflow: hidden;
+}
+
+.carga-avance {
+    height: 100%;
+    width: var(--blazor-load-percentage, 0%);
+    background: #ffffff;
+    transition: width .1s ease-out;
+}
+
+@media (prefers-color-scheme: dark) {
+    .carga {
+        background: #1d2125;
+        color: #b6c2cf;
+    }
+
+    .carga-avance {
+        background: #85b8ff;
+    }
+}
+
+/* Celular (mismo corte que Pantalla.AnchoCelular). */
+@media (max-width: 700px) {
+    /* Los diálogos ocupan toda la pantalla, con la botonera abajo y el contenido con scroll. */
+    .mud-dialog-container .mud-dialog {
+        width: 100vw;
+        max-width: 100vw;
+        height: 100dvh;
+        max-height: 100dvh;
+        margin: 0;
+        border-radius: 0;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .mud-dialog-container .mud-dialog .mud-dialog-content {
+        flex: 1 1 auto;
+        overflow-y: auto;
+    }
+
+    .mud-dialog-container .mud-dialog .mud-dialog-actions {
+        flex: 0 0 auto;
+        padding-bottom: calc(8px + env(safe-area-inset-bottom));
+    }
+
+    /* Con letra de menos de 16 px, Safari hace zoom al tocar un campo. */
+    input,
+    textarea,
+    select,
+    .ql-editor,
+    .mud-input > input,
+    .mud-input-slot {
+        font-size: 16px !important;
+    }
+}
