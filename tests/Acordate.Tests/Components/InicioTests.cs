@@ -164,19 +164,19 @@ public class InicioTests : MudBunitContext
     public void Inicio_SelectorCambiaLaVistaSinTocarLaConfiguracion()
     {
         var cut = Render<Acordate.Pages.Inicio>();
-        cut.WaitForAssertion(() => Assert.Equal(14, cut.FindAll(".celda").Count));
+        cut.WaitForAssertion(() => Assert.Equal(7, cut.FindAll(".cabecera-dia").Count));
 
         cut.Find("[data-test=ver-mes]").Click();
 
         Assert.Equal(31, cut.FindAll(".celda").Count);
         Assert.Equal("true", cut.Find("[data-test=ver-mes]").GetAttribute("aria-pressed"));
-        Assert.Equal(VistaInicio.DosSemanas, _cfg.Actual.VistaInicio);
+        Assert.Equal(VistaInicio.Semana, _cfg.Actual.VistaInicio);
     }
 
     [Fact]
     public void Inicio_ClickEnEvento_AbreElDetalle()
     {
-        var r = Guardar("Turno médico", new(2026, 12, 16));
+        var r = Guardar("Turno médico", new(2026, 12, 11));
         var cut = Render<Acordate.Pages.Inicio>();
 
         cut.WaitForElement($"[data-evento='{r.Id}']").Click();
@@ -189,10 +189,10 @@ public class InicioTests : MudBunitContext
     public async Task Inicio_AlCrearUnRecordatorio_AparecenSuChipYSuCardSinRecargar()
     {
         var cut = Render<Acordate.Pages.Inicio>();
-        cut.WaitForAssertion(() => Assert.Equal(14, cut.FindAll(".celda").Count));
+        cut.WaitForAssertion(() => Assert.Equal(7, cut.FindAll(".cabecera-dia").Count));
 
         var nuevo = RecordatorioFactory.Crear(TipoRecordatorio.Importante, "Turno dentista", Ahora);
-        nuevo.Fecha = new DateOnly(2026, 12, 15);
+        nuevo.Fecha = new DateOnly(2026, 12, 11);
         await cut.InvokeAsync(() => _svc.CrearAsync(nuevo));
 
         cut.WaitForAssertion(() =>
@@ -203,8 +203,10 @@ public class InicioTests : MudBunitContext
     }
 
     [Fact]
-    public void Inicio_VerMas_NavegaALaSemanaDeEseDia()
+    public async Task Inicio_VerMas_NavegaALaSemanaDeEseDia()
     {
+        // «+N más» es de la vista Mes.
+        await _cfg.ActualizarAsync(c => c with { VistaInicio = VistaInicio.Mes });
         for (var i = 0; i < 5; i++) Guardar($"Evento {i}", Hoy);
         var cut = Render<Acordate.Pages.Inicio>();
 
@@ -220,7 +222,7 @@ public class InicioTests : MudBunitContext
         var jueves = Guardar("Los jueves", null, TipoRecordatorio.Rutina, hora: new(9, 0),
                              rep: new Repeticion(FrecuenciaRepeticion.Semanal, [DayOfWeek.Thursday]));
         var cut = Render<Acordate.Pages.Inicio>();
-        cut.WaitForAssertion(() => Assert.Equal("2026-12-09", cut.Find(".celda.hoy").GetAttribute("data-dia")));
+        cut.WaitForAssertion(() => Assert.Equal("2026-12-09", cut.Find(".cabecera-dia.hoy").GetAttribute("data-dia")));
         Assert.Empty(cut.FindAll("[data-rutina-hoy]"));
 
         _tiempo.SetUtcNow(new DateTimeOffset(2026, 12, 10, 0, 1, 0, TimeSpan.Zero));
@@ -228,7 +230,7 @@ public class InicioTests : MudBunitContext
 
         cut.WaitForAssertion(() =>
         {
-            Assert.Equal("2026-12-10", cut.Find(".celda.hoy").GetAttribute("data-dia"));
+            Assert.Equal("2026-12-10", cut.Find(".cabecera-dia.hoy").GetAttribute("data-dia"));
             Assert.Single(cut.FindAll($"[data-rutina-hoy='{jueves.Id}']"));
         });
     }
@@ -237,7 +239,7 @@ public class InicioTests : MudBunitContext
     {
         var cut = Render<Acordate.Pages.Inicio>();
 
-        cut.Find("[data-dia='2026-12-11']").Click();
+        cut.Find(".franja[data-dia='2026-12-11'][data-franja='todo']").Click();
         _dialogos.WaitForElement("input[data-test=titulo]").Change("Turno dentista");
         _dialogos.Find("[data-test=guardar]").Click();
 
@@ -245,5 +247,41 @@ public class InicioTests : MudBunitContext
         var r = Assert.Single(await _repo.ObtenerTodosAsync());
         Assert.Equal("Turno dentista", r.Titulo);
         Assert.Equal(new DateOnly(2026, 12, 11), r.Fecha);
+    }
+
+    // ---- Tanda F3 ----
+
+    [Fact]
+    public async Task Inicio_Semana_TocarUnaHora_CreaEnEseDiaYHora()
+    {
+        var cut = Render<Acordate.Pages.Inicio>();
+
+        cut.Find(".franja[data-dia='2026-12-10'][data-franja='15']").Click();
+        _dialogos.WaitForElement("input[data-test=titulo]").Change("Clase de inglés");
+        _dialogos.Find("[data-test=guardar]").Click();
+
+        _dialogos.WaitForAssertion(() => Assert.Single(_repo.ObtenerTodosAsync().GetAwaiter().GetResult()));
+        var r = Assert.Single(await _repo.ObtenerTodosAsync());
+        Assert.Equal(new DateOnly(2026, 12, 10), r.Fecha);
+        Assert.Equal(new TimeOnly(15, 0), r.Hora);
+    }
+
+    [Fact]
+    public void Inicio_NoTieneLaVistaDeDosSemanas()
+    {
+        var cut = Render<Acordate.Pages.Inicio>();
+
+        Assert.Empty(cut.FindAll("[data-test=ver-dos-semanas]"));
+        Assert.NotNull(cut.Find("[data-test=ver-semana]"));
+    }
+
+    [Fact]
+    public async Task Inicio_ConfiguracionVieja_DosSemanas_MuestraLaSemana()
+    {
+        await _cfg.ActualizarAsync(c => c with { VistaInicio = VistaInicio.DosSemanas });
+
+        var cut = Render<Acordate.Pages.Inicio>();
+
+        cut.WaitForAssertion(() => Assert.Equal(7, cut.FindAll(".cabecera-dia").Count));
     }
 }

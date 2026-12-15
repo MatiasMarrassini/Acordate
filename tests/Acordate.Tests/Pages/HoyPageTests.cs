@@ -48,8 +48,10 @@ public class HoyPageTests : MudBunitContext
         var cut = Render<HoyPage>();
 
         cut.WaitForAssertion(() => Assert.Contains("Banco", cut.Find("[data-test=hoy-atrasados]").TextContent));
-        Assert.Contains("Dentista", cut.Find("[data-test=hoy-con-hora]").TextContent);
-        Assert.Contains("Cumple", cut.Find("[data-test=hoy-todo-el-dia]").TextContent);
+        // Tanda F3: el día dividido por horas, con «Todo el día» arriba.
+        Assert.Contains("Dentista", cut.Find(".franja[data-dia='2026-12-09'][data-franja='18']").TextContent);
+        Assert.Contains("Cumple", cut.Find(".franja[data-dia='2026-12-09'][data-franja='todo']").TextContent);
+        Assert.Single(cut.FindAll(".cabecera-dia"));
         Assert.DoesNotContain("Viaje", cut.Markup);
     }
 

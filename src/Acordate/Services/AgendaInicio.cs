@@ -17,9 +17,9 @@ public static class AgendaInicio
             return new RangoCalendario(primero, ultimo, DiasDesdeElPrimero(primero.DayOfWeek, primerDia));
         }
 
-        // 2 semanas: esta semana y la siguiente.
+        // Semana: esta semana. 2 semanas (configuraciones viejas y la pestaña Etiquetas): esta y la siguiente.
         var inicio = hoy.AddDays(-DiasDesdeElPrimero(hoy.DayOfWeek, primerDia));
-        return new RangoCalendario(inicio, inicio.AddDays(13), 0);
+        return new RangoCalendario(inicio, inicio.AddDays(vista == VistaInicio.Semana ? 6 : 13), 0);
     }
 
     public static IReadOnlyList<DayOfWeek> DiasDeLaSemana(DayOfWeek primerDia) =>

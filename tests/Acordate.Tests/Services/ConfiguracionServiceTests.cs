@@ -15,7 +15,7 @@ public class ConfiguracionServiceTests
         Assert.Equal(7, svc.Actual.DiasHastaArchivar);
         Assert.Equal(new TimeOnly(9, 0), svc.Actual.HoraAvisoTodoElDia);
         Assert.Equal(Tema.Sistema, svc.Actual.Tema);
-        Assert.Equal(VistaInicio.DosSemanas, svc.Actual.VistaInicio);
+        Assert.Equal(VistaInicio.Semana, svc.Actual.VistaInicio);
         Assert.False(svc.Actual.BarraLateralFijada);
         Assert.Equal("", svc.Actual.NombreUsuario);
     }

@@ -26,3 +26,14 @@ export function infoNavegador() {
 export function copiarTexto(texto) {
     return navigator.clipboard.writeText(texto);
 }
+
+// Calendario (tanda F3): avisa cuando el final de los meses se acerca a la vista, para cargar más.
+export function observarFinal(elemento, dotnet) {
+    if (!elemento || !("IntersectionObserver" in window)) return;
+    const o = new IntersectionObserver(entradas => {
+        if (!entradas.some(e => e.isIntersecting)) return;
+        o.disconnect();
+        dotnet.invokeMethodAsync("CargarMas").catch(() => { /* la página ya no está */ });
+    }, { rootMargin: "300px" });
+    o.observe(elemento);
+}

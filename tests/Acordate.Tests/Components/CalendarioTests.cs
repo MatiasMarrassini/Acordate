@@ -222,7 +222,7 @@ public class CalendarioTests : MudBunitContext
         var cut = Pagina();
 
         Assert.Equal("Diciembre 2026", Titulo(cut));
-        Assert.Equal(31, cut.FindAll(".celda").Count);
+        Assert.Equal(31, cut.FindAll("[data-test=mes-2026-12] .celda").Count);
     }
 
     [Fact]
@@ -265,7 +265,7 @@ public class CalendarioTests : MudBunitContext
 
         cut.Find("input[data-test=mostrar-rutinas], [data-test=mostrar-rutinas] input").Change(true);
 
-        cut.WaitForAssertion(() => Assert.Equal(31, cut.FindAll(".evento").Count));
+        cut.WaitForAssertion(() => Assert.Equal(31, cut.FindAll("[data-test=mes-2026-12] .evento").Count));
     }
 
     [Fact]
@@ -533,5 +533,50 @@ public class CalendarioTests : MudBunitContext
         cut.Find("[data-test=imprimir]").Click();
 
         Assert.Single(JSInterop.Invocations, i => i.Identifier == "print");
+    }
+
+    // ---- Tanda F3 ----
+
+    [Fact]
+    public void Semana_DeUnSoloDia()
+    {
+        var cut = Semana(p => p.Add(c => c.Dias, 1));
+
+        Assert.Equal("2026-12-07", Assert.Single(cut.FindAll(".cabecera-dia")).GetAttribute("data-dia"));
+        Assert.Empty(cut.FindAll(".franja[data-dia='2026-12-08']"));
+    }
+
+    [Fact]
+    public void Pagina_Mes_SigueConLosMesesSiguientes()
+    {
+        var cut = Pagina();
+
+        Assert.NotNull(cut.Find("[data-test=mes-2026-12]"));
+        Assert.NotNull(cut.Find("[data-test=mes-2027-01]"));
+        Assert.NotNull(cut.Find("[data-test=mes-2027-02]"));
+        Assert.Empty(cut.FindAll("[data-test=mes-2027-03]"));
+
+        cut.InvokeAsync(() => cut.Instance.CargarMas());
+
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-test=mes-2027-04]")));
+    }
+
+    [Fact]
+    public void Pagina_TocarElTitulo_ElegirUnMes_MuestraSoloEseMes()
+    {
+        var cut = Pagina();
+
+        cut.Find("[data-test=titulo]").Click();
+        cut.Find("[data-test=anio-siguiente]").Click();
+        cut.Find("[data-test=elegir-mes-3]").Click();
+
+        Assert.Equal("Marzo 2027", Titulo(cut));
+        Assert.Single(cut.FindAll("[data-test^=mes-20]"));
+        Assert.NotNull(cut.Find("[data-test=mes-2027-03]"));
+        Assert.Empty(cut.FindAll("[data-test=elegir-mes-3]"));   // el selector se cerró
+
+        cut.Find("[data-test=ver-continuo]").Click();
+
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-test=mes-2027-04]")));
     }
 }

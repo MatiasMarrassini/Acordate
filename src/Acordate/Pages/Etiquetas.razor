@@ -164,7 +164,8 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        _vista = Cfg.Actual.VistaInicio;
+        // Esta pestaña sigue con «2 semanas» y «Mes»: la semana con horas no entra junto a las secciones.
+        _vista = Cfg.Actual.VistaInicio == VistaInicio.Mes ? VistaInicio.Mes : VistaInicio.DosSemanas;
         Recordatorios.Cambio += Recargar;
         Notas.Cambio += Recargar;
         Tags.Cambio += Refrescar;

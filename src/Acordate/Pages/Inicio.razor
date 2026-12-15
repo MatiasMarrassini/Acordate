@@ -19,8 +19,8 @@
         <div class="fecha">@Saludo.FechaLarga(Hoy)</div>
     </div>
     <div class="selector" role="group" aria-label="Vista del calendario">
-        <button type="button" class="vb @(_vista == VistaInicio.DosSemanas ? "on" : "")" data-test="ver-dos-semanas"
-                aria-pressed="@(_vista == VistaInicio.DosSemanas ? "true" : "false")" @onclick="() => _vista = VistaInicio.DosSemanas">2 semanas</button>
+        <button type="button" class="vb @(_vista == VistaInicio.Semana ? "on" : "")" data-test="ver-semana"
+                aria-pressed="@(_vista == VistaInicio.Semana ? "true" : "false")" @onclick="() => _vista = VistaInicio.Semana">Semana</button>
         <button type="button" class="vb @(_vista == VistaInicio.Mes ? "on" : "")" data-test="ver-mes"
                 aria-pressed="@(_vista == VistaInicio.Mes ? "true" : "false")" @onclick="() => _vista = VistaInicio.Mes">Mes</button>
     </div>
@@ -29,9 +29,19 @@
 <Acordate.Components.AvisoGoogle />
 
 <section class="ac-panel calendario">
-    <GrillaMes Rango="AgendaInicio.Rango(_vista, Hoy, Cfg.Actual.PrimerDiaSemana)" Hoy="Hoy" PrimerDia="Cfg.Actual.PrimerDiaSemana" Recordatorios="_activos" AlAbrir="AbrirAsync"
-               AlCrear="CrearAsync" Externos="_externos" AlAbrirExterno="AbrirExternoAsync"
-               AlVerMas="@(dia => Nav.NavigateTo($"calendario?vista=semana&dia={dia:yyyy-MM-dd}"))" />
+    @if (_vista == VistaInicio.Mes)
+    {
+        <GrillaMes Rango="AgendaInicio.Rango(_vista, Hoy, Cfg.Actual.PrimerDiaSemana)" Hoy="Hoy" PrimerDia="Cfg.Actual.PrimerDiaSemana" Recordatorios="_activos" AlAbrir="AbrirAsync"
+                   AlCrear="CrearAsync" Externos="_externos" AlAbrirExterno="AbrirExternoAsync"
+                   AlVerMas="@(dia => Nav.NavigateTo($"calendario?vista=semana&dia={dia:yyyy-MM-dd}"))" />
+    }
+    else
+    {
+        @* Tanda F3: la semana dividida por horas; lo que no tiene hora va en la franja «Todo el día». *@
+        <VistaSemana Desde="AgendaInicio.Rango(VistaInicio.Semana, Hoy, Cfg.Actual.PrimerDiaSemana).Desde" Hoy="Hoy"
+                     Recordatorios="_activos" AlAbrir="AbrirAsync" Externos="_externos" AlAbrirExterno="AbrirExternoAsync"
+                     AlCrear="@(x => CrearEnHoraAsync(x.Dia, x.Hora))" AlMover="MoverEnSemanaAsync" />
+    }
 </section>
 
 <div class="paneles">
@@ -50,7 +60,7 @@
     protected override async Task OnInitializedAsync()
     {
         // La vista por defecto sale de Configuración; cambiarla acá no la guarda.
-        _vista = Cfg.Actual.VistaInicio;
+        _vista = Cfg.Actual.VistaInicio == VistaInicio.Mes ? VistaInicio.Mes : VistaInicio.Semana;
         Cfg.Cambio += Refrescar;
         // Cualquier cambio en los recordatorios (diálogo, tildar, archivado automático) recarga los datos.
         // "Hoy" se recalcula en cada render; el reloj de un minuto cubre el paso de la medianoche.
@@ -76,6 +86,12 @@
     private Task AbrirAsync(Guid id) => AbrirRecordatorio.EditarAsync(Dialogos, id);
 
     // Tocar un día vacío crea ahí, igual que en Calendario.
+    private Task CrearEnHoraAsync(DateOnly dia, TimeOnly? hora) =>
+        AbrirRecordatorio.NuevoAsync(Dialogos, TipoRecordatorio.Importante, dia, hora);
+
+    private Task MoverEnSemanaAsync((Guid Id, DateOnly Dia, int? Franja) m) =>
+        Svc.ReprogramarAsync(m.Id, m.Dia, AgendaCalendario.HoraAlSoltar(_activos.FirstOrDefault(r => r.Id == m.Id)?.Hora, m.Franja));
+
     private Task CrearAsync(DateOnly dia) => AbrirRecordatorio.NuevoAsync(Dialogos, TipoRecordatorio.Importante, dia);
 
     private void Refrescar() => InvokeAsync(StateHasChanged);
