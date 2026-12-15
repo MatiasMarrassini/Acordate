@@ -251,6 +251,8 @@
     [Parameter] public IReadOnlyList<Guid>? EtiquetasIniciales { get; set; }
     /// <summary>Tanda E4: un recordatorio nuevo que arranca con lo de la plantilla (la fecha, si viene, se mantiene).</summary>
     [Parameter] public Plantilla? PlantillaInicial { get; set; }
+    /// <summary>La columna del tablero donde nace (desde «+ Agregar» de esa columna).</summary>
+    [Parameter] public EstadoTablero? EstadoInicial { get; set; }
     [Inject] private IServiceProvider Servicios { get; set; } = default!;
 
     private static readonly (string Clave, string Texto)[] OpcionesRepeticion =
@@ -409,6 +411,7 @@
         if (HoraInicial is not null && HoraFinInicial is { } fin && fin > HoraInicial) _r.HoraFin = fin;
         if (RepeticionInicial is not null) _r.Repeticion = RepeticionInicial;
         if (ImportanciaInicial is { } importancia) _r.Importancia = importancia;
+        if (EstadoInicial is { } estado) _r.Estado = estado;
         // Las de la plantilla y las pedidas (el filtro de la página) se suman.
         if (EtiquetasIniciales is { } etiquetas) _r.Etiquetas = [.. _r.Etiquetas.Concat(etiquetas).Distinct()];
         _todoElDia = _r.Hora is null;
@@ -461,6 +464,7 @@
         nuevo.Fecha = _r.Fecha ?? nuevo.Fecha;
         nuevo.Hora = _r.Hora ?? nuevo.Hora;
         nuevo.HoraFin = _r.HoraFin;
+        nuevo.Estado = _r.Estado;
         _r = nuevo;
         _todoElDia = _r.Hora is null;
         _errorHora = _errorDias = _errorFin = false;

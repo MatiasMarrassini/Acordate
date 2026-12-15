@@ -8,4 +8,3 @@ h2 { margin: 0; font-size: 14px; font-weight: 600; color: var(--ac-texto); }
 .arrastrando { opacity: .5; }
 .agregar { display: flex; justify-content: flex-start; text-align: left; background: none; border: none; color: var(--ac-texto2); font: inherit; font-size: 14px; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
 .agregar:hover { background: var(--ac-linea); color: var(--ac-texto); }
-.alta { font: inherit; font-size: 14px; padding: 8px 10px; border-radius: 8px; border: 2px solid var(--ac-hoy-texto); background: var(--ac-card); color: var(--ac-texto); outline: none; }

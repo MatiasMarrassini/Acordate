@@ -1,9 +1,8 @@
 @using Acordate.Services
 @implements IDisposable
 @inject RecordatoriosService Svc
-@inject EtiquetasService Etiquetas
 @inject TimeProvider Tiempo
-@inject ISnackbar Snackbar
+@inject IDialogService Dialogos
 
 <div class="tablero">
     @foreach (var columna in Columnas)
@@ -31,15 +30,7 @@
                 }
             </div>
 
-            @if (_altaAbierta == columna)
-            {
-                <input class="alta" data-test="alta-@columna" placeholder="Título de la tarjeta" autofocus
-                       @bind="_textoAlta" @bind:event="oninput" @onkeydown="e => TeclaAltaAsync(e, columna)" />
-            }
-            else
-            {
-                <button class="agregar" data-test="agregar-@columna" @onclick="() => AbrirAlta(columna)">+ Agregar</button>
-            }
+            <button class="agregar" data-test="agregar-@columna" @onclick="() => AgregarAsync(columna)">+ Agregar</button>
         </section>
     }
 </div>
@@ -56,8 +47,6 @@
     private IReadOnlyList<Recordatorio> _cards = [];
     private Guid? _arrastrado;
     private EstadoTablero? _columnaBajoPuntero;
-    private EstadoTablero? _altaAbierta;
-    private string _textoAlta = "";
 
     private DateOnly Hoy => DateOnly.FromDateTime(Tiempo.GetLocalNow().DateTime);
 
@@ -102,37 +91,10 @@
         _columnaBajoPuntero = null;
     }
 
-    private void AbrirAlta(EstadoTablero columna)
-    {
-        _altaAbierta = columna;
-        _textoAlta = "";
-    }
-
-    private async Task TeclaAltaAsync(KeyboardEventArgs e, EstadoTablero columna)
-    {
-        if (e.Key == "Escape")
-        {
-            _altaAbierta = null;
-            return;
-        }
-        if (e.Key != "Enter") return;
-
-        if (string.IsNullOrWhiteSpace(_textoAlta))
-        {
-            _altaAbierta = null;
-            return;
-        }
-
-        var carga = InterpreteRapido.Interpretar(_textoAlta, Hoy, TimeOnly.FromDateTime(Tiempo.GetLocalNow().DateTime));
-        if (carga.Titulo.Length == 0) return;
-        _textoAlta = "";
-        var etiquetas = await Etiquetas.ResolverAsync(carga.Etiquetas);
-        // Con un filtro puesto, la card nueva lleva esos tags: si no, desaparecería apenas creada.
-        etiquetas = [.. etiquetas.Union(Filtro.Ids)];
-        var nuevo = await Svc.CrearDesdeCargaAsync(carga, columna, etiquetas);
-        if (nuevo.Tipo == TipoRecordatorio.Rutina)
-            Snackbar.Add($"Se creó la rutina «{nuevo.Titulo}» (está en Rutinas)", Severity.Info);
-    }
+    // «+ Agregar» abre el diálogo completo, ya puesto en esa columna. Con un filtro puesto, lleva esos tags:
+    // si no, desaparecería apenas creado.
+    private Task AgregarAsync(EstadoTablero columna) =>
+        AbrirRecordatorio.NuevoAsync(Dialogos, TipoRecordatorio.General, etiquetas: Filtro.Ids.ToList(), estado: columna);
 
     public void Dispose() => Svc.Cambio -= AlCambiar;
 }

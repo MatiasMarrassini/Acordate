@@ -67,23 +67,6 @@ public class TableroTests : MudBunitContext
     }
 
     [Fact]
-    public async Task AltaRapida_EnterCreaLaCardEnEsaColumna()
-    {
-        var cut = Render<Tablero>();
-
-        cut.Find("[data-test=agregar-EnCurso]").Click();
-        var input = cut.Find("input[data-test=alta-EnCurso]");
-        input.Input("Llamar al banco");
-        input.KeyDown(new KeyboardEventArgs { Key = "Enter" });
-
-        var guardado = Assert.Single(await _repo.ObtenerTodosAsync());
-        Assert.Equal("Llamar al banco", guardado.Titulo);
-        Assert.Equal(EstadoTablero.EnCurso, guardado.Estado);
-        cut.WaitForAssertion(() => Assert.Equal(["Llamar al banco"], Titulos(cut, EstadoTablero.EnCurso)));
-        Assert.NotNull(cut.Find("input[data-test=alta-EnCurso]"));   // queda abierto para la siguiente
-    }
-
-    [Fact]
     public void SoltarSobreOtraCard_InsertaAntes()
     {
         Card("a", EstadoTablero.Pendiente, 0);
@@ -136,46 +119,53 @@ public class TableroTests : MudBunitContext
         Assert.Equal("Ayer", cut.Find(".chip-fecha.vencida").TextContent.Trim());
     }
 
-    [Fact]
-    public async Task Agregar_EntiendeFechaYHora()
+    private IRenderedComponent<MudBlazor.MudDialogProvider> Dialogos()
     {
-        var cut = Render<Tablero>();
-        cut.Find("[data-test=agregar-Pendiente]").Click();
-        var input = cut.Find("input[data-test=alta-Pendiente]");
-        input.Input("viernes 18 llamar al banco");
-        input.KeyDown(new KeyboardEventArgs { Key = "Enter" });
-
-        var r = Assert.Single(await _repo.ObtenerTodosAsync());
-        Assert.Equal(("Llamar al banco", EstadoTablero.Pendiente, (DateOnly?)new DateOnly(2026, 12, 11), (TimeOnly?)new TimeOnly(18, 0)),
-            (r.Titulo, r.Estado, r.Fecha, r.Hora));
+        Render<MudBlazor.MudPopoverProvider>();
+        return Render<MudBlazor.MudDialogProvider>();
     }
 
     [Fact]
-    public async Task Agregar_ConTag_LoAsigna()
+    public async Task Agregar_AbreElDialogoCompletoYCreaEnEsaColumna()
     {
+        var dialogos = Dialogos();
         var cut = Render<Tablero>();
-        cut.Find("[data-test=agregar-Pendiente]").Click();
-        var input = cut.Find("input[data-test=alta-Pendiente]");
-        input.Input("llamar al banco #casa");
-        input.KeyDown(new KeyboardEventArgs { Key = "Enter" });
 
-        var etiqueta = Assert.Single(_cfg.Actual.Etiquetas);
+        cut.Find("[data-test=agregar-EnCurso]").Click();
+        dialogos.WaitForElement("input[data-test=titulo]").Change("Llamar al banco");
+        dialogos.Find("[data-test=guardar]").Click();
+
+        dialogos.WaitForAssertion(() => Assert.Single(_repo.ObtenerTodosAsync().GetAwaiter().GetResult()));
         var r = Assert.Single(await _repo.ObtenerTodosAsync());
         Assert.Equal("Llamar al banco", r.Titulo);
-        Assert.Equal([etiqueta.Id], r.Etiquetas);
+        Assert.Equal(EstadoTablero.EnCurso, r.Estado);
+        Assert.Equal(TipoRecordatorio.General, r.Tipo);
     }
 
     [Fact]
-    public async Task Agregar_ConFiltro_LePoneElTag()
+    public async Task Agregar_ConFiltro_ElDialogoLlevaElTag()
     {
         var facu = await Services.GetRequiredService<EtiquetasService>().ObtenerOCrearAsync("Facultad");
+        var dialogos = Dialogos();
         var cut = Render<Tablero>(p => p.Add(x => x.Filtro, new FiltroTags([facu!.Id])));
-        cut.Find("[data-test=agregar-Pendiente]").Click();
-        var input = cut.Find("input[data-test=alta-Pendiente]");
-        input.Input("leer apunte");
-        input.KeyDown(new KeyboardEventArgs { Key = "Enter" });
 
+        cut.Find("[data-test=agregar-Pendiente]").Click();
+        dialogos.WaitForElement("input[data-test=titulo]").Change("Leer apunte");
+        dialogos.Find("[data-test=guardar]").Click();
+
+        dialogos.WaitForAssertion(() => Assert.Single(_repo.ObtenerTodosAsync().GetAwaiter().GetResult()));
         Assert.Equal([facu.Id], Assert.Single(await _repo.ObtenerTodosAsync()).Etiquetas);
-        cut.WaitForAssertion(() => Assert.Contains("Leer apunte", cut.Markup));
+    }
+
+    [Fact]
+    public void CardVencida_EnFinalizado_NoSeMarcaEnRojo()
+    {
+        var r = Card("Pagar la luz", EstadoTablero.Finalizado, 0, TipoRecordatorio.Importante);
+        r.Fecha = new DateOnly(2026, 12, 8);
+
+        var cut = Render<Tablero>();
+
+        Assert.Equal("Ayer", cut.Find($"[data-columna={EstadoTablero.Finalizado}] .chip-fecha").TextContent.Trim());
+        Assert.Empty(cut.FindAll(".chip-fecha.vencida"));
     }
 }

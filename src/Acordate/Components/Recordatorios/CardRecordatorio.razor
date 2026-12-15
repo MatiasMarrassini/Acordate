@@ -44,7 +44,9 @@
     [Parameter] public DateOnly Hoy { get; set; }
     [Parameter] public EventCallback AlClick { get; set; }
 
-    private bool Vencida => PresentacionRecordatorio.EstadoDe(Recordatorio.Fecha, Hoy) == EstadoFecha.HoyOVencida;
+    // Lo terminado ya no está vencido.
+    private bool Vencida => Recordatorio.Estado != EstadoTablero.Finalizado
+        && PresentacionRecordatorio.EstadoDe(Recordatorio.Fecha, Hoy) == EstadoFecha.HoyOVencida;
 
     private bool TieneMetadatos =>
         Recordatorio.Fecha is not null || Recordatorio.Notificar || Recordatorio.Historial.Count > 0 || Recordatorio.Repeticion is not null
