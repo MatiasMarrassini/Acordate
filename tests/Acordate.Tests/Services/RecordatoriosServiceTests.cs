@@ -515,4 +515,16 @@ public class RecordatoriosServiceTests
         await _svc.CrearDesdeCargaAsync(new CargaRapida("Reunión", TipoRecordatorio.Importante, new DateOnly(2026, 12, 10), new TimeOnly(18, 0), null, null) { HoraFin = new TimeOnly(20, 0) });
         Assert.Equal(new TimeOnly(20, 0), Assert.Single(await _repo.ObtenerTodosAsync()).HoraFin);
     }
+
+    [Fact]
+    public async Task Crear_EnFinalizado_GuardaFinalizadoEn()
+    {
+        // Desde «+ Agregar» de la columna Finalizado: si no, nunca pasaría solo al Archivo.
+        var r = RecordatorioFactory.Crear(TipoRecordatorio.General, "Ya hecho", Ahora);
+        r.Estado = EstadoTablero.Finalizado;
+
+        await _svc.CrearAsync(r);
+
+        Assert.Equal(Ahora, (await _repo.ObtenerAsync(r.Id))!.FinalizadoEn);
+    }
 }

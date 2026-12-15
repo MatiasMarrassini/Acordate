@@ -107,9 +107,15 @@ public sealed class SesionGoogle(IPuertaGis gis, IConfiguration config, Registro
         if (!_escuchando)
         {
             _escuchando = true;
-            gis.Renovado += r => _ = AlRenovarAsync(r);
+            gis.Renovado += r => _ = AlRenovarSeguroAsync(r);
         }
         await gis.RenovarAlTocarAsync(clientId, string.Join(' ', dados.Order()), (await almacen.LeerAsync()).Cuenta);
+    }
+
+    private async Task AlRenovarSeguroAsync(RespuestaGis r)
+    {
+        try { await AlRenovarAsync(r); }
+        catch (Exception e) { Console.Error.WriteLine($"Acordate: no se pudo guardar el permiso renovado de Google: {e.Message}"); }
     }
 
     private async Task AlRenovarAsync(RespuestaGis r)
@@ -118,6 +124,8 @@ public sealed class SesionGoogle(IPuertaGis gis, IConfiguration config, Registro
         await _pedido.WaitAsync();
         try
         {
+            // Si mientras tanto se tocó «Salir», no se vuelve a entrar.
+            if ((await DadosAsync()).Count == 0) return;
             TokenActual = r.Token;
             VenceEn = Ahora.AddSeconds(r.ExpiraEnSeg);
             var dados = Separar(r.Scope ?? "");
@@ -128,7 +136,7 @@ public sealed class SesionGoogle(IPuertaGis gis, IConfiguration config, Registro
         {
             _pedido.Release();
         }
-        Renovada?.Invoke();
+        if (TokenActual == r.Token) Renovada?.Invoke();
     }
 
     public async Task<bool> TieneAsync(string permisos) => Separar(permisos).IsSubsetOf(await DadosAsync());
@@ -141,6 +149,8 @@ public sealed class SesionGoogle(IPuertaGis gis, IConfiguration config, Registro
             catch (Exception e) { Console.Error.WriteLine($"Acordate: no se pudo revocar el token de Google: {e.Message}"); }
         TokenActual = null;
         VenceEn = null;
+        _preparadaPara = null;
+        await gis.CancelarRenovacionAsync();
         await GuardarDadosAsync([]);
     }
 

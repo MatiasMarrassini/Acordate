@@ -18,6 +18,8 @@ public interface IPuertaGis
     /// y el navegador la bloquea si no hubo un clic. Al renovarse, avisa con <see cref="Renovado"/>.
     /// </summary>
     Task RenovarAlTocarAsync(string clientId, string permisos, string? hint);
+    /// <summary>«Salir»: lo preparado ya no se hace.</summary>
+    Task CancelarRenovacionAsync();
     event Action<RespuestaGis>? Renovado;
 }
 
@@ -55,6 +57,12 @@ public sealed class PuertaGis(IJSRuntime js) : IPuertaGis
             await (await Modulo()).InvokeVoidAsync("renovarAlTocar", clientId, permisos, hint, _yo);
         }
         catch (JSException e) { Console.Error.WriteLine($"Acordate: no se pudo preparar la renovación de Google: {e.Message}"); }
+    }
+
+    public async Task CancelarRenovacionAsync()
+    {
+        try { await (await Modulo()).InvokeVoidAsync("cancelarRenovacion"); }
+        catch (JSException e) { Console.Error.WriteLine($"Acordate: no se pudo cancelar la renovación de Google: {e.Message}"); }
     }
 
     [JSInvokable]

@@ -215,6 +215,27 @@ public class SesionGoogleTests
         Assert.Single(_gis.Pedidos);   // todavía sirve: no se pidió otro
     }
 
+    [Fact]
+    public async Task Salir_CancelaLaRenovacionYNoVuelveAEntrar()
+    {
+        await _almacen.GuardarAsync(new EstadoSync { Activa = true, PermisosGoogle = [Drive] });
+        await _sesion.TokenAsync(Drive, interactivo: false);
+        _tiempo.Advance(TimeSpan.FromMinutes(52));
+        await _sesion.TokenAsync(Drive, interactivo: false);   // queda preparada
+        var avisos = 0;
+        _sesion.Renovada += () => avisos++;
+
+        await _sesion.RevocarAsync();
+        Assert.Null(_gis.RenovacionPreparada);
+        // Si Google contesta igual (el clic fue en «Salir»), se ignora.
+        _gis.Tocar(new RespuestaGis("nuevo", 3600, null, Drive));
+        await Task.Delay(100);
+
+        Assert.Null(_sesion.TokenActual);
+        Assert.Equal(0, avisos);
+        Assert.Empty((await _almacen.LeerAsync()).PermisosGoogle);
+    }
+
     private static async Task WaitAsync(Func<bool> condicion)
     {
         for (var i = 0; i < 100 && !condicion(); i++) await Task.Delay(10);

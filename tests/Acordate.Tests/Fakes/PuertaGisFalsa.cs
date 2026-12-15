@@ -32,7 +32,13 @@ public sealed class PuertaGisFalsa : IPuertaGis
         return Task.CompletedTask;
     }
 
-    /// <summary>Simula el clic: Google devuelve un token nuevo.</summary>
+    public Task CancelarRenovacionAsync()
+    {
+        RenovacionPreparada = null;
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Simula el clic: Google devuelve un token nuevo (aunque la renovación se haya cancelado justo antes).</summary>
     public void Tocar(RespuestaGis respuesta)
     {
         RenovacionPreparada = null;
@@ -42,6 +48,7 @@ public sealed class PuertaGisFalsa : IPuertaGis
     public Task RevocarAsync(string token)
     {
         Revocados.Add(token);
+        RenovacionPreparada = null;
         return Task.CompletedTask;
     }
 }
