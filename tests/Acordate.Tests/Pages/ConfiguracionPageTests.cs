@@ -228,8 +228,14 @@ public class ConfiguracionPageTests : MudBunitContext
         var cut = Render<ConfiguracionPage>();
         cut.Find("[data-test=cat-ayuda]").Click();
 
+        // Arranca abriendo en Gmail (en una pestaña nueva); «Programa de correo» usa mailto.
+        Assert.StartsWith("https://mail.google.com/", cut.Find("a[data-test=ayuda-sugerencia]").GetAttribute("href"));
+        Assert.Equal("_blank", cut.Find("a[data-test=ayuda-sugerencia]").GetAttribute("target"));
+        Assert.Equal("true", cut.Find("[data-test=abrir-con-Gmail]").GetAttribute("aria-checked"));
+        cut.Find("[data-test=abrir-con-Programa]").Click();
         Assert.StartsWith("mailto:marrassinimatias+acordate-sugerencias@gmail.com", cut.Find("a[data-test=ayuda-sugerencia]").GetAttribute("href"));
         Assert.StartsWith("mailto:marrassinimatias+acordate-bugs@gmail.com", cut.Find("a[data-test=ayuda-problema]").GetAttribute("href"));
+        Assert.Null(cut.Find("a[data-test=ayuda-sugerencia]").GetAttribute("target"));
         foreach (var (test, pagina) in new[] { ("ayuda-privacidad", "privacidad.html"), ("ayuda-condiciones", "condiciones.html"), ("ayuda-creditos", "creditos.html") })
         {
             var a = cut.Find($"a[data-test={test}]");

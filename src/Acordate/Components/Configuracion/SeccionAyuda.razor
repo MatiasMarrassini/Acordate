@@ -3,11 +3,24 @@
 
 <h2 class="seccion-titulo">Ayuda y comentarios</h2>
 
-<p class="ayuda">¿Se te ocurrió algo o encontraste un problema? Se abre un mail listo para mandar; antes de enviarlo podés ver y cambiar todo lo que dice.</p>
+<p class="ayuda">¿Se te ocurrió algo o encontraste un problema? Se abre un mail listo para mandar; antes de enviarlo podés ver y cambiar todo lo que dice. Elegí dónde lo escribís: Gmail u Outlook en el navegador, o el programa de correo de tu compu.</p>
 
+<p class="etiqueta">Abrir con</p>
+<div class="abrir-con" role="radiogroup" aria-label="Abrir el mail con">
+    @foreach (var (con, texto) in Opciones)
+    {
+        var esta = con;
+        <button type="button" role="radio" class="opcion chico @(_con == esta ? "elegida" : "")" aria-checked="@(_con == esta ? "true" : "false")"
+                data-test="abrir-con-@esta" @onclick="() => _con = esta">@texto</button>
+    }
+</div>
+
+@* Gmail y Outlook se abren en una pestaña nueva; el programa de correo, con el mailto de siempre. *@
 <div class="botones">
-    <a class="opcion" data-test="ayuda-sugerencia" href="@Comentarios.EnlaceSugerencia()">Mandar una sugerencia</a>
-    <a class="opcion" data-test="ayuda-problema" href="@Comentarios.EnlaceProblema(_navegador, DateOnly.FromDateTime(DateTime.Now))">Reportar un problema</a>
+    <a class="opcion" data-test="ayuda-sugerencia" href="@Comentarios.EnlaceSugerencia(_con)"
+       target="@(EsWeb ? "_blank" : null)" rel="@(EsWeb ? "noopener" : null)">Mandar una sugerencia</a>
+    <a class="opcion" data-test="ayuda-problema" href="@Comentarios.EnlaceProblema(_navegador, DateOnly.FromDateTime(DateTime.Now), _con)"
+       target="@(EsWeb ? "_blank" : null)" rel="@(EsWeb ? "noopener" : null)">Reportar un problema</a>
 </div>
 
 <p class="etiqueta">Si no se abre tu correo, escribí a:</p>
@@ -32,6 +45,10 @@
 @code {
     private const string Sitio = "https://matiasmarrassini.github.io/Acordate/";
     private string? _navegador;
+    private CorreoCon _con = CorreoCon.Gmail;
+    private bool EsWeb => _con != CorreoCon.Programa;
+    private static readonly (CorreoCon Con, string Texto)[] Opciones =
+        [(CorreoCon.Gmail, "Gmail"), (CorreoCon.Outlook, "Outlook"), (CorreoCon.Programa, "Programa de correo")];
     private string? _copiado;
 
     protected override async Task OnAfterRenderAsync(bool primera)
