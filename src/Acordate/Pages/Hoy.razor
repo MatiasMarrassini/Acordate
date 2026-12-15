@@ -20,26 +20,15 @@
         <div class="ac-panel vacio">No tenés nada para hoy. 🎉</div>
     }
     @Seccion("Atrasado", "hoy-atrasados", a.Atrasados)
-    @Seccion("Con hora", "hoy-con-hora", a.ConHora)
-    @Seccion("Todo el día", "hoy-todo-el-dia", a.TodoElDia)
+    @* Tanda F3: el día dividido por horas, con «Todo el día» arriba; tocar una hora crea ahí. *@
+    <section class="ac-panel dia" data-test="hoy-dia">
+        <VistaSemana Desde="Dia" Dias="1" Hoy="Dia" Recordatorios="@(_activos.Where(r => !a.Atrasados.Any(x => x.Id == r.Id)).ToList())" AlAbrir="AbrirAsync"
+                     Externos="_externos" AlAbrirExterno="AbrirExternoAsync"
+                     AlCrear="@(x => CrearAsync(x.Dia, x.Hora))" AlMover="MoverAsync" />
+    </section>
     @if (a.Rutinas.Count > 0)
     {
         <PanelRutinaHoy Recordatorios="_activos" Hoy="Dia" AlAbrir="AbrirAsync" />
-    }
-    @if (externos.Count > 0)
-    {
-        <section class="seccion" data-test="hoy-google">
-            <h2>Google Calendar</h2>
-            @foreach (var e in externos)
-            {
-                var ev = e;
-                <button type="button" class="externo" @onclick="() => AbrirExternoAsync(ev)">
-                    <span class="punto" style="background:@(e.Color ?? "var(--ac-texto2)")"></span>
-                    <span>@(e.TodoElDia ? "Todo el día" : PresentacionRecordatorio.Hora(e.Inicio, PresentacionRecordatorio.Doce(Servicios)))</span>
-                    <span class="titulo">@e.Titulo</span>
-                </button>
-            }
-        </section>
     }
 </div>
 
@@ -82,6 +71,11 @@
     }
 
     private Task AbrirAsync(Guid id) => AbrirRecordatorio.EditarAsync(Dialogos, id);
+
+    private Task CrearAsync(DateOnly dia, TimeOnly? hora) => AbrirRecordatorio.NuevoAsync(Dialogos, TipoRecordatorio.Importante, dia, hora);
+
+    private Task MoverAsync((Guid Id, DateOnly Dia, int? Franja) m) =>
+        Svc.ReprogramarAsync(m.Id, m.Dia, AgendaCalendario.HoraAlSoltar(_activos.FirstOrDefault(r => r.Id == m.Id)?.Hora, m.Franja));
 
     private Task AbrirExternoAsync(EventoExterno e) =>
         AbrirEventoGoogle.MostrarAsync(Dialogos, e, Google?.Calendarios.FirstOrDefault(c => c.Id == e.CalendarioId)?.Nombre, Dia);

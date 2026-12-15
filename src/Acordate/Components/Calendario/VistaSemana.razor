@@ -2,9 +2,9 @@
 @using Acordate.Services
 
 <div class="contenedor">
-    <div class="grilla">
+    <div class="grilla" style="grid-template-columns: 56px repeat(@Dias, minmax(0, 1fr))">
         <div class="esquina"></div>
-        @for (var i = 0; i < 7; i++)
+        @for (var i = 0; i < Dias; i++)
         {
             var dia = Desde.AddDays(i);
             <div class="cabecera-dia @(dia == Hoy ? "hoy" : "")" data-dia="@dia.ToString("yyyy-MM-dd")">
@@ -16,7 +16,7 @@
         {
             var estaFranja = franja;
             <div class="etiqueta">@Etiqueta(franja)</div>
-            @for (var i = 0; i < 7; i++)
+            @for (var i = 0; i < Dias; i++)
             {
                 var dia = Desde.AddDays(i);
                 var eventos = _eventos.TryGetValue(dia, out var lista)
@@ -25,7 +25,7 @@
                 var externos = _externos.TryGetValue(dia, out var listaExt)
                     ? listaExt.Where(e => FranjaExterno(e, dia) == franja).ToList()
                     : [];
-                <div class="franja @(franja is null ? "todo-el-dia" : "") @(dia == Hoy ? "hoy" : "") @(AlCrear.HasDelegate ? "clickeable" : "") @(_sobre == (dia, franja) ? "destino" : "")"
+                <div class="franja @(franja is null ? "todo-el-dia" : "") @(dia == Hoy && Dias > 1 ? "hoy" : "") @(AlCrear.HasDelegate ? "clickeable" : "") @(_sobre == (dia, franja) ? "destino" : "")"
                      data-dia="@dia.ToString("yyyy-MM-dd")" data-franja="@(franja?.ToString() ?? "todo")"
                      @onclick="() => CrearAsync(dia, estaFranja)"
                      @ondragenter="() => { if (_arrastrado is not null) _sobre = (dia, estaFranja); }"
@@ -72,6 +72,8 @@
         [null, 0, .. Enumerable.Range(AgendaCalendario.PrimeraHora, 24 - AgendaCalendario.PrimeraHora).Select(h => (int?)h)];
 
     [Parameter] public DateOnly Desde { get; set; }
+    /// <summary>Cuántos días muestra desde Desde: 7 (semana) o 1 (la pestaña Hoy).</summary>
+    [Parameter] public int Dias { get; set; } = 7;
     [Parameter] public DateOnly Hoy { get; set; }
     [Parameter] public IReadOnlyList<Recordatorio> Recordatorios { get; set; } = [];
     [Parameter] public bool IncluirRutinas { get; set; }
@@ -89,8 +91,8 @@
 
     protected override void OnParametersSet()
     {
-        _eventos = AgendaInicio.EventosPorDia(Recordatorios, Desde, Desde.AddDays(6), IncluirRutinas);
-        _externos = AgendaInicio.ExternosPorDia(Externos, Desde, Desde.AddDays(6));
+        _eventos = AgendaInicio.EventosPorDia(Recordatorios, Desde, Desde.AddDays(Dias - 1), IncluirRutinas);
+        _externos = AgendaInicio.ExternosPorDia(Externos, Desde, Desde.AddDays(Dias - 1));
     }
 
     /// <summary>Un evento con hora va en su franja el primer día; los días siguientes (si cruza la medianoche), arriba.</summary>

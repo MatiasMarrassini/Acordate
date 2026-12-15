@@ -1,6 +1,15 @@
 @inherits SeccionBase
 
-<h2>Plantillas</h2>
+<h2>Recordatorios y plantillas</h2>
+
+<div class="archivo">
+    <MudNumericField T="int" Label="Días hasta archivar lo finalizado" Variant="Variant.Outlined"
+                     Value="@Actual.DiasHastaArchivar" data-test="dias-archivar"
+                     HelperText="Las cards finalizadas pasan solas al Archivo después de estos días."
+                     ValueChanged="CambiarDiasAsync" />
+</div>
+
+<h3>Plantillas</h3>
 <p class="ayuda">Recordatorios que repetís seguido, con su checklist y sus etiquetas. Se crean con «Guardar como plantilla» al ver un recordatorio, y se usan desde «Más opciones» en la carga rápida o desde «Desde plantilla» en Recordatorios.</p>
 
 @if (Actual.Plantillas.Count == 0)
@@ -28,6 +37,16 @@ else
 }
 
 @code {
+    private Task CambiarDiasAsync(int dias)
+    {
+        if (dias < 1)
+        {
+            StateHasChanged(); // vuelve a mostrar el valor guardado
+            return Task.CompletedTask;
+        }
+        return Cfg.ActualizarAsync(c => c with { DiasHastaArchivar = dias });
+    }
+
     // Al rechazar un nombre vacío, el campo vuelve a mostrar el guardado.
     private int _version;
 

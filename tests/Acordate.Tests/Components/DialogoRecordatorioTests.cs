@@ -716,4 +716,18 @@ public class DialogoRecordatorioTests : MudBunitContext
         Assert.True(await tarea);
         Assert.Equal(formato, Assert.Single(await _repo.ObtenerTodosAsync()).DescripcionFormato);
     }
+
+    [Fact]
+    public async Task Nuevo_ConImportanciaPedida_CambiarElTipoLaConserva()
+    {
+        // Tanda F2: la importancia que llega del filtro cuenta como elegida, aunque coincida con la del tipo.
+        // General arranca en Baja: el filtro pide Baja, y al pasar a Importante tiene que seguir en Baja.
+        _ = _provider.InvokeAsync(() => AbrirRecordatorio.NuevoAsync(Dialogos, TipoRecordatorio.General, importancia: Importancia.Baja));
+        _provider.WaitForElement("input[data-test=titulo]");
+
+        Click("tipo-Importante");
+
+        Assert.Equal("true", _provider.Find("[data-test=importancia-Baja]").GetAttribute("aria-checked"));
+        await Task.CompletedTask;
+    }
 }

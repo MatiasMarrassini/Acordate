@@ -83,4 +83,24 @@ public class CuentaGoogleTests
 
         Assert.Equal(EstadoGoogle.Conectado, _calendar.Estado);
     }
+
+    [Fact]
+    public async Task AlRenovarseLaSesion_DriveYCalendarVuelvenSolos()
+    {
+        await _cfg.ActualizarAsync(c => c with { UsarCalendarGoogle = true });
+        await _cuenta.EntrarAsync();
+        _drive.DaToken = false;
+        _google.RespuestaToken = false;
+        await _sync.SincronizarAsync();
+        await _calendar.IniciarAsync();
+        Assert.Equal(EstadoDrive.Reconectar, _sync.Estado);
+        Assert.Equal(EstadoGoogle.Reconectar, _calendar.Estado);
+        _drive.DaToken = true;
+        _google.RespuestaToken = true;
+
+        await _cuenta.AlRenovarseLaSesionAsync();
+
+        Assert.Equal(EstadoDrive.Sincronizada, _sync.Estado);
+        Assert.Equal(EstadoGoogle.Conectado, _calendar.Estado);
+    }
 }

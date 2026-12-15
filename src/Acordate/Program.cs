@@ -72,6 +72,9 @@ var google = host.Services.GetRequiredService<GoogleCalendarService>();
 host.Services.GetRequiredService<RecordatoriosService>().Cambio += google.SolicitarSincronizacion;
 _ = IniciarGoogleAsync(host.Services.GetRequiredService<Acordate.Services.Sync.SincronizacionDrive>(), google,
     host.Services.GetRequiredService<Acordate.Services.Sync.ObservadorVisibilidad>());
+// El permiso de Google se renueva con un clic cuando vence: lo que quedó en «Reconectar» vuelve solo.
+var cuentaGoogle = host.Services.GetRequiredService<CuentaGoogle>();
+host.Services.GetRequiredService<SesionGoogle>().Renovada += () => _ = RenovadaAsync(cuentaGoogle);
 host.Services.GetRequiredService<TareasPeriodicas>().Iniciar();
 await host.RunAsync();
 
@@ -85,4 +88,10 @@ static async Task IniciarGoogleAsync(Acordate.Services.Sync.SincronizacionDrive 
     catch (Exception e) { Console.Error.WriteLine($"Acordate: no se pudo escuchar la vuelta a la pestaña: {e.Message}"); }
     try { await google.IniciarAsync(); }
     catch (Exception e) { Console.Error.WriteLine($"Acordate: no se pudo iniciar Google: {e.Message}"); }
+}
+
+static async Task RenovadaAsync(CuentaGoogle cuenta)
+{
+    try { await cuenta.AlRenovarseLaSesionAsync(); }
+    catch (Exception e) { Console.Error.WriteLine($"Acordate: falló la vuelta de Google tras renovar: {e}"); }
 }

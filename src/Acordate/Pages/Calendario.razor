@@ -14,18 +14,43 @@
 <PageTitle>Calendario · Acordate</PageTitle>
 
 <header class="encabezado">
-    <h1 class="titulo-pagina" data-test="titulo">@AgendaCalendario.Titulo(_vista, _ancla, PrimerDia)</h1>
+    @* Tanda F3: tocar el título abre un selector para ir a un mes. *@
+    <div class="titulo-con-selector" @onkeydown="CerrarConEscape">
+        <h1 class="titulo-pagina">
+            <button type="button" class="titulo-boton" data-test="titulo" aria-haspopup="dialog" aria-expanded="@(_selector ? "true" : "false")"
+                    title="Ir a un mes" @ref="_botonTitulo" @onclick="AlternarSelector">@AgendaCalendario.Titulo(_vista, _ancla, PrimerDia)</button><span class="flechita" aria-hidden="true">▾</span>
+        </h1>
+        @if (_selector)
+        {
+            <div class="fondo-selector" @onclick="() => _selector = false"></div>
+            <div class="selector-mes" role="dialog" aria-label="Ir a un mes" data-test="selector-mes">
+                <div class="anio">
+                    <button type="button" class="vb" data-test="anio-anterior" aria-label="Año anterior" @onclick="() => _anioSelector--">‹</button>
+                    <span data-test="anio-elegido">@_anioSelector</span>
+                    <button type="button" class="vb" data-test="anio-siguiente" aria-label="Año siguiente" @onclick="() => _anioSelector++">›</button>
+                </div>
+                <div class="meses">
+                    @for (var m = 1; m <= 12; m++)
+                    {
+                        var mes = m;
+                        var actual = _vista == VistaCalendario.Mes && _ancla.Year == _anioSelector && _ancla.Month == mes;
+                        <button type="button" class="@(actual ? "on" : "")" data-test="elegir-mes-@mes" @onclick="() => ElegirMes(mes)">@MesesCortos[mes - 1]</button>
+                    }
+                </div>
+            </div>
+        }
+    </div>
     <div class="controles">
         <div class="navegacion">
             <button type="button" class="vb" data-test="anterior" aria-label="Anterior" @onclick="() => Mover(-1)">‹</button>
-            <button type="button" class="vb" data-test="hoy" @onclick="() => _ancla = Hoy">Hoy</button>
+            <button type="button" class="vb" data-test="hoy" @onclick="IrAHoy">Hoy</button>
             <button type="button" class="vb" data-test="siguiente" aria-label="Siguiente" @onclick="() => Mover(1)">›</button>
         </div>
         <div class="selector" role="group" aria-label="Vista del calendario">
             <button type="button" class="vb @(_vista == VistaCalendario.Mes ? "on" : "")" data-test="ver-mes"
-                    aria-pressed="@(_vista == VistaCalendario.Mes ? "true" : "false")" @onclick="() => _vista = VistaCalendario.Mes">Mes</button>
+                    aria-pressed="@(_vista == VistaCalendario.Mes ? "true" : "false")" @onclick="() => { _vista = VistaCalendario.Mes; _observando = false; }">Mes</button>
             <button type="button" class="vb @(_vista == VistaCalendario.Semana ? "on" : "")" data-test="ver-semana"
-                    aria-pressed="@(_vista == VistaCalendario.Semana ? "true" : "false")" @onclick="() => _vista = VistaCalendario.Semana">Semana</button>
+                    aria-pressed="@(_vista == VistaCalendario.Semana ? "true" : "false")" @onclick="() => { _vista = VistaCalendario.Semana; _unMes = false; }">Semana</button>
         </div>
         <MudSwitch T="bool" @bind-Value="_mostrarRutinas" Label="Mostrar rutinas" Color="Color.Primary" Class="interruptor" data-test="mostrar-rutinas" />
         @* Tanda E4, punto 25: imprime la vista actual; el CSS de impresión deja solo el calendario. *@
@@ -38,9 +63,30 @@
 <section class="ac-panel">
     @if (_vista == VistaCalendario.Mes)
     {
-        <GrillaMes Rango="AgendaCalendario.Rango(VistaCalendario.Mes, _ancla, PrimerDia)" Hoy="Hoy" PrimerDia="PrimerDia"
-                   Recordatorios="_activos" IncluirRutinas="_mostrarRutinas"
-                   AlAbrir="AbrirAsync" Externos="_externos" AlAbrirExterno="AbrirExternoAsync" AlCrear="@(dia => CrearAsync(dia, null))" AlMover="MoverEnMesAsync" AlVerMas="VerSemana" />
+        @* Tanda F3: los meses siguen al bajar; con un mes elegido en el selector, se ve solo ese. *@
+        var primero = new DateOnly(_ancla.Year, _ancla.Month, 1);
+        @for (var i = 0; i < (_unMes ? 1 : _meses); i++)
+        {
+            var mes = primero.AddMonths(i);
+            <div class="mes" data-test="mes-@mes.ToString("yyyy-MM")" @key="mes">
+                @if (i > 0)
+                {
+                    <h2 class="titulo-mes">@AgendaCalendario.Titulo(VistaCalendario.Mes, mes, PrimerDia)</h2>
+                }
+                <GrillaMes Rango="AgendaCalendario.Rango(VistaCalendario.Mes, mes, PrimerDia)" Hoy="Hoy" PrimerDia="PrimerDia"
+                           Recordatorios="_activos" IncluirRutinas="_mostrarRutinas"
+                           AlAbrir="AbrirAsync" Externos="_externos" AlAbrirExterno="AbrirExternoAsync" AlCrear="@(dia => CrearAsync(dia, null))" AlMover="MoverEnMesAsync" AlVerMas="VerSemana" Arrastre="_arrastre" />
+            </div>
+        }
+        @if (_unMes)
+        {
+            <button type="button" class="mas-meses" data-test="ver-continuo" @onclick="VerContinuo">Ver también los meses siguientes</button>
+        }
+        else if (_meses < MaximoMeses)
+        {
+            <div class="centinela" @ref="_centinela"></div>
+            <button type="button" class="mas-meses" data-test="mas-meses" @onclick="CargarMas">Ver más meses</button>
+        }
     }
     else
     {
@@ -59,6 +105,88 @@
 
     private VistaCalendario _vista = VistaCalendario.Mes;
     private DateOnly _ancla;
+
+    // Tanda F3: cuántos meses se ven seguidos, si se eligió uno solo y el selector de mes del título.
+    private const int MesesIniciales = 3, MaximoMeses = 36;
+    private static readonly string[] MesesCortos = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+    private int _meses = MesesIniciales;
+    private readonly ArrastreCalendario _arrastre = new();
+    private bool _unMes;
+    private bool _selector;
+    private int _anioSelector;
+    private ElementReference _centinela;
+    private IJSObjectReference? _modulo;
+    private DotNetObjectReference<Calendario>? _yo;
+    private bool _observando;
+
+    /// <summary>Suma meses al final (al llegar abajo, o con «Ver más meses»).</summary>
+    [JSInvokable]
+    public void CargarMas()
+    {
+        if (_vista != VistaCalendario.Mes || _unMes || _meses >= MaximoMeses) return;
+        _meses = Math.Min(MaximoMeses, _meses + MesesIniciales);
+        _observando = false;   // el centinela se vuelve a dibujar más abajo
+        StateHasChanged();
+    }
+
+    private void AlternarSelector()
+    {
+        _selector = !_selector;
+        _anioSelector = _ancla.Year;
+    }
+
+    private ElementReference _botonTitulo;
+    private bool _enfocarTitulo;
+
+    private void CerrarConEscape(KeyboardEventArgs e)
+    {
+        if (e.Key != "Escape" || !_selector) return;
+        _selector = false;
+        _enfocarTitulo = true;
+    }
+
+    private void ElegirMes(int mes)
+    {
+        _vista = VistaCalendario.Mes;
+        _ancla = new DateOnly(_anioSelector, mes, 1);
+        _unMes = true;
+        _selector = false;
+        _enfocarTitulo = true;   // el botón elegido desaparece: el foco vuelve al título
+    }
+
+    private void VerContinuo()
+    {
+        _unMes = false;
+        _meses = MesesIniciales;
+        _observando = false;
+    }
+
+    private void IrAHoy()
+    {
+        _ancla = Hoy;
+        VerContinuo();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_enfocarTitulo)
+        {
+            _enfocarTitulo = false;
+            try { await _botonTitulo.FocusAsync(); } catch (Exception) { /* sin el botón no pasa nada */ }
+        }
+        // Al llegar al final de los meses se cargan más (IntersectionObserver); el botón queda para el teclado.
+        if (_observando || _vista != VistaCalendario.Mes || _unMes || _meses >= MaximoMeses) return;
+        _observando = true;
+        try
+        {
+            _modulo ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/acordate-util.js");
+            _yo ??= DotNetObjectReference.Create(this);
+            if (_modulo is not null) await _modulo.InvokeVoidAsync("observarFinal", _centinela, _yo);
+        }
+        catch (JSException) { /* sin IntersectionObserver queda el botón */ }
+        catch (JSDisconnectedException) { }
+        catch (InvalidOperationException) { }
+    }
     private bool _mostrarRutinas;
     private IReadOnlyList<Recordatorio> _activos = [];
 
@@ -93,12 +221,18 @@
         _ancla = DateOnly.TryParseExact(Dia, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : Hoy;
     }
 
-    private void Mover(int pasos) => _ancla = AgendaCalendario.Mover(_vista, _ancla, pasos);
+    private void Mover(int pasos)
+    {
+        _ancla = AgendaCalendario.Mover(_vista, _ancla, pasos);
+        _meses = MesesIniciales;
+        _observando = false;
+    }
 
     private void VerSemana(DateOnly dia)
     {
         _vista = VistaCalendario.Semana;
         _ancla = dia;
+        _unMes = false;
     }
 
     private Task AbrirAsync(Guid id) => AbrirRecordatorio.EditarAsync(Dialogos, id);
@@ -128,6 +262,7 @@
 
     public void Dispose()
     {
+        _yo?.Dispose();
         Cfg.Cambio -= Refrescar;
         Svc.Cambio -= Recargar;
         Google.Cambio -= RecargarExternos;

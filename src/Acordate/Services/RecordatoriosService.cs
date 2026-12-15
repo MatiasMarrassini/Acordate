@@ -91,6 +91,8 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
     {
         if (nuevo.Hora is null) nuevo.HoraFin = null;
         if (nuevo.Tipo != TipoRecordatorio.Rutina) nuevo.Orden = await SiguienteOrdenAsync(nuevo.Estado);
+        // Creado directo en Finalizado: también pasa solo al Archivo después de los días configurados.
+        if (nuevo.Estado == EstadoTablero.Finalizado) nuevo.FinalizadoEn ??= Ahora;
         await GuardarYAvisarAsync(nuevo);
     }
 

@@ -6,7 +6,8 @@ namespace Acordate.Models;
 public enum Tema { Sistema, Claro, Oscuro }
 
 [JsonConverter(typeof(JsonStringEnumConverter<VistaInicio>))]
-public enum VistaInicio { DosSemanas, Mes }
+/// <summary>Vista del calendario del Inicio. DosSemanas queda por las configuraciones viejas: se muestra como Semana (tanda F3).</summary>
+public enum VistaInicio { DosSemanas, Mes, Semana }
 
 /// <summary>Preferencias del usuario (diseño §13). Los valores por defecto son los del diseño.</summary>
 public sealed record Configuracion
@@ -17,7 +18,7 @@ public sealed record Configuracion
     public int DiasHastaArchivar { get; init; } = 7;
     public TimeOnly HoraAvisoTodoElDia { get; init; } = new(9, 0);
     public Tema Tema { get; init; } = Tema.Sistema;
-    public VistaInicio VistaInicio { get; init; } = VistaInicio.DosSemanas;
+    public VistaInicio VistaInicio { get; init; } = VistaInicio.Semana;
     public bool BarraLateralFijada { get; init; }
     /// <summary>Claves de <c>NavItems</c> que no se muestran (tanda E2). Inicio no se puede ocultar.</summary>
     public IReadOnlyList<string> PestanasOcultas { get; init; } = [];

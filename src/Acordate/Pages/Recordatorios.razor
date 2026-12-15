@@ -19,7 +19,36 @@
     </div>
     @if (_vista != "archivo")
     {
-        <FiltroEtiquetas @bind-Valor="_filtro" />
+        <FiltroEtiquetas Valor="_filtro.Tags" ValorChanged="@(t => _filtro = _filtro with { Tags = t })" Titulo="Filtros"
+                         ActivosExtra="@(_filtro.Activos - (_filtro.Tags.Vacio ? 0 : 1))">
+            <Extras>
+                <p class="filtro-titulo">Importancia</p>
+                <div class="filtro-chips" role="group" aria-label="Importancia">
+                    @foreach (var imp in Enum.GetValues<Importancia>().Reverse())
+                    {
+                        var i = imp;
+                        var elegida = _filtro.Importancias.Contains(i);
+                        <button type="button" class="@(elegida ? "elegida" : "")" aria-pressed="@(elegida ? "true" : "false")" data-test="filtro-importancia-@i"
+                                @onclick="() => _filtro = _filtro.AlternarImportancia(i)">
+                            <span class="barra" style="background:@PresentacionRecordatorio.VariableColor(i)"></span>@PresentacionRecordatorio.TextoImportancia(i)
+                        </button>
+                    }
+                </div>
+                <p class="filtro-titulo">Fecha</p>
+                <div class="filtro-chips" role="radiogroup" aria-label="Fecha">
+                    @foreach (var (f, texto) in OpcionesFecha)
+                    {
+                        var fecha = f;
+                        <button type="button" role="radio" class="@(_filtro.Fecha == fecha ? "elegida" : "")" aria-checked="@(_filtro.Fecha == fecha ? "true" : "false")"
+                                data-test="filtro-fecha-@fecha" @onclick="() => _filtro = _filtro with { Fecha = fecha }">@texto</button>
+                    }
+                </div>
+                @if (_filtro.Activos > 0)
+                {
+                    <button type="button" class="filtro-limpiar" data-test="limpiar-filtros" @onclick="() => _filtro = FiltroRecordatorios.Ninguno">Quitar todos los filtros</button>
+                }
+            </Extras>
+        </FiltroEtiquetas>
     }
     @if (Cfg.Actual.Plantillas.Count > 0)
     {
@@ -46,10 +75,11 @@
 @switch (_vista)
 {
     case "tablero":
+        @* Tanda F2: el tablero y, debajo, las rutinas, en una sola vista. *@
         <Tablero AlAbrir="EditarAsync" Filtro="Filtro" />
-        break;
-    case "rutinas":
-        <ListaRutinas Filtro="Filtro" />
+        <div class="seccion-rutinas" data-test="seccion-rutinas" id="rutinas">
+            <ListaRutinas Filtro="Filtro" />
+        </div>
         break;
     default:
         <VistaArchivo BusquedaInicial="@Buscar" />
@@ -57,7 +87,9 @@
 }
 
 @code {
-    private static readonly (string Vista, string Texto)[] Vistas = [("tablero", "Tablero"), ("rutinas", "Rutinas"), ("archivo", "Archivo")];
+    private static readonly (string Vista, string Texto)[] Vistas = [("tablero", "Tablero y rutinas"), ("archivo", "Archivo")];
+    private static readonly (FiltroFecha Fecha, string Texto)[] OpcionesFecha =
+        [(FiltroFecha.Cualquiera, "Cualquiera"), (FiltroFecha.Vencidos, "Vencidos"), (FiltroFecha.SinFecha, "Sin fecha")];
 
     [SupplyParameterFromQuery] public Guid? Abrir { get; set; }
     [SupplyParameterFromQuery] public string? Vista { get; set; }
@@ -65,13 +97,13 @@
 
     private string _vista = "tablero";
 
-    // El filtro por tag no se guarda entre visitas.
-    private FiltroTags _filtro = FiltroTags.Ninguno;
-    private FiltroTags Filtro => _filtro.Aplicable(Etiquetas);
+    // Los filtros no se guardan entre visitas.
+    private FiltroRecordatorios _filtro = FiltroRecordatorios.Ninguno;
+    private FiltroRecordatorios Filtro => _filtro with { Tags = _filtro.Tags.Aplicable(Etiquetas) };
 
-    // Con un filtro puesto, lo nuevo lleva ese tag: si no, desaparecería apenas creado.
+    // Con un filtro puesto, lo nuevo lleva esos tags (y la importancia más alta elegida): si no, desaparecería apenas creado.
     private Task NuevoAsync() => AbrirRecordatorio.NuevoAsync(Dialogos, TipoRecordatorio.Importante,
-        etiquetas: Filtro.Vacio ? null : [.. Filtro.Ids]);
+        etiquetas: Filtro.Tags.Vacio ? null : [.. Filtro.Tags.Ids], importancia: Filtro.ImportanciaParaNuevo);
 
     private Task EditarAsync(Guid id) => AbrirRecordatorio.EditarAsync(Dialogos, id);
 
@@ -86,7 +118,7 @@
     {
         _plantillasAbiertas = false;
         return AbrirRecordatorio.NuevoAsync(Dialogos, p.Tipo, plantilla: p,
-            etiquetas: Filtro.Vacio ? null : [.. Filtro.Ids]);
+            etiquetas: Filtro.Tags.Vacio ? null : [.. Filtro.Tags.Ids], importancia: Filtro.ImportanciaParaNuevo);
     }
 
     private Guid? _abrirPendiente;
@@ -94,7 +126,9 @@
     // Viene de una notificación (?abrir={id}): se abre después de renderizar, cuando el proveedor de diálogos ya está listo.
     protected override void OnParametersSet()
     {
+        // ?vista=rutinas (enlaces viejos) muestra la vista combinada, donde están las rutinas.
         if (Vistas.Any(v => v.Vista == Vista)) _vista = Vista!;
+        else if (Vista == "rutinas") _vista = "tablero";
         if (Abrir is { } id) _abrirPendiente = id;
     }
 

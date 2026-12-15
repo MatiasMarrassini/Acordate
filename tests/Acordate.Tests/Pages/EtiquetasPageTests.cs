@@ -149,4 +149,18 @@ public class EtiquetasPageTests : MudBunitContext
 
         Assert.EndsWith($"etiquetas?id={urgente.Id}&modo=todas", Nav.Uri);
     }
+
+    [Fact]
+    public void EditarEtiquetas_SeHaceDesdeEstaPestana()
+    {
+        Tag("Facultad");
+        var cut = Render<EtiquetasPage>();
+        Assert.Empty(cut.FindAll("input[data-test=nombre-Facultad]"));
+
+        cut.Find("[data-test=editar-etiquetas]").Click();
+
+        Assert.NotNull(cut.Find("input[data-test=nombre-Facultad]"));
+        cut.Find("[data-test=editar-etiquetas]").Click();
+        Assert.Empty(cut.FindAll("input[data-test=nombre-Facultad]"));
+    }
 }

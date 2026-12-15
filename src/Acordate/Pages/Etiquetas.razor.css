@@ -48,3 +48,6 @@
 .vacio { color: var(--ac-texto2); }
 .seccion .vacio { color: rgba(255, 255, 255, .8); margin: 0; }
 .modo { margin: 0 0 12px; }
+
+.editar { margin-left: auto; }
+.edicion { margin-bottom: 16px; }

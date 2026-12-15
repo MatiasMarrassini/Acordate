@@ -27,6 +27,15 @@ public sealed class CuentaGoogle(SincronizacionDrive drive, GoogleCalendarServic
         if (drive.Estado != EstadoDrive.Reconectar && calendar.Estado == EstadoGoogle.Reconectar) await calendar.IniciarAsync();
     }
 
+    /// <summary>
+    /// El permiso de Google se renovó con un clic (venció mientras no había uno): lo que quedó esperando «Reconectar» vuelve solo.
+    /// </summary>
+    public async Task AlRenovarseLaSesionAsync()
+    {
+        if (drive.Estado == EstadoDrive.Reconectar) await drive.SincronizarAsync();
+        if (calendar.Estado == EstadoGoogle.Reconectar) await calendar.IniciarAsync();
+    }
+
     /// <summary>«Salir»: frena Calendar en este dispositivo y deja de sincronizar Drive. No borra nada.</summary>
     public async Task SalirAsync()
     {

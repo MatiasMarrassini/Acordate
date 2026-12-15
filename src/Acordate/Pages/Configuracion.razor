@@ -7,14 +7,18 @@
 
 <div class="config">
     <nav class="ac-panel categorias" aria-label="Categorías">
-        @foreach (var (clave, titulo, icono) in Categorias)
+        @foreach (var (grupo, categorias) in Grupos)
         {
-            <button type="button" data-test="cat-@clave"
-                    class="categoria @(clave == _actual ? "activa" : "")"
-                    @onclick="() => _actual = clave">
-                <MudIcon Icon="@icono" Size="Size.Small" />
-                <span>@titulo</span>
-            </button>
+            <p class="grupo-titulo">@grupo</p>
+            @foreach (var (clave, titulo, icono) in categorias)
+            {
+                <button type="button" data-test="cat-@clave"
+                        class="categoria @(clave == _actual ? "activa" : "")" aria-current="@(clave == _actual ? "page" : null)"
+                        @onclick="() => _actual = clave">
+                    <MudIcon Icon="@icono" Size="Size.Small" />
+                    <span>@titulo</span>
+                </button>
+            }
         }
     </nav>
 
@@ -25,7 +29,6 @@
             case "general": <SeccionGeneral />; break;
             case "pestanas": <SeccionPestanas />; break;
             case "diseno": <SeccionDiseno />; break;
-            case "etiquetas": <SeccionEtiquetas />; break;
             case "plantillas": <SeccionPlantillas />; break;
             case "notificaciones": <SeccionNotificaciones />; break;
             case "ia": <SeccionIa />; break;
@@ -37,18 +40,28 @@
 </div>
 
 @code {
-    private static readonly (string Clave, string Titulo, string Icono)[] Categorias =
+    // Tanda F4: las categorías, agrupadas por tema.
+    private static readonly (string Grupo, (string Clave, string Titulo, string Icono)[] Categorias)[] Grupos =
     [
-        ("cuenta", "Cuenta y sincronización", Icons.Material.Outlined.Sync),
-        ("general", "General", Icons.Material.Outlined.Tune),
-        ("pestanas", "Pestañas", Icons.Material.Outlined.Tab),
-        ("diseno", "Diseño", Icons.Material.Outlined.Palette),
-        ("etiquetas", "Etiquetas", Icons.Material.Outlined.Label),
-        ("plantillas", "Plantillas", Icons.Material.Outlined.ContentCopy),
-        ("notificaciones", "Notificaciones", Icons.Material.Outlined.Notifications),
-        ("ia", "IA", Icons.Material.Outlined.AutoAwesome),
-        ("datos", "Datos", Icons.Material.Outlined.Storage),
-        ("ayuda", "Ayuda y comentarios", Icons.Material.Outlined.HelpOutline),
+        ("Cuenta", [
+            ("cuenta", "Cuenta y sincronización", Icons.Material.Outlined.Sync),
+            ("ia", "Inteligencia artificial", Icons.Material.Outlined.AutoAwesome),
+        ]),
+        ("Preferencias", [
+            ("general", "General", Icons.Material.Outlined.Tune),
+            ("notificaciones", "Notificaciones", Icons.Material.Outlined.Notifications),
+        ]),
+        ("Apariencia", [
+            ("diseno", "Tema y fondo", Icons.Material.Outlined.Palette),
+            ("pestanas", "Pestañas", Icons.Material.Outlined.Tab),
+        ]),
+        ("Organización", [
+            ("plantillas", "Recordatorios y plantillas", Icons.Material.Outlined.ContentCopy),
+        ]),
+        ("Datos y ayuda", [
+            ("datos", "Datos y privacidad", Icons.Material.Outlined.Storage),
+            ("ayuda", "Ayuda y comentarios", Icons.Material.Outlined.HelpOutline),
+        ]),
     ];
 
     private string _actual = "general";

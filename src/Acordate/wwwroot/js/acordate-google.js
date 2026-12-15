@@ -36,7 +36,7 @@ export async function pedirToken(clientId, scope, interactivo, hint) {
             client_id: clientId,
             scope,
             include_granted_scopes: true,
-            ...(hint ? { hint } : {}),
+            ...(hint ? { hint, login_hint: hint } : {}),
             callback: r => terminar(r && r.access_token && !r.error ? { token: r.access_token, expiraEnSeg: Number(r.expires_in) || 3600, scope: r.scope || null } : null),
             // popup_closed (canceló), popup_failed_to_open (bloqueada: hace falta un clic), etc.
             error_callback: () => terminar(null),
@@ -51,4 +51,44 @@ export async function pedirToken(clientId, scope, interactivo, hint) {
 export async function revocar(token) {
     await cargar();
     return new Promise(resolve => google.accounts.oauth2.revoke(token, () => resolve()));
+}
+
+// Renovar el permiso en el próximo clic. En silencio, Google necesita abrir una ventanita (se cierra sola) y el navegador
+// la bloquea si no hubo un clic del usuario: por eso, cada hora, cuando vencía el permiso, la app pedía «Reconectar».
+// Se usa «click» (en la fase de captura): cuenta como gesto del usuario también en pantallas táctiles.
+let renovacion = null;
+
+export function renovarAlTocar(clientId, scope, hint, dotnet) {
+    renovacion = { clientId, scope, hint, dotnet };
+    document.removeEventListener("click", alTocar, true);
+    document.addEventListener("click", alTocar, true);
+}
+
+export function cancelarRenovacion() {
+    renovacion = null;
+    document.removeEventListener("click", alTocar, true);
+}
+
+function alTocar(e) {
+    const r = renovacion;
+    if (!r) { cancelarRenovacion(); return; }
+    // Los botones que abren la ventana de Google la necesitan para ellos: se espera al clic siguiente.
+    if (e.target instanceof Element && e.target.closest("[data-google-auth]")) return;
+    if (!window.google?.accounts?.oauth2) return;
+    cancelarRenovacion();
+    const cliente = google.accounts.oauth2.initTokenClient({
+        client_id: r.clientId,
+        scope: r.scope,
+        include_granted_scopes: true,
+        ...(r.hint ? { hint: r.hint, login_hint: r.hint } : {}),
+        callback: t => {
+            if (t && t.access_token && !t.error)
+                r.dotnet.invokeMethodAsync("TokenRenovado", t.access_token, Number(t.expires_in) || 3600, t.scope || null);
+        },
+        // Si el navegador igual bloqueó la ventanita, se vuelve a intentar en el clic siguiente.
+        error_callback: err => {
+            if (err && err.type === "popup_failed_to_open" && !renovacion) renovarAlTocar(r.clientId, r.scope, r.hint, r.dotnet);
+        },
+    });
+    cliente.requestAccessToken({ prompt: "" });
 }

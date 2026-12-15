@@ -56,7 +56,7 @@
                     <p class="mal" data-test="sin-permiso-drive">Acordate necesita permiso para guardar en tu Drive. Volvé a entrar y dejá tildado el permiso de Drive.</p>
                 }
                 <div>
-                    <button type="button" class="opcion" data-test="entrar-google" disabled="@_entrando" @onclick="EntrarAsync">
+                    <button type="button" class="opcion" data-test="entrar-google" data-google-auth disabled="@_entrando" @onclick="EntrarAsync">
                         <MudIcon Icon="@Icons.Custom.Brands.Google" />
                         <span>@(_entrando ? "Entrando…" : "Entrar con Google")</span>
                     </button>
@@ -72,7 +72,7 @@
                 @if (Drive.Estado == EstadoDrive.Reconectar)
                 {
                     <div>
-                        <button type="button" class="opcion" data-test="reconectar-drive" @onclick="() => Cuenta.ReconectarAsync()">
+                        <button type="button" class="opcion" data-test="reconectar-drive" data-google-auth @onclick="() => Cuenta.ReconectarAsync()">
                             <MudIcon Icon="@Icons.Custom.Brands.Google" />
                             <span>Reconectar</span>
                         </button>
@@ -98,7 +98,7 @@
                 <p class="ayuda">Salir deja de sincronizar este dispositivo. No borra nada, ni acá ni en Drive.</p>
 
                 <p class="etiqueta">Google Calendar</p>
-                <MudSwitch @key="_claveInterruptor" T="bool" Color="Color.Primary" data-test="interruptor-calendar" Label="Sincronizar con Google Calendar"
+                <MudSwitch @key="_claveInterruptor" T="bool" Color="Color.Primary" data-test="interruptor-calendar" data-google-auth Label="Sincronizar con Google Calendar"
                            Value="@Actual.UsarCalendarGoogle" Disabled="@(Google.Estado == EstadoGoogle.Conectando)"
                            ValueChanged="AlternarCalendarAsync" />
                 <p class="ayuda">Vale para todos tus dispositivos.</p>
@@ -106,7 +106,7 @@
                 {
                     <p class="mal" data-test="falta-permiso-calendar">Falta permiso para usar Google Calendar en este dispositivo.</p>
                     <div>
-                        <button type="button" class="opcion" data-test="dar-permiso-calendar" @onclick="() => Google.PrenderAsync()">
+                        <button type="button" class="opcion" data-test="dar-permiso-calendar" data-google-auth @onclick="() => Google.PrenderAsync()">
                             <MudIcon Icon="@Icons.Custom.Brands.Google" />
                             <span>Dar permiso</span>
                         </button>

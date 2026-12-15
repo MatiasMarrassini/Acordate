@@ -6,8 +6,8 @@
 <div class="opciones" role="radiogroup" aria-label="Vista por defecto del Inicio">
     @foreach (var (vista, clave, texto, icono) in Opciones)
     {
-        <button type="button" role="radio" aria-checked="@(Actual.VistaInicio == vista ? "true" : "false")" data-test="vista-@clave"
-                class="opcion @(Actual.VistaInicio == vista ? "elegida" : "")"
+        <button type="button" role="radio" aria-checked="@(VistaVigente == vista ? "true" : "false")" data-test="vista-@clave"
+                class="opcion @(VistaVigente == vista ? "elegida" : "")"
                 @onclick="() => Cfg.ActualizarAsync(c => c with { VistaInicio = vista })">
             <MudIcon Icon="@icono" />
             <span>@texto</span>
@@ -59,9 +59,12 @@
         return c with { OrdenPestanas = orden };
     });
 
+    // Las configuraciones viejas con «2 semanas» se muestran como Semana (tanda F3).
+    private VistaInicio VistaVigente => Actual.VistaInicio == VistaInicio.Mes ? VistaInicio.Mes : VistaInicio.Semana;
+
     private static readonly (VistaInicio Vista, string Clave, string Texto, string Icono)[] Opciones =
     [
-        (VistaInicio.DosSemanas, "dos-semanas", "2 semanas", Icons.Material.Outlined.ViewWeek),
+        (VistaInicio.Semana, "semana", "Semana", Icons.Material.Outlined.ViewWeek),
         (VistaInicio.Mes, "mes", "Mes", Icons.Material.Outlined.CalendarMonth),
     ];
 }

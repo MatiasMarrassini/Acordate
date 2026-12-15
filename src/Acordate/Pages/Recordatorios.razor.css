@@ -10,3 +10,16 @@
     background: var(--ac-panel); box-shadow: 0 6px 20px rgba(0,0,0,.25); display: flex; flex-direction: column; }
 .plantillas .menu button { text-align: left; padding: 8px 10px; border: none; border-radius: 6px; background: transparent; color: var(--ac-texto); font: inherit; font-size: 14px; cursor: pointer; }
 .plantillas .menu button:hover, .plantillas .menu button:focus-visible { background: var(--ac-card); }
+
+/* Tanda F2: rutinas debajo del tablero y los filtros de importancia y fecha. */
+.seccion-rutinas { margin-top: 20px; }
+.filtro-titulo { margin: 10px 0 2px; font-size: 12px; opacity: .75; }
+.filtro-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.filtro-chips button, .filtro-limpiar {
+    display: inline-flex; align-items: center; gap: 6px;
+    font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--ac-linea, rgba(127,127,127,.4));
+    background: transparent; color: inherit; cursor: pointer;
+}
+.filtro-chips button.elegida { background: var(--ac-hoy); color: var(--ac-hoy-texto); box-shadow: inset 0 0 0 2px var(--ac-hoy-texto); border-color: transparent; }
+.filtro-chips .barra { width: 12px; height: 4px; border-radius: 2px; }
+.filtro-limpiar { align-self: flex-start; margin-top: 10px; }
