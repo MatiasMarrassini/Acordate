@@ -176,7 +176,7 @@ public class TableroTests : MudBunitContext
     {
         var cut = Render<Tablero>();
 
-        cut.WaitForAssertion(() => Assert.Contains("Todavía no tenés recordatorios", cut.Find("[data-test=tablero-vacio]").TextContent));
+        cut.WaitForAssertion(() => Assert.Contains("El tablero está vacío", cut.Find("[data-test=tablero-vacio]").TextContent));
     }
 
     [Fact]
@@ -185,7 +185,7 @@ public class TableroTests : MudBunitContext
         Card("Banco", EstadoTablero.Pendiente, 0);
         var cut = Render<Tablero>(p => p.Add(t => t.Filtro, FiltroRecordatorios.Ninguno with { Fecha = FiltroFecha.SinFecha, Importancias = [Importancia.Urgente] }));
 
-        cut.WaitForAssertion(() => Assert.Contains("Nada coincide con los filtros", cut.Find("[data-test=tablero-vacio]").TextContent));
+        cut.WaitForAssertion(() => Assert.Contains("Ninguna tarjeta del tablero coincide con los filtros", cut.Find("[data-test=tablero-vacio]").TextContent));
     }
 
     [Fact]

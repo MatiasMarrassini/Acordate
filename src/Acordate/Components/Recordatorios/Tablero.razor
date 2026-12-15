@@ -7,11 +7,11 @@
 @* Tanda F4: con el tablero vacío, una guía; con filtros que no dejan nada, cómo salir. *@
 @if (_cargado && _cards.Count == 0)
 {
-    <p class="tablero-vacio" data-test="tablero-vacio">Todavía no tenés recordatorios. Tocá «+ Agregar» en una columna, o apretá <kbd>N</kbd> para cargar uno rápido (por ejemplo «mañana 18 dentista»).</p>
+    <p class="tablero-vacio" data-test="tablero-vacio">El tablero está vacío. Tocá «+ Agregar» en una columna o «+ Nuevo» en la barra para cargar uno (por ejemplo «mañana 18 dentista»).</p>
 }
 else if (_cargado && Filtro.Activos > 0 && !_cards.Any(Pasa))
 {
-    <p class="tablero-vacio" data-test="tablero-vacio">Nada coincide con los filtros. Probá sacar alguno desde «Filtros».</p>
+    <p class="tablero-vacio" data-test="tablero-vacio">Ninguna tarjeta del tablero coincide con los filtros. Probá sacar alguno desde «Filtros».</p>
 }
 <div class="tablero">
     @foreach (var columna in Columnas)
