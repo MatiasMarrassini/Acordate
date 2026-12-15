@@ -68,11 +68,14 @@ builder.Services.AddSingleton<GoogleCalendarService>();
 builder.Services.AddSingleton<CuentaGoogle>();
 builder.Services.AddSingleton<BienvenidaService>();
 builder.Services.AddSingleton<TareasPeriodicas>();
+builder.Services.AddSingleton<IPantalla, PantallaJs>();
 
 var host = builder.Build();
 await host.Services.GetRequiredService<ConfiguracionService>().InicializarAsync();
 await host.Services.GetRequiredService<IaService>().InicializarAsync();
 await host.Services.GetRequiredService<TemaService>().InicializarAsync();
+// Antes de dibujar: así el celular arranca con su barra, sin mostrar un instante la de la compu.
+await host.Services.GetRequiredService<IPantalla>().InicializarAsync();
 var google = host.Services.GetRequiredService<GoogleCalendarService>();
 // Cada cambio en un recordatorio se manda a Google a los pocos segundos.
 host.Services.GetRequiredService<RecordatoriosService>().Cambio += google.SolicitarSincronizacion;

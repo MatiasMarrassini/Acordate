@@ -39,3 +39,10 @@ export function observarFinal(elemento, dotnet) {
     elemento._acordateObservador = o;
     o.observe(elemento);
 }
+
+// ¿La pantalla es de celular? Devuelve el valor actual y avisa a .NET cada vez que cruza el ancho.
+export function observarAncho(dotnet, px) {
+    const consulta = window.matchMedia(`(max-width: ${px - 0.02}px)`);
+    consulta.addEventListener("change", e => dotnet.invokeMethodAsync("AlCambiarAncho", e.matches));
+    return consulta.matches;
+}
