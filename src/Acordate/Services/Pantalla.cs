@@ -26,8 +26,16 @@ public sealed class PantallaJs(IJSRuntime js) : IPantalla
     public async Task InicializarAsync()
     {
         _ref ??= DotNetObjectReference.Create(this);
-        var modulo = await js.InvokeAsync<IJSObjectReference>("import", "./js/acordate-util.js");
-        EsCelular = await modulo.InvokeAsync<bool>("observarAncho", _ref, Pantalla.AnchoCelular);
+        try
+        {
+            var modulo = await js.InvokeAsync<IJSObjectReference>("import", "./js/acordate-util.js");
+            EsCelular = await modulo.InvokeAsync<bool>("observarAncho", _ref, Pantalla.AnchoCelular);
+        }
+        catch (JSException e)
+        {
+            // Se arranca igual, con la forma de compu: mejor eso que una app que no abre.
+            Console.Error.WriteLine($"Acordate: no se pudo saber el ancho de la pantalla: {e.Message}");
+        }
     }
 
     [JSInvokable]

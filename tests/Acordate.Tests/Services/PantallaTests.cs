@@ -32,4 +32,18 @@ public class PantallaTests
 
         Assert.True(pantalla.EsCelular);
     }
+
+    // Si el JS no carga, la app tiene que arrancar igual (como compu) en vez de quedarse en «Cargando».
+    [Fact]
+    public async Task PantallaJs_SiFallaElJs_ArrancaComoCompu()
+    {
+        using var ctx = new BunitContext();
+        var modulo = ctx.JSInterop.SetupModule("./js/acordate-util.js");
+        modulo.Setup<bool>("observarAncho", _ => true).SetException(new Microsoft.JSInterop.JSException("no cargó"));
+        var pantalla = new PantallaJs(ctx.JSInterop.JSRuntime);
+
+        await pantalla.InicializarAsync();
+
+        Assert.False(pantalla.EsCelular);
+    }
 }

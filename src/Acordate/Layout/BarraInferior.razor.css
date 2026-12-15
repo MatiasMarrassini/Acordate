@@ -1,0 +1,99 @@
+.barra-inferior {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1200;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    align-items: stretch;
+    padding: 4px 4px env(safe-area-inset-bottom);
+    background: var(--ac-barra);
+    border-top: 1px solid var(--ac-linea);
+}
+
+.barra-inferior ::deep .boton {
+    min-height: 52px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    border: none;
+    border-radius: 10px;
+    background: none;
+    color: var(--ac-texto2);
+    font: inherit;
+    font-size: 11px;
+    text-decoration: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.barra-inferior ::deep .boton.active,
+.barra-inferior .boton.activa {
+    color: var(--ac-hoy-texto);
+}
+
+.barra-inferior ::deep .boton.active svg,
+.barra-inferior .boton.activa svg {
+    background: var(--ac-hoy);
+    border-radius: 12px;
+    padding: 2px 12px;
+    box-sizing: content-box;
+}
+
+.nuevo .circulo {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--mud-palette-primary);
+    color: var(--mud-palette-primary-text);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .25);
+}
+
+.fondo-mas {
+    position: fixed;
+    inset: 0;
+    z-index: 1250;
+    background: rgba(0, 0, 0, .4);
+}
+
+.hoja-mas {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1260;
+    display: flex;
+    flex-direction: column;
+    padding: 12px 8px calc(12px + env(safe-area-inset-bottom));
+    border-radius: 16px 16px 0 0;
+    background: var(--ac-panel);
+    outline: none;
+}
+
+.hoja-mas .opcion {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 16px;
+    width: 100%;
+    min-height: 48px;
+    padding: 0 16px;
+    border: none;
+    border-radius: 10px;
+    background: none;
+    color: var(--ac-texto);
+    font: inherit;
+    font-size: 16px;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.hoja-mas .opcion:active {
+    background: var(--ac-card);
+}
