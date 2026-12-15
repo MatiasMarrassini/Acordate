@@ -52,5 +52,12 @@ export function observarAncho(dotnet, px) {
     };
     consulta.addEventListener("change", revisar);
     window.addEventListener("resize", revisar);
+    // El alto que de verdad se ve (sin el teclado del teléfono): lo usan los diálogos a pantalla completa.
+    const vv = window.visualViewport;
+    if (vv) {
+        const alto = () => document.documentElement.style.setProperty("--alto-visible", `${vv.height}px`);
+        vv.addEventListener("resize", alto);
+        alto();
+    }
     return ultimo;
 }

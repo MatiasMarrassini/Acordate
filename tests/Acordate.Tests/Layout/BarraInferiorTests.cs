@@ -100,6 +100,17 @@ public class BarraInferiorTests : MudBunitContext
     }
 
     [Fact]
+    public void Mas_AlCambiarDePagina_SeCierra()
+    {
+        var cut = Render<BarraInferior>();
+        cut.Find("[data-test=barra-mas]").Click();
+
+        Nav.NavigateTo("notas");   // el botón «atrás» del teléfono o un atajo de teclado
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-test=hoja-mas]")));
+    }
+
+    [Fact]
     public void Mas_TocarAfuera_CierraLaHoja()
     {
         var cut = Render<BarraInferior>();

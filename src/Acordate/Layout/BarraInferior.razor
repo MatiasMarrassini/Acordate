@@ -8,7 +8,7 @@
 @if (_mas)
 {
     <div class="fondo-mas" data-test="fondo-mas" @onclick="Cerrar"></div>
-    <div class="hoja-mas" data-test="hoja-mas" role="menu" aria-label="Más secciones" tabindex="-1"
+    <div class="hoja-mas" id="hoja-mas" data-test="hoja-mas" role="menu" aria-label="Más secciones" tabindex="-1"
          @ref="_hoja" @onkeydown="AlTecla">
         @foreach (var item in NavItems.EnMas(Cfg.Actual))
         {
@@ -40,7 +40,7 @@
     <NavLink class="boton" href="@notas.Ruta" data-test="@($"barra-{notas.Clave}")" Match="NavLinkMatch.Prefix">
         <MudIcon Icon="@notas.Icono" /><span>@notas.Titulo</span>
     </NavLink>
-    <button type="button" class="boton @(MasActivo ? "activa" : "")" data-test="barra-mas"
+    <button type="button" class="boton @(MasActivo ? "activa" : "")" data-test="barra-mas" @ref="_botonMas" aria-controls="hoja-mas"
             aria-haspopup="menu" aria-expanded="@(_mas ? "true" : "false")" @onclick="Alternar">
         <MudIcon Icon="@Icons.Material.Outlined.MoreHoriz" /><span>Más</span>
     </button>
@@ -49,7 +49,9 @@
 @code {
     private bool _mas;
     private ElementReference _hoja;
+    private ElementReference _botonMas;
     private bool _enfocar;
+    private bool _volverAlBoton;
 
     /// <summary>La página actual es una de las que están en «Más».</summary>
     private bool MasActivo
@@ -75,6 +77,12 @@
             _enfocar = false;
             try { await _hoja.FocusAsync(); } catch (InvalidOperationException) { }
         }
+        else if (_volverAlBoton && !_mas)
+        {
+            // Al cerrar con Escape, el foco vuelve a «Más» en vez de perderse.
+            _volverAlBoton = false;
+            try { await _botonMas.FocusAsync(); } catch (InvalidOperationException) { }
+        }
     }
 
     private void Alternar()
@@ -87,7 +95,9 @@
 
     private void AlTecla(KeyboardEventArgs e)
     {
-        if (e.Key == "Escape") _mas = false;
+        if (e.Key != "Escape") return;
+        _mas = false;
+        _volverAlBoton = true;
     }
 
     private async Task BuscarAsync()
@@ -97,7 +107,12 @@
     }
 
     private void AlCambiar() => InvokeAsync(StateHasChanged);
-    private void AlNavegar(object? _, LocationChangedEventArgs e) => InvokeAsync(StateHasChanged);
+    // Cambiar de página (botón «atrás», un atajo) cierra la hoja.
+    private void AlNavegar(object? _, LocationChangedEventArgs e) => InvokeAsync(() =>
+    {
+        _mas = false;
+        StateHasChanged();
+    });
 
     public void Dispose()
     {

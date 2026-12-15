@@ -317,6 +317,20 @@ public class InicioTests : MudBunitContext
     }
 
     [Fact]
+    public void Inicio_AlCambiarDePantalla_VuelveAHoy()
+    {
+        Pantalla.Cambiar(true);
+        var cut = Render<Acordate.Pages.Inicio>();
+        cut.WaitForAssertion(() => Assert.Equal(3, Dias(cut).Count));
+        cut.Find("[data-test=dias-siguientes]").Click();
+
+        cut.InvokeAsync(() => Pantalla.Cambiar(false));
+        cut.InvokeAsync(() => Pantalla.Cambiar(true));
+
+        cut.WaitForAssertion(() => Assert.Equal("2026-12-09", Dias(cut)[0]));
+    }
+
+    [Fact]
     public void Inicio_Compu_SiguenSieteDiasSinFlechas()
     {
         var cut = Render<Acordate.Pages.Inicio>();

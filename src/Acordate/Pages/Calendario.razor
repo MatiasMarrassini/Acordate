@@ -19,7 +19,7 @@
     <div class="titulo-con-selector" @onkeydown="CerrarConEscape">
         <h1 class="titulo-pagina">
             <button type="button" class="titulo-boton" data-test="titulo" aria-haspopup="dialog" aria-expanded="@(_selector ? "true" : "false")"
-                    title="Ir a un mes" @ref="_botonTitulo" @onclick="AlternarSelector">@AgendaCalendario.Titulo(_vista, _ancla, PrimerDia)</button><span class="flechita" aria-hidden="true">▾</span>
+                    title="Ir a un mes" @ref="_botonTitulo" @onclick="AlternarSelector">@Titulo</button><span class="flechita" aria-hidden="true">▾</span>
         </h1>
         @if (_selector)
         {
@@ -224,6 +224,11 @@
         _vista = string.Equals(Vista, "semana", StringComparison.OrdinalIgnoreCase) ? VistaCalendario.Semana : VistaCalendario.Mes;
         _ancla = DateOnly.TryParseExact(Dia, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : Hoy;
     }
+
+    // En el celular la semana son tres días desde el ancla: el título dice esos tres.
+    private string Titulo => Pantalla.EsCelular && _vista == VistaCalendario.Semana
+        ? AgendaCalendario.TituloDias(_ancla, _ancla.AddDays(2))
+        : AgendaCalendario.Titulo(_vista, _ancla, PrimerDia);
 
     private void Mover(int pasos)
     {

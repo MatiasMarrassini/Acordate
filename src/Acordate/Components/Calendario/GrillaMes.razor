@@ -20,7 +20,7 @@
         var total = eventos.Count + externos.Count;
         <div class="celda @(dia == Hoy ? "hoy" : "") @(AlCrear.HasDelegate || Compacta ? "clickeable" : "") @(_sobre == dia ? "destino" : "") @(Compacta ? "compacta" : "")"
              data-dia="@dia.ToString("yyyy-MM-dd")" data-grilla-dia
-             tabindex="@(dia == _marcado ? "0" : "-1")" aria-label="@dia.ToString("dddd d 'de' MMMM", Es)"
+             tabindex="@(dia == _marcado ? "0" : "-1")" aria-label="@EtiquetaDia(dia, total)"
              @ref="_celdas[esteDia]" @onkeydown="e => TeclaDiaAsync(e, esteDia)"
              @onclick="() => TocarDiaAsync(esteDia)"
              @ondragenter="() => { if (Arrastre.Item is not null) _sobre = esteDia; }"
@@ -44,10 +44,6 @@
                         <span class="mas-puntos">+</span>
                     }
                 </div>
-                @if (total > 0)
-                {
-                    <span class="visually-hidden">@(total == 1 ? "1 cosa" : $"{total} cosas")</span>
-                }
             }
             else
             {
@@ -147,7 +143,7 @@
             _enfocar = true;
             return;
         }
-        if (e.Key is "Enter" or " ") await CrearAsync(dia);
+        if (e.Key is "Enter" or " ") await TocarDiaAsync(dia);
     }
 
     private static async Task TeclaChipAsync(KeyboardEventArgs e, Func<Task> abrir)
@@ -163,6 +159,14 @@
     }
 
     private Task CrearAsync(DateOnly dia) => AlCrear.HasDelegate ? AlCrear.InvokeAsync(dia) : Task.CompletedTask;
+
+    // En el mes compacto no se ven los títulos: el lector de pantalla dice cuántas cosas hay.
+    private string EtiquetaDia(DateOnly dia, int total)
+    {
+        var nombre = dia.ToString("dddd d 'de' MMMM", Es);
+        if (!Compacta || total == 0) return nombre;
+        return total == 1 ? $"{nombre}, 1 cosa" : $"{nombre}, {total} cosas";
+    }
 
     private Task TocarDiaAsync(DateOnly dia) =>
         Compacta ? (AlVerMas.HasDelegate ? AlVerMas.InvokeAsync(dia) : Task.CompletedTask) : CrearAsync(dia);

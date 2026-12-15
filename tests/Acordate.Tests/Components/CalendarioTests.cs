@@ -616,10 +616,12 @@ public class CalendarioTests : MudBunitContext
         var cut = Pagina("?vista=semana&dia=2026-12-09");
 
         Assert.Equal(["2026-12-09", "2026-12-10", "2026-12-11"], cut.FindAll(".cabecera-dia").Select(e => e.GetAttribute("data-dia")).ToList());
+        Assert.Equal("9 – 11 dic 2026", Titulo(cut));
 
         cut.Find("[data-test=siguiente]").Click();
 
         Assert.Equal("2026-12-12", cut.Find(".cabecera-dia").GetAttribute("data-dia"));
+        Assert.Equal("12 – 14 dic 2026", Titulo(cut));
     }
 
     // ---- Celular: el mes compacto, con puntos ----
@@ -645,6 +647,30 @@ public class CalendarioTests : MudBunitContext
         var celda = cut.Find("[data-dia='2026-12-09']");
         Assert.Equal(3, celda.QuerySelectorAll(".punto").Length);
         Assert.Equal("+", celda.QuerySelector(".mas-puntos")!.TextContent.Trim());
+    }
+
+    [Fact]
+    public void Compacta_EnterEnDia_VeElDia()
+    {
+        DateOnly? visto = null, creado = null;
+        var cut = Grilla(p => p.Add(c => c.Compacta, true)
+            .Add(c => c.AlVerMas, (DateOnly d) => visto = d)
+            .Add(c => c.AlCrear, (DateOnly d) => creado = d));
+
+        cut.Find("[data-dia='2026-12-15']").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Enter" });
+
+        Assert.Equal(new DateOnly(2026, 12, 15), visto);
+        Assert.Null(creado);
+    }
+
+    [Fact]
+    public void Compacta_LaCeldaDiceCuantasCosasTiene()
+    {
+        Guardar("Dentista", Hoy);
+        Guardar("Médico", Hoy);
+        var cut = Grilla(p => p.Add(c => c.Compacta, true));
+
+        Assert.EndsWith(", 2 cosas", cut.Find("[data-dia='2026-12-09']").GetAttribute("aria-label"));
     }
 
     [Fact]
