@@ -454,7 +454,8 @@
 
         // Al crear, el tipo vuelve a aplicar sus valores por defecto, conservando lo que ya se escribió:
         // la importancia solo si se eligió a mano (distinta de la del tipo anterior), la checklist y las etiquetas siempre.
-        var importanciaElegida = _r.Importancia != Nuevo(_r.Tipo, "").Importancia ? _r.Importancia : (Importancia?)null;
+        // La que pidió quien abrió el diálogo (el filtro) cuenta como elegida, aunque coincida con la del tipo.
+        var importanciaElegida = _r.Importancia != Nuevo(_r.Tipo, "").Importancia || _r.Importancia == ImportanciaInicial ? _r.Importancia : (Importancia?)null;
         var nuevo = Nuevo(tipo, _r.Titulo);
         nuevo.Descripcion = _r.Descripcion;
         nuevo.DescripcionFormato = _r.DescripcionFormato;

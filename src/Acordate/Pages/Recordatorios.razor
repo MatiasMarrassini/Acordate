@@ -101,9 +101,9 @@
     private FiltroRecordatorios _filtro = FiltroRecordatorios.Ninguno;
     private FiltroRecordatorios Filtro => _filtro with { Tags = _filtro.Tags.Aplicable(Etiquetas) };
 
-    // Con un filtro puesto, lo nuevo lleva esos tags (y la importancia, si se eligió una sola): si no, desaparecería apenas creado.
+    // Con un filtro puesto, lo nuevo lleva esos tags (y la importancia más alta elegida): si no, desaparecería apenas creado.
     private Task NuevoAsync() => AbrirRecordatorio.NuevoAsync(Dialogos, TipoRecordatorio.Importante,
-        etiquetas: Filtro.Tags.Vacio ? null : [.. Filtro.Tags.Ids], importancia: Filtro.Importancias.Count == 1 ? Filtro.Importancias[0] : null);
+        etiquetas: Filtro.Tags.Vacio ? null : [.. Filtro.Tags.Ids], importancia: Filtro.ImportanciaParaNuevo);
 
     private Task EditarAsync(Guid id) => AbrirRecordatorio.EditarAsync(Dialogos, id);
 
@@ -118,7 +118,7 @@
     {
         _plantillasAbiertas = false;
         return AbrirRecordatorio.NuevoAsync(Dialogos, p.Tipo, plantilla: p,
-            etiquetas: Filtro.Tags.Vacio ? null : [.. Filtro.Tags.Ids]);
+            etiquetas: Filtro.Tags.Vacio ? null : [.. Filtro.Tags.Ids], importancia: Filtro.ImportanciaParaNuevo);
     }
 
     private Guid? _abrirPendiente;

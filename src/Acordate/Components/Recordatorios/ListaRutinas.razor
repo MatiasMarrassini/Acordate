@@ -8,7 +8,7 @@
 <div class="ac-panel rutinas">
     <div class="cabecera">
         <h2>Rutinas</h2>
-        <button class="opcion" data-test="nueva-rutina" @onclick="() => AbrirRecordatorio.NuevoAsync(Dialogos, TipoRecordatorio.Rutina)">+ Nueva rutina</button>
+        <button class="opcion" data-test="nueva-rutina" @onclick="NuevaAsync">+ Nueva rutina</button>
     </div>
 
     @if (_rutinas.Count == 0)
@@ -45,6 +45,10 @@
     private IReadOnlyList<Recordatorio> _rutinas = [];
 
     [Parameter] public FiltroRecordatorios Filtro { get; set; } = FiltroRecordatorios.Ninguno;
+
+    // Con un filtro puesto, la rutina nueva lleva sus etiquetas e importancia: si no, desaparecería apenas creada.
+    private Task NuevaAsync() => AbrirRecordatorio.NuevoAsync(Dialogos, TipoRecordatorio.Rutina,
+        importancia: Filtro.ImportanciaParaNuevo, etiquetas: Filtro.Tags.Vacio ? null : [.. Filtro.Tags.Ids]);
 
     private IEnumerable<Recordatorio> Visibles => _rutinas.Where(r => Filtro.Coincide(r, Hoy));
 

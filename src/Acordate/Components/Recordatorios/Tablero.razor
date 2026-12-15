@@ -92,10 +92,10 @@
     }
 
     // «+ Agregar» abre el diálogo completo, ya puesto en esa columna. Con un filtro puesto, lleva esos tags
-    // (y la importancia, si se eligió una sola): si no, desaparecería apenas creado.
+    // (y la importancia más alta elegida): si no, desaparecería apenas creado.
     private Task AgregarAsync(EstadoTablero columna) =>
         AbrirRecordatorio.NuevoAsync(Dialogos, TipoRecordatorio.General, etiquetas: Filtro.Tags.Ids.ToList(), estado: columna,
-            importancia: Filtro.Importancias.Count == 1 ? Filtro.Importancias[0] : null);
+            importancia: Filtro.ImportanciaParaNuevo);
 
     public void Dispose() => Svc.Cambio -= AlCambiar;
 }

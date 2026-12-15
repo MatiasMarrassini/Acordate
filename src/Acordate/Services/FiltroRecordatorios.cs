@@ -12,6 +12,9 @@ public sealed record FiltroRecordatorios(FiltroTags Tags, IReadOnlyList<Importan
     /// <summary>Cuántos filtros hay puestos (para el «Filtros (2)» del botón).</summary>
     public int Activos => (Tags.Vacio ? 0 : 1) + (Importancias.Count > 0 ? 1 : 0) + (Fecha != FiltroFecha.Cualquiera ? 1 : 0);
 
+    /// <summary>La importancia que lleva lo nuevo creado con el filtro puesto: la más alta elegida, así no desaparece.</summary>
+    public Importancia? ImportanciaParaNuevo => Importancias.Count > 0 ? Importancias.Max() : null;
+
     public FiltroRecordatorios AlternarImportancia(Importancia i) => this with
     {
         Importancias = Importancias.Contains(i) ? [.. Importancias.Where(x => x != i)] : [.. Importancias.Append(i).Order()],

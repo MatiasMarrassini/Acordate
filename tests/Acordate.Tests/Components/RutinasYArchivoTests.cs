@@ -306,6 +306,35 @@ public class RutinasYArchivoTests : MudBunitContext
         Assert.NotNull(_dialogos.Find("[data-test=chip-Urgente]"));
     }
 
+    [Fact]
+    public void Recordatorios_ConVariasImportancias_ElNuevoLlevaLaMasAlta()
+    {
+        var cut = Render<RecordatoriosPage>();
+        cut.Find("[data-test=abrir-filtro-etiquetas]").Click();
+        cut.Find("[data-test=filtro-importancia-Media]").Click();
+        cut.Find("[data-test=filtro-importancia-Urgente]").Click();
+
+        cut.Find("[data-test=nuevo]").Click();
+
+        _dialogos.WaitForAssertion(() =>
+            Assert.Equal("true", _dialogos.Find("[data-test=importancia-Urgente]").GetAttribute("aria-checked")));
+    }
+
+    [Fact]
+    public void Recordatorios_ConFiltro_LaNuevaRutinaLlevaLaEtiquetaYLaImportancia()
+    {
+        var tags = Services.GetRequiredService<EtiquetasService>();
+        tags.ObtenerOCrearAsync("Facultad").GetAwaiter().GetResult();
+        var cut = Render<RecordatoriosPage>();
+        FiltroUi.Tildar(cut, "Facultad");
+        cut.Find("[data-test=filtro-importancia-Baja]").Click();
+
+        cut.Find("[data-test=nueva-rutina]").Click();
+
+        _dialogos.WaitForElement("[data-test=chip-Facultad]");
+        Assert.Equal("true", _dialogos.Find("[data-test=importancia-Baja]").GetAttribute("aria-checked"));
+    }
+
     // ---- Tanda E3, punto 22 ----
 
     [Fact]
