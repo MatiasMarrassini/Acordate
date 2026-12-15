@@ -10,6 +10,7 @@
 @inject TimeProvider Tiempo
 @inject Acordate.Services.Google.GoogleCalendarService Google
 @inject IJSRuntime JS
+@inject IPantalla Pantalla
 
 <PageTitle>Calendario · Acordate</PageTitle>
 
@@ -90,7 +91,9 @@
     }
     else
     {
-        <VistaSemana Desde="AgendaCalendario.Rango(VistaCalendario.Semana, _ancla, PrimerDia).Desde" Hoy="Hoy"
+        @* En el celular entran tres días, desde el día elegido. *@
+        <VistaSemana Desde="@(Pantalla.EsCelular ? _ancla : AgendaCalendario.Rango(VistaCalendario.Semana, _ancla, PrimerDia).Desde)"
+                     Dias="@(Pantalla.EsCelular ? 3 : 7)" Hoy="Hoy"
                      Recordatorios="_activos" IncluirRutinas="_mostrarRutinas"
                      AlAbrir="AbrirAsync" Externos="_externos" AlAbrirExterno="AbrirExternoAsync" AlCrear="@(x => CrearAsync(x.Dia, x.Hora))" AlMover="MoverEnSemanaAsync" />
     }
@@ -195,6 +198,7 @@
         // Antes de esperar los datos: si no, el primer dibujo muestra "Enero 1" (IndexedDB es asíncrona).
         LeerDireccion();
         Cfg.Cambio += Refrescar;
+        Pantalla.Cambio += Refrescar;
         Svc.Cambio += Recargar;
         Google.Cambio += RecargarExternos;
         _activos = await Svc.ObtenerActivosAsync();
@@ -223,7 +227,9 @@
 
     private void Mover(int pasos)
     {
-        _ancla = AgendaCalendario.Mover(_vista, _ancla, pasos);
+        _ancla = Pantalla.EsCelular && _vista == VistaCalendario.Semana
+            ? _ancla.AddDays(3 * pasos)
+            : AgendaCalendario.Mover(_vista, _ancla, pasos);
         _meses = MesesIniciales;
         _observando = false;
     }
@@ -264,6 +270,7 @@
     {
         _yo?.Dispose();
         Cfg.Cambio -= Refrescar;
+        Pantalla.Cambio -= Refrescar;
         Svc.Cambio -= Recargar;
         Google.Cambio -= RecargarExternos;
     }

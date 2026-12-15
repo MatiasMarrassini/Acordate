@@ -606,4 +606,19 @@ public class CalendarioTests : MudBunitContext
 
         Assert.Empty(cut.FindAll("[data-test=selector-mes]"));
     }
+
+    // ---- Celular: la semana se ve de a tres días ----
+
+    [Fact]
+    public void Calendario_Celular_SemanaDeTresDias()
+    {
+        ((Acordate.Tests.Fakes.PantallaFija)Services.GetRequiredService<IPantalla>()).Cambiar(true);
+        var cut = Pagina("?vista=semana&dia=2026-12-09");
+
+        Assert.Equal(["2026-12-09", "2026-12-10", "2026-12-11"], cut.FindAll(".cabecera-dia").Select(e => e.GetAttribute("data-dia")).ToList());
+
+        cut.Find("[data-test=siguiente]").Click();
+
+        Assert.Equal("2026-12-12", cut.Find(".cabecera-dia").GetAttribute("data-dia"));
+    }
 }

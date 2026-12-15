@@ -46,3 +46,15 @@
 @media (max-width: 900px) {
     .paneles { grid-template-columns: minmax(0, 1fr); }
 }
+
+.flechas-dias {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.flechas-dias .vb {
+    min-width: 44px;
+    min-height: 36px;
+}

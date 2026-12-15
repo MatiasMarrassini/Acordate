@@ -284,4 +284,44 @@ public class InicioTests : MudBunitContext
 
         cut.WaitForAssertion(() => Assert.Equal(7, cut.FindAll(".cabecera-dia").Count));
     }
+
+    // ---- Celular: la semana se ve de a tres días ----
+
+    private Acordate.Tests.Fakes.PantallaFija Pantalla => (Acordate.Tests.Fakes.PantallaFija)Services.GetRequiredService<IPantalla>();
+
+    private static IReadOnlyList<string?> Dias(IRenderedComponent<Acordate.Pages.Inicio> cut) =>
+        cut.FindAll(".cabecera-dia").Select(e => e.GetAttribute("data-dia")).ToList();
+
+    [Fact]
+    public void Inicio_Celular_MuestraTresDiasDesdeHoy()
+    {
+        Pantalla.Cambiar(true);
+        var cut = Render<Acordate.Pages.Inicio>();
+
+        cut.WaitForAssertion(() => Assert.Equal(["2026-12-09", "2026-12-10", "2026-12-11"], Dias(cut)));
+    }
+
+    [Fact]
+    public void Inicio_Celular_SiguientesYAnteriores_MuevenTresDias()
+    {
+        Pantalla.Cambiar(true);
+        var cut = Render<Acordate.Pages.Inicio>();
+        cut.WaitForAssertion(() => Assert.Equal(3, Dias(cut).Count));
+
+        cut.Find("[data-test=dias-siguientes]").Click();
+        Assert.Equal("2026-12-12", Dias(cut)[0]);
+
+        cut.Find("[data-test=dias-anteriores]").Click();
+        cut.Find("[data-test=dias-anteriores]").Click();
+        Assert.Equal("2026-12-06", Dias(cut)[0]);
+    }
+
+    [Fact]
+    public void Inicio_Compu_SiguenSieteDiasSinFlechas()
+    {
+        var cut = Render<Acordate.Pages.Inicio>();
+
+        cut.WaitForAssertion(() => Assert.Equal(7, Dias(cut).Count));
+        Assert.Empty(cut.FindAll("[data-test=dias-siguientes]"));
+    }
 }
