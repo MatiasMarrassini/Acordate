@@ -34,7 +34,7 @@
     {
         <GrillaMes Rango="AgendaInicio.Rango(_vista, Hoy, Cfg.Actual.PrimerDiaSemana)" Hoy="Hoy" PrimerDia="Cfg.Actual.PrimerDiaSemana" Recordatorios="_activos" AlAbrir="AbrirAsync"
                    AlCrear="CrearAsync" Externos="_externos" AlAbrirExterno="AbrirExternoAsync"
-                   AlVerMas="@(dia => Nav.NavigateTo($"calendario?vista=semana&dia={dia:yyyy-MM-dd}"))" />
+                   AlVerMas="@(dia => Nav.NavigateTo($"calendario?vista=semana&dia={dia:yyyy-MM-dd}"))" Compacta="Pantalla.EsCelular" />
     }
     else
     {

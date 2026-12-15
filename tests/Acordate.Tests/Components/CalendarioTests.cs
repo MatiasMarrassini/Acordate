@@ -621,4 +621,43 @@ public class CalendarioTests : MudBunitContext
 
         Assert.Equal("2026-12-12", cut.Find(".cabecera-dia").GetAttribute("data-dia"));
     }
+
+    // ---- Celular: el mes compacto, con puntos ----
+
+    [Fact]
+    public void Compacta_MuestraPuntosEnVezDeTitulos()
+    {
+        Guardar("Dentista", Hoy);
+        var cut = Grilla(p => p.Add(c => c.Compacta, true));
+
+        var celda = cut.Find("[data-dia='2026-12-09']");
+        Assert.Single(celda.QuerySelectorAll(".punto"));
+        Assert.DoesNotContain("Dentista", celda.TextContent);
+        Assert.Empty(cut.FindAll(".evento"));
+    }
+
+    [Fact]
+    public void Compacta_ConMuchos_MuestraTresPuntosYMas()
+    {
+        for (var i = 0; i < 5; i++) Guardar($"Cosa {i}", Hoy);
+        var cut = Grilla(p => p.Add(c => c.Compacta, true));
+
+        var celda = cut.Find("[data-dia='2026-12-09']");
+        Assert.Equal(3, celda.QuerySelectorAll(".punto").Length);
+        Assert.Equal("+", celda.QuerySelector(".mas-puntos")!.TextContent.Trim());
+    }
+
+    [Fact]
+    public void Compacta_TocarDia_VeElDia()
+    {
+        DateOnly? visto = null, creado = null;
+        var cut = Grilla(p => p.Add(c => c.Compacta, true)
+            .Add(c => c.AlVerMas, (DateOnly d) => visto = d)
+            .Add(c => c.AlCrear, (DateOnly d) => creado = d));
+
+        cut.Find("[data-dia='2026-12-15']").Click();
+
+        Assert.Equal(new DateOnly(2026, 12, 15), visto);
+        Assert.Null(creado);
+    }
 }

@@ -76,7 +76,7 @@
                 }
                 <GrillaMes Rango="AgendaCalendario.Rango(VistaCalendario.Mes, mes, PrimerDia)" Hoy="Hoy" PrimerDia="PrimerDia"
                            Recordatorios="_activos" IncluirRutinas="_mostrarRutinas"
-                           AlAbrir="AbrirAsync" Externos="_externos" AlAbrirExterno="AbrirExternoAsync" AlCrear="@(dia => CrearAsync(dia, null))" AlMover="MoverEnMesAsync" AlVerMas="VerSemana" Arrastre="_arrastre" />
+                           AlAbrir="AbrirAsync" Externos="_externos" AlAbrirExterno="AbrirExternoAsync" AlCrear="@(dia => CrearAsync(dia, null))" AlMover="MoverEnMesAsync" AlVerMas="VerSemana" Arrastre="_arrastre" Compacta="Pantalla.EsCelular" />
             </div>
         }
         @if (_unMes)
