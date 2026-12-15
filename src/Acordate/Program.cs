@@ -8,6 +8,12 @@ using Acordate.Services.Google;
 using Acordate.Storage;
 using MudBlazor.Services;
 
+// Toda la app habla castellano rioplatense, sea cual sea el idioma del navegador (calendarios, horas, mayúsculas).
+// Además, la app solo trae los datos de idiomas occidentales (ver Acordate.csproj).
+var castellano = new System.Globalization.CultureInfo("es-AR");
+System.Globalization.CultureInfo.DefaultThreadCurrentCulture = castellano;
+System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = castellano;
+
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
 builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
