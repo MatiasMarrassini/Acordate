@@ -33,7 +33,10 @@ public class ConfiguracionPageTests : MudBunitContext
 
         var claves = cut.FindAll("[data-test^=cat-]").Select(e => e.GetAttribute("data-test")).ToList();
 
-        Assert.Equal(["cat-cuenta", "cat-general", "cat-pestanas", "cat-diseno", "cat-plantillas", "cat-notificaciones", "cat-ia", "cat-datos", "cat-ayuda"], claves);
+        // Tanda F4: agrupadas por tema.
+        Assert.Equal(["cat-cuenta", "cat-ia", "cat-general", "cat-notificaciones", "cat-diseno", "cat-pestanas", "cat-plantillas", "cat-datos", "cat-ayuda"], claves);
+        Assert.Equal(["Cuenta", "Preferencias", "Apariencia", "Organización", "Datos y ayuda"],
+            cut.FindAll(".grupo-titulo").Select(e => e.TextContent.Trim()).ToList());
     }
 
     [Fact]
@@ -69,6 +72,8 @@ public class ConfiguracionPageTests : MudBunitContext
     public void DiasHastaArchivar_RechazaCeroYMantieneElValorAnterior()
     {
         var cut = Render<ConfiguracionPage>();
+        // Tanda F4: el archivo automático está con las plantillas, en «Recordatorios».
+        cut.Find("[data-test=cat-plantillas]").Click();
 
         cut.Find("input[data-test=dias-archivar]").Change("0");
 
