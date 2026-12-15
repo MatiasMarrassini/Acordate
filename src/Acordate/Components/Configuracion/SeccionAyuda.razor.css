@@ -5,3 +5,4 @@
 .correos span { overflow-wrap: anywhere; }
 .legales { font-size: 14px; color: var(--ac-texto2); }
 .legales a { color: var(--ac-hoy-texto, #4c5fd5); }
+.abrir-con { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 0; }
