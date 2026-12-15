@@ -30,6 +30,7 @@
             case "notificaciones": <SeccionNotificaciones />; break;
             case "ia": <SeccionIa />; break;
             case "datos": <SeccionDatos />; break;
+            case "ayuda": <SeccionAyuda />; break;
             default: <SeccionProximamente />; break;
         }
     </section>
@@ -47,6 +48,7 @@
         ("notificaciones", "Notificaciones", Icons.Material.Outlined.Notifications),
         ("ia", "IA", Icons.Material.Outlined.AutoAwesome),
         ("datos", "Datos", Icons.Material.Outlined.Storage),
+        ("ayuda", "Ayuda y comentarios", Icons.Material.Outlined.HelpOutline),
     ];
 
     private string _actual = "general";

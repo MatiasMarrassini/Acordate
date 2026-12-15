@@ -1,0 +1,60 @@
+@using Acordate.Services
+@inject IJSRuntime Js
+
+<h2 class="seccion-titulo">Ayuda y comentarios</h2>
+
+<p class="ayuda">¿Se te ocurrió algo o encontraste un problema? Se abre un mail listo para mandar; antes de enviarlo podés ver y cambiar todo lo que dice.</p>
+
+<div class="botones">
+    <a class="opcion" data-test="ayuda-sugerencia" href="@Comentarios.EnlaceSugerencia()">Mandar una sugerencia</a>
+    <a class="opcion" data-test="ayuda-problema" href="@Comentarios.EnlaceProblema(_navegador, DateOnly.FromDateTime(DateTime.Now))">Reportar un problema</a>
+</div>
+
+<p class="etiqueta">Si no se abre tu correo, escribí a:</p>
+<ul class="correos">
+    <li><span>Sugerencias: @Comentarios.CorreoSugerencias</span>
+        <button type="button" class="opcion chico" data-test="ayuda-copiar-sugerencia" @onclick="() => CopiarAsync(Comentarios.CorreoSugerencias)">Copiar</button></li>
+    <li><span>Problemas: @Comentarios.CorreoProblemas</span>
+        <button type="button" class="opcion chico" data-test="ayuda-copiar-problema" @onclick="() => CopiarAsync(Comentarios.CorreoProblemas)">Copiar</button></li>
+</ul>
+@if (_copiado is not null)
+{
+    <p class="ayuda" role="status" data-test="ayuda-copiado">@_copiado</p>
+}
+
+<p class="etiqueta">Acordate</p>
+<p class="legales">
+    <a data-test="ayuda-privacidad" href="@(Sitio)privacidad.html" target="_blank" rel="noopener">Privacidad</a> ·
+    <a data-test="ayuda-condiciones" href="@(Sitio)condiciones.html" target="_blank" rel="noopener">Condiciones</a> ·
+    <a data-test="ayuda-creditos" href="@(Sitio)creditos.html" target="_blank" rel="noopener">Créditos</a>
+</p>
+
+@code {
+    private const string Sitio = "https://matiasmarrassini.github.io/Acordate/";
+    private string? _navegador;
+    private string? _copiado;
+
+    protected override async Task OnAfterRenderAsync(bool primera)
+    {
+        if (!primera) return;
+        try
+        {
+            await using var m = await Js.InvokeAsync<IJSObjectReference>("import", "./js/acordate-util.js");
+            _navegador = await m.InvokeAsync<string?>("infoNavegador");
+            StateHasChanged();
+        }
+        catch (JSException) { }
+        catch (TaskCanceledException) { }
+    }
+
+    private async Task CopiarAsync(string texto)
+    {
+        try
+        {
+            await using var m = await Js.InvokeAsync<IJSObjectReference>("import", "./js/acordate-util.js");
+            await m.InvokeVoidAsync("copiarTexto", texto);
+            _copiado = "Copiado.";
+        }
+        catch (JSException) { _copiado = "No se pudo copiar: seleccioná la dirección y copiala a mano."; }
+    }
+}

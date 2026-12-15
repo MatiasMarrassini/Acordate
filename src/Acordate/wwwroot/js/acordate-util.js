@@ -17,3 +17,12 @@ export function escucharVisibilidad(dotnet) {
         if (document.visibilityState === "visible") dotnet.invokeMethodAsync("AlVolver");
     });
 }
+
+// «Ayuda y comentarios»: el navegador va al final del mail de un problema, y las direcciones se pueden copiar.
+export function infoNavegador() {
+    return navigator.userAgent;
+}
+
+export function copiarTexto(texto) {
+    return navigator.clipboard.writeText(texto);
+}
