@@ -232,4 +232,18 @@ public class InicioTests : MudBunitContext
             Assert.Single(cut.FindAll($"[data-rutina-hoy='{jueves.Id}']"));
         });
     }
+    [Fact]
+    public async Task Pagina_TocarUnDia_AbreUnRecordatorioNuevoEnEseDia()
+    {
+        var cut = Render<Acordate.Pages.Inicio>();
+
+        cut.Find("[data-dia='2026-12-11']").Click();
+        _dialogos.WaitForElement("input[data-test=titulo]").Change("Turno dentista");
+        _dialogos.Find("[data-test=guardar]").Click();
+
+        _dialogos.WaitForAssertion(() => Assert.Single(_repo.ObtenerTodosAsync().GetAwaiter().GetResult()));
+        var r = Assert.Single(await _repo.ObtenerTodosAsync());
+        Assert.Equal("Turno dentista", r.Titulo);
+        Assert.Equal(new DateOnly(2026, 12, 11), r.Fecha);
+    }
 }
