@@ -168,4 +168,33 @@ public class TableroTests : MudBunitContext
         Assert.Equal("Ayer", cut.Find($"[data-columna={EstadoTablero.Finalizado}] .chip-fecha").TextContent.Trim());
         Assert.Empty(cut.FindAll(".chip-fecha.vencida"));
     }
+
+    // ---- Tanda F4: estados vacíos ----
+
+    [Fact]
+    public void SinRecordatorios_ExplicaComoEmpezar()
+    {
+        var cut = Render<Tablero>();
+
+        cut.WaitForAssertion(() => Assert.Contains("Todavía no tenés recordatorios", cut.Find("[data-test=tablero-vacio]").TextContent));
+    }
+
+    [Fact]
+    public void ConFiltroSinCoincidencias_LoDice()
+    {
+        Card("Banco", EstadoTablero.Pendiente, 0);
+        var cut = Render<Tablero>(p => p.Add(t => t.Filtro, FiltroRecordatorios.Ninguno with { Fecha = FiltroFecha.SinFecha, Importancias = [Importancia.Urgente] }));
+
+        cut.WaitForAssertion(() => Assert.Contains("Nada coincide con los filtros", cut.Find("[data-test=tablero-vacio]").TextContent));
+    }
+
+    [Fact]
+    public void ConRecordatorios_NoMuestraElAviso()
+    {
+        Card("Banco", EstadoTablero.Pendiente, 0);
+        var cut = Render<Tablero>();
+
+        cut.WaitForAssertion(() => Assert.Contains("Banco", cut.Markup));
+        Assert.Empty(cut.FindAll("[data-test=tablero-vacio]"));
+    }
 }
