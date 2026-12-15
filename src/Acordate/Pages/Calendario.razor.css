@@ -29,3 +29,9 @@
 .centinela { height: 1px; }
 .mas-meses { display: block; margin: 16px auto 4px; font: inherit; font-size: 14px; padding: 6px 14px; border-radius: 6px; cursor: pointer;
     border: 1px solid var(--ac-linea, rgba(127,127,127,.4)); background: transparent; color: inherit; }
+
+/* Celular: los controles en dos renglones (flechas y vista arriba; rutinas e imprimir abajo), con botones para el dedo. */
+@media (max-width: 700px) {
+    .controles { width: 100%; justify-content: space-between; row-gap: 8px; }
+    .vb { min-height: 36px; min-width: 40px; font-size: 14px; }
+}

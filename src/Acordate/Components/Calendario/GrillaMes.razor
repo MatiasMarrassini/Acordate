@@ -18,15 +18,35 @@
         var externos = _externos.TryGetValue(dia, out var listaExt) ? listaExt : [];
         var lugarExternos = Math.Max(0, MaxPorCelda - eventos.Count);
         var total = eventos.Count + externos.Count;
-        <div class="celda @(dia == Hoy ? "hoy" : "") @(AlCrear.HasDelegate ? "clickeable" : "") @(_sobre == dia ? "destino" : "")"
+        <div class="celda @(dia == Hoy ? "hoy" : "") @(AlCrear.HasDelegate || Compacta ? "clickeable" : "") @(_sobre == dia ? "destino" : "") @(Compacta ? "compacta" : "")"
              data-dia="@dia.ToString("yyyy-MM-dd")" data-grilla-dia
-             tabindex="@(dia == _marcado ? "0" : "-1")" aria-label="@dia.ToString("dddd d 'de' MMMM", Es)"
+             tabindex="@(dia == _marcado ? "0" : "-1")" aria-label="@EtiquetaDia(dia, total)"
              @ref="_celdas[esteDia]" @onkeydown="e => TeclaDiaAsync(e, esteDia)"
-             @onclick="() => CrearAsync(esteDia)"
+             @onclick="() => TocarDiaAsync(esteDia)"
              @ondragenter="() => { if (Arrastre.Item is not null) _sobre = esteDia; }"
              @ondragover="() => { }" @ondragover:preventDefault="AlMover.HasDelegate"
              @ondrop="() => SoltarAsync(esteDia)">
             <div class="numero">@dia.Day</div>
+            @if (Compacta)
+            {
+                @* Celular: un punto por cosa (hasta tres) y «+» si hay más; al tocar el día se ve ese día. *@
+                <div class="puntos" aria-hidden="true">
+                    @foreach (var r in eventos.Take(MaxPorCelda))
+                    {
+                        <span class="punto" style="background:@PresentacionRecordatorio.VariableColor(r.Importancia)"></span>
+                    }
+                    @foreach (var e in externos.Take(lugarExternos))
+                    {
+                        <span class="punto" style="background:@(e.Color ?? "var(--ac-texto2)")"></span>
+                    }
+                    @if (total > MaxPorCelda)
+                    {
+                        <span class="mas-puntos">+</span>
+                    }
+                </div>
+            }
+            else
+            {
             @foreach (var r in eventos.Take(MaxPorCelda))
             {
                 var color = PresentacionRecordatorio.VariableColor(r.Importancia);
@@ -61,6 +81,7 @@
                     <div class="mas">+@resto más</div>
                 }
             }
+            }
         </div>
     }
 </div>
@@ -80,6 +101,8 @@
     /// <summary>Soltar un evento en otro día. Sin este callback no se puede arrastrar.</summary>
     [Parameter] public EventCallback<(Guid Id, DateOnly Dia)> AlMover { get; set; }
     [Parameter] public EventCallback<DateOnly> AlVerMas { get; set; }
+    /// <summary>Celular: puntos en vez de títulos, y tocar un día lo muestra (en vez de crear).</summary>
+    [Parameter] public bool Compacta { get; set; }
     /// <summary>Eventos de Google: solo lectura, con el color de su calendario.</summary>
     [Parameter] public IReadOnlyList<EventoExterno> Externos { get; set; } = [];
     [Parameter] public EventCallback<EventoExterno> AlAbrirExterno { get; set; }
@@ -120,7 +143,7 @@
             _enfocar = true;
             return;
         }
-        if (e.Key is "Enter" or " ") await CrearAsync(dia);
+        if (e.Key is "Enter" or " ") await TocarDiaAsync(dia);
     }
 
     private static async Task TeclaChipAsync(KeyboardEventArgs e, Func<Task> abrir)
@@ -136,6 +159,17 @@
     }
 
     private Task CrearAsync(DateOnly dia) => AlCrear.HasDelegate ? AlCrear.InvokeAsync(dia) : Task.CompletedTask;
+
+    // En el mes compacto no se ven los títulos: el lector de pantalla dice cuántas cosas hay.
+    private string EtiquetaDia(DateOnly dia, int total)
+    {
+        var nombre = dia.ToString("dddd d 'de' MMMM", Es);
+        if (!Compacta || total == 0) return nombre;
+        return total == 1 ? $"{nombre}, 1 cosa" : $"{nombre}, {total} cosas";
+    }
+
+    private Task TocarDiaAsync(DateOnly dia) =>
+        Compacta ? (AlVerMas.HasDelegate ? AlVerMas.InvokeAsync(dia) : Task.CompletedTask) : CrearAsync(dia);
 
     private async Task SoltarAsync(DateOnly dia)
     {

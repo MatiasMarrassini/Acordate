@@ -39,3 +39,25 @@ export function observarFinal(elemento, dotnet) {
     elemento._acordateObservador = o;
     o.observe(elemento);
 }
+
+// ¿La pantalla es de celular? Devuelve el valor actual y avisa a .NET cada vez que cruza el ancho.
+export function observarAncho(dotnet, px) {
+    const consulta = window.matchMedia(`(max-width: ${px}px)`);
+    let ultimo = consulta.matches;
+    // "change" alcanza en los navegadores; "resize" cubre los que no lo disparan. Solo se avisa si cruzó el ancho.
+    const revisar = () => {
+        if (consulta.matches === ultimo) return;
+        ultimo = consulta.matches;
+        dotnet.invokeMethodAsync("AlCambiarAncho", ultimo);
+    };
+    consulta.addEventListener("change", revisar);
+    window.addEventListener("resize", revisar);
+    // El alto que de verdad se ve (sin el teclado del teléfono): lo usan los diálogos a pantalla completa.
+    const vv = window.visualViewport;
+    if (vv) {
+        const alto = () => document.documentElement.style.setProperty("--alto-visible", `${vv.height}px`);
+        vv.addEventListener("resize", alto);
+        alto();
+    }
+    return ultimo;
+}

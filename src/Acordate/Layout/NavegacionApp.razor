@@ -1,0 +1,19 @@
+@using Acordate.Services
+@implements IDisposable
+@inject IPantalla Pantalla
+
+@* En la compu, la barra lateral; en el celular, la barra de abajo. Cambia sola al girar el teléfono o achicar la ventana. *@
+@if (Pantalla.EsCelular)
+{
+    <BarraInferior />
+}
+else
+{
+    <Sidebar />
+}
+
+@code {
+    protected override void OnInitialized() => Pantalla.Cambio += AlCambiar;
+    private void AlCambiar() => InvokeAsync(StateHasChanged);
+    public void Dispose() => Pantalla.Cambio -= AlCambiar;
+}

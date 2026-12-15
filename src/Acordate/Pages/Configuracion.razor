@@ -1,11 +1,17 @@
 @page "/configuracion"
 @using Acordate.Components.Configuracion
+@using Acordate.Services
+@implements IDisposable
+@inject IPantalla Pantalla
 
 <PageTitle>Configuración · Acordate</PageTitle>
 
 <h1 class="titulo-pagina">Configuración</h1>
 
-<div class="config">
+<div class="config @(Pantalla.EsCelular ? "celular" : "")">
+    @* En el celular se recorre en dos pasos: la lista, y al tocar una categoría, solo esa sección. *@
+    @if (!Pantalla.EsCelular || !_enSeccion)
+    {
     <nav class="ac-panel categorias" aria-label="Categorías">
         @foreach (var (grupo, categorias) in Grupos)
         {
@@ -13,16 +19,23 @@
             @foreach (var (clave, titulo, icono) in categorias)
             {
                 <button type="button" data-test="cat-@clave"
-                        class="categoria @(clave == _actual ? "activa" : "")" aria-current="@(clave == _actual ? "page" : null)"
-                        @onclick="() => _actual = clave">
+                        class="categoria @(Marcada(clave) ? "activa" : "")" aria-current="@(Marcada(clave) ? "page" : null)"
+                        @onclick="() => Elegir(clave)">
                     <MudIcon Icon="@icono" Size="Size.Small" />
                     <span>@titulo</span>
                 </button>
             }
         }
     </nav>
+    }
 
+    @if (!Pantalla.EsCelular || _enSeccion)
+    {
     <section class="ac-panel contenido-config">
+        @if (Pantalla.EsCelular)
+        {
+            <button type="button" class="volver" data-test="volver-config" @onclick="() => _enSeccion = false">‹ Configuración</button>
+        }
         @switch (_actual)
         {
             case "cuenta": <SeccionCuenta />; break;
@@ -37,6 +50,7 @@
             default: <SeccionProximamente />; break;
         }
     </section>
+    }
 </div>
 
 @code {
@@ -65,4 +79,18 @@
     ];
 
     private string _actual = "general";
+    private bool _enSeccion;
+
+    // En el celular la lista se ve sola, sin nada elegido todavía.
+    private bool Marcada(string clave) => clave == _actual && !Pantalla.EsCelular;
+
+    private void Elegir(string clave)
+    {
+        _actual = clave;
+        _enSeccion = true;
+    }
+
+    protected override void OnInitialized() => Pantalla.Cambio += AlCambiar;
+    private void AlCambiar() => InvokeAsync(StateHasChanged);
+    public void Dispose() => Pantalla.Cambio -= AlCambiar;
 }

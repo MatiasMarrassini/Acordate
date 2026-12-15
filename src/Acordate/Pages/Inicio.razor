@@ -10,6 +10,7 @@
 @inject TimeProvider Tiempo
 @inject NavigationManager Nav
 @inject Acordate.Services.Google.GoogleCalendarService Google
+@inject IPantalla Pantalla
 
 <PageTitle>Inicio · Acordate</PageTitle>
 
@@ -33,12 +34,20 @@
     {
         <GrillaMes Rango="AgendaInicio.Rango(_vista, Hoy, Cfg.Actual.PrimerDiaSemana)" Hoy="Hoy" PrimerDia="Cfg.Actual.PrimerDiaSemana" Recordatorios="_activos" AlAbrir="AbrirAsync"
                    AlCrear="CrearAsync" Externos="_externos" AlAbrirExterno="AbrirExternoAsync"
-                   AlVerMas="@(dia => Nav.NavigateTo($"calendario?vista=semana&dia={dia:yyyy-MM-dd}"))" />
+                   AlVerMas="@(dia => Nav.NavigateTo($"calendario?vista=semana&dia={dia:yyyy-MM-dd}"))" Compacta="Pantalla.EsCelular" />
     }
     else
     {
         @* Tanda F3: la semana dividida por horas; lo que no tiene hora va en la franja «Todo el día». *@
-        <VistaSemana Desde="AgendaInicio.Rango(VistaInicio.Semana, Hoy, Cfg.Actual.PrimerDiaSemana).Desde" Hoy="Hoy"
+        @if (Pantalla.EsCelular)
+        {
+            @* En el celular entran tres días: desde hoy, y las flechas mueven de a tres. *@
+            <div class="flechas-dias">
+                <button type="button" class="vb" data-test="dias-anteriores" aria-label="Tres días antes" @onclick="() => _corrimiento -= DiasCelular">‹</button>
+                <button type="button" class="vb" data-test="dias-siguientes" aria-label="Tres días después" @onclick="() => _corrimiento += DiasCelular">›</button>
+            </div>
+        }
+        <VistaSemana Desde="DesdeSemana" Dias="@(Pantalla.EsCelular ? DiasCelular : 7)" Hoy="Hoy"
                      Recordatorios="_activos" AlAbrir="AbrirAsync" Externos="_externos" AlAbrirExterno="AbrirExternoAsync"
                      AlCrear="@(x => CrearEnHoraAsync(x.Dia, x.Hora))" AlMover="MoverEnSemanaAsync" />
     }
@@ -54,6 +63,12 @@
     private DateOnly Hoy => DateOnly.FromDateTime(Ahora);
 
     private VistaInicio _vista;
+
+    private const int DiasCelular = 3;
+    private int _corrimiento;
+    private DateOnly DesdeSemana => Pantalla.EsCelular
+        ? Hoy.AddDays(_corrimiento)
+        : AgendaInicio.Rango(VistaInicio.Semana, Hoy, Cfg.Actual.PrimerDiaSemana).Desde;
     private IReadOnlyList<Recordatorio> _activos = [];
     private ITimer? _reloj;
 
@@ -62,6 +77,7 @@
         // La vista por defecto sale de Configuración; cambiarla acá no la guarda.
         _vista = Cfg.Actual.VistaInicio == VistaInicio.Mes ? VistaInicio.Mes : VistaInicio.Semana;
         Cfg.Cambio += Refrescar;
+        Pantalla.Cambio += AlCambiarPantalla;
         // Cualquier cambio en los recordatorios (diálogo, tildar, archivado automático) recarga los datos.
         // "Hoy" se recalcula en cada render; el reloj de un minuto cubre el paso de la medianoche.
         Svc.Cambio += Recargar;
@@ -96,6 +112,13 @@
 
     private void Refrescar() => InvokeAsync(StateHasChanged);
 
+    // Al girar el teléfono o cambiar el ancho, los tres días vuelven a arrancar hoy.
+    private void AlCambiarPantalla() => InvokeAsync(() =>
+    {
+        _corrimiento = 0;
+        StateHasChanged();
+    });
+
     private void Recargar() => InvokeAsync(async () =>
     {
         _activos = await Svc.ObtenerActivosAsync();
@@ -105,6 +128,7 @@
     public void Dispose()
     {
         Cfg.Cambio -= Refrescar;
+        Pantalla.Cambio -= AlCambiarPantalla;
         Svc.Cambio -= Recargar;
         Google.Cambio -= RecargarExternos;
         _reloj?.Dispose();

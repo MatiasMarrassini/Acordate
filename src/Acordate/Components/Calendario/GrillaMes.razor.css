@@ -16,3 +16,31 @@
 .mas.boton { background: none; border: none; font: inherit; font-size: 11px; cursor: pointer; color: var(--ac-hoy-texto); }
 .mas.boton:hover { text-decoration: underline; }
 .celda:focus-visible, .evento:focus-visible, .mas.boton:focus-visible { outline: 2px solid var(--ac-hoy-texto); outline-offset: 2px; }
+
+/* Celular: celdas bajas con puntos de colores. */
+.celda.compacta {
+    min-height: 52px;
+    padding: 4px;
+    text-align: center;
+}
+
+.puntos {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 3px;
+    margin-top: 4px;
+}
+
+.punto {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+}
+
+.mas-puntos {
+    font-size: 11px;
+    line-height: 7px;
+    color: var(--ac-texto2);
+}

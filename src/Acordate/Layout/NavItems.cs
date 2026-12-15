@@ -33,6 +33,14 @@ public static class NavItems
     public static IReadOnlyList<NavItem> Visibles(Configuracion c) =>
         Ordenadas(c).Where(n => n.Clave == ClaveInicio || !(c.PestanasOcultas ?? []).Contains(n.Clave)).ToList();
 
+    /// <summary>Las que van siempre en la barra de abajo del celular (Pestañas no las oculta ahí).</summary>
+    public static IReadOnlyList<NavItem> EnBarraInferior { get; } =
+        new[] { "inicio", "recordatorios", "notas" }.Select(c => Principales.First(n => n.Clave == c)).ToList();
+
+    /// <summary>Las que van en «Más» del celular: las visibles que no están en la barra, en el orden elegido.</summary>
+    public static IReadOnlyList<NavItem> EnMas(Configuracion c) =>
+        Visibles(c).Where(n => !EnBarraInferior.Contains(n)).ToList();
+
     private static int IndexOf<T>(this IReadOnlyList<T> lista, T valor)
     {
         for (var i = 0; i < lista.Count; i++) if (Equals(lista[i], valor)) return i;

@@ -1,4 +1,4 @@
-﻿.app {
+.app {
     min-height: 100vh;
     background: var(--ac-fondo-app, var(--ac-fondo));
 }
@@ -12,4 +12,13 @@
 
 .contenido.con-barra-fijada {
     margin-left: var(--ac-barra-max);
+}
+
+/* Celular (mismo corte que Pantalla.AnchoCelular): sin barra lateral; abajo, lugar para la barra de abajo. */
+@media (max-width: 700px) {
+    .contenido,
+    .contenido.con-barra-fijada {
+        margin-left: 0;
+        padding: 16px 12px calc(76px + env(safe-area-inset-bottom));
+    }
 }

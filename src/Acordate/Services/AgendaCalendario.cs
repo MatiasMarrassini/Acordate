@@ -35,7 +35,12 @@ public static class AgendaCalendario
         if (vista == VistaCalendario.Mes) return $"{Meses[ancla.Month - 1]} {ancla.Year}";
 
         var r = Rango(vista, ancla, primerDia);
-        var (d, h) = (r.Desde, r.Hasta);
+        return TituloDias(r.Desde, r.Hasta);
+    }
+
+    /// <summary>«9 – 11 dic 2026», «28 dic – 3 ene» con años, etc.</summary>
+    public static string TituloDias(DateOnly d, DateOnly h)
+    {
         if (d.Year != h.Year) return $"{d.Day} {MesesCortos[d.Month - 1]} {d.Year} – {h.Day} {MesesCortos[h.Month - 1]} {h.Year}";
         if (d.Month != h.Month) return $"{d.Day} {MesesCortos[d.Month - 1]} – {h.Day} {MesesCortos[h.Month - 1]} {h.Year}";
         return $"{d.Day} – {h.Day} {MesesCortos[h.Month - 1]} {h.Year}";

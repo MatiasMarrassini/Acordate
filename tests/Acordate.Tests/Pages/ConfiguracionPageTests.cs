@@ -26,6 +26,62 @@ public class ConfiguracionPageTests : MudBunitContext
         Render<MudPopoverProvider>();
     }
 
+    private Acordate.Tests.Fakes.PantallaFija Pantalla => (Acordate.Tests.Fakes.PantallaFija)Services.GetRequiredService<IPantalla>();
+
+    [Fact]
+    public void Celular_MuestraSoloLaLista()
+    {
+        Pantalla.Cambiar(true);
+        var cut = Render<ConfiguracionPage>();
+
+        Assert.NotEmpty(cut.FindAll("[data-test=cat-general]"));
+        Assert.Empty(cut.FindAll(".contenido-config"));
+        Assert.Empty(cut.FindAll("[data-test=volver-config]"));
+    }
+
+    [Fact]
+    public void Celular_TocarCategoria_MuestraLaSeccionYVolver()
+    {
+        Pantalla.Cambiar(true);
+        var cut = Render<ConfiguracionPage>();
+
+        cut.Find("[data-test=cat-diseno]").Click();
+
+        Assert.Empty(cut.FindAll("[data-test^=cat-]"));
+        Assert.Contains("Tema y fondo", cut.Find(".contenido-config").TextContent);
+        Assert.Contains("Configuración", cut.Find("[data-test=volver-config]").TextContent);
+    }
+
+    [Fact]
+    public void Celular_Volver_MuestraLaLista()
+    {
+        Pantalla.Cambiar(true);
+        var cut = Render<ConfiguracionPage>();
+        cut.Find("[data-test=cat-diseno]").Click();
+
+        cut.Find("[data-test=volver-config]").Click();
+
+        Assert.NotEmpty(cut.FindAll("[data-test=cat-diseno]"));
+        Assert.Empty(cut.FindAll(".contenido-config"));
+    }
+
+    [Fact]
+    public void Configuracion_AlPasarACompu_MuestraListaYSeccion()
+    {
+        Pantalla.Cambiar(true);
+        var cut = Render<ConfiguracionPage>();
+        cut.Find("[data-test=cat-diseno]").Click();
+
+        cut.InvokeAsync(() => Pantalla.Cambiar(false));
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.NotEmpty(cut.FindAll("[data-test=cat-diseno]"));
+            Assert.Contains("Tema y fondo", cut.Find(".contenido-config").TextContent);
+            Assert.Empty(cut.FindAll("[data-test=volver-config]"));
+        });
+    }
+
     [Fact]
     public void MuestraLasCategoriasEnOrden()
     {

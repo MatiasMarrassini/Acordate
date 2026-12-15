@@ -606,4 +606,84 @@ public class CalendarioTests : MudBunitContext
 
         Assert.Empty(cut.FindAll("[data-test=selector-mes]"));
     }
+
+    // ---- Celular: la semana se ve de a tres días ----
+
+    [Fact]
+    public void Calendario_Celular_SemanaDeTresDias()
+    {
+        ((Acordate.Tests.Fakes.PantallaFija)Services.GetRequiredService<IPantalla>()).Cambiar(true);
+        var cut = Pagina("?vista=semana&dia=2026-12-09");
+
+        Assert.Equal(["2026-12-09", "2026-12-10", "2026-12-11"], cut.FindAll(".cabecera-dia").Select(e => e.GetAttribute("data-dia")).ToList());
+        Assert.Equal("9 – 11 dic 2026", Titulo(cut));
+
+        cut.Find("[data-test=siguiente]").Click();
+
+        Assert.Equal("2026-12-12", cut.Find(".cabecera-dia").GetAttribute("data-dia"));
+        Assert.Equal("12 – 14 dic 2026", Titulo(cut));
+    }
+
+    // ---- Celular: el mes compacto, con puntos ----
+
+    [Fact]
+    public void Compacta_MuestraPuntosEnVezDeTitulos()
+    {
+        Guardar("Dentista", Hoy);
+        var cut = Grilla(p => p.Add(c => c.Compacta, true));
+
+        var celda = cut.Find("[data-dia='2026-12-09']");
+        Assert.Single(celda.QuerySelectorAll(".punto"));
+        Assert.DoesNotContain("Dentista", celda.TextContent);
+        Assert.Empty(cut.FindAll(".evento"));
+    }
+
+    [Fact]
+    public void Compacta_ConMuchos_MuestraTresPuntosYMas()
+    {
+        for (var i = 0; i < 5; i++) Guardar($"Cosa {i}", Hoy);
+        var cut = Grilla(p => p.Add(c => c.Compacta, true));
+
+        var celda = cut.Find("[data-dia='2026-12-09']");
+        Assert.Equal(3, celda.QuerySelectorAll(".punto").Length);
+        Assert.Equal("+", celda.QuerySelector(".mas-puntos")!.TextContent.Trim());
+    }
+
+    [Fact]
+    public void Compacta_EnterEnDia_VeElDia()
+    {
+        DateOnly? visto = null, creado = null;
+        var cut = Grilla(p => p.Add(c => c.Compacta, true)
+            .Add(c => c.AlVerMas, (DateOnly d) => visto = d)
+            .Add(c => c.AlCrear, (DateOnly d) => creado = d));
+
+        cut.Find("[data-dia='2026-12-15']").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Enter" });
+
+        Assert.Equal(new DateOnly(2026, 12, 15), visto);
+        Assert.Null(creado);
+    }
+
+    [Fact]
+    public void Compacta_LaCeldaDiceCuantasCosasTiene()
+    {
+        Guardar("Dentista", Hoy);
+        Guardar("Médico", Hoy);
+        var cut = Grilla(p => p.Add(c => c.Compacta, true));
+
+        Assert.EndsWith(", 2 cosas", cut.Find("[data-dia='2026-12-09']").GetAttribute("aria-label"));
+    }
+
+    [Fact]
+    public void Compacta_TocarDia_VeElDia()
+    {
+        DateOnly? visto = null, creado = null;
+        var cut = Grilla(p => p.Add(c => c.Compacta, true)
+            .Add(c => c.AlVerMas, (DateOnly d) => visto = d)
+            .Add(c => c.AlCrear, (DateOnly d) => creado = d));
+
+        cut.Find("[data-dia='2026-12-15']").Click();
+
+        Assert.Equal(new DateOnly(2026, 12, 15), visto);
+        Assert.Null(creado);
+    }
 }

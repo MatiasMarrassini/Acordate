@@ -13,6 +13,8 @@ public abstract class MudBunitContext : BunitContext, IAsyncLifetime
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddMudServices();
+        // Compu, salvo que el test registre otra pantalla: la última registrada es la que se usa.
+        Services.AddSingleton<IPantalla>(sp => new Acordate.Tests.Fakes.PantallaFija());
         // Los tags se arman con lo que cada test registró (o con servicios vacíos si no lo registró);
         // solo se crean si un componente los pide.
         Services.AddSingleton(sp =>
