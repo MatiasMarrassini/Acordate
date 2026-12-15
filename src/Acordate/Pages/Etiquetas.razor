@@ -16,6 +16,12 @@
 @* Todo lo de un tag junto, como un Inicio filtrado (diseño de tags). *@
 <header class="encabezado">
     <h1>Etiquetas</h1>
+    @if (Tags.Todas.Count > 0)
+    {
+        @* Tanda F2: los colores, nombres y borrar se editan acá (antes estaba en Configuración). *@
+        <button type="button" class="opcion editar @(_editando ? "elegida" : "")" data-test="editar-etiquetas" aria-pressed="@(_editando ? "true" : "false")"
+                @onclick="() => _editando = !_editando">@(_editando ? "Listo" : "Editar etiquetas")</button>
+    }
     @if (Elegidas.Count > 0)
     {
         <div class="selector" role="group" aria-label="Vista del calendario">
@@ -35,6 +41,13 @@
 }
 else
 {
+    @if (_editando)
+    {
+        <section class="ac-panel edicion" data-test="edicion-etiquetas">
+            <Acordate.Components.Configuracion.SeccionEtiquetas />
+        </section>
+    }
+
     <nav class="lista" aria-label="Etiquetas">
         @foreach (var e in Tags.Todas)
         {
@@ -121,6 +134,7 @@ else
     [SupplyParameterFromQuery] public string? Modo { get; set; }
 
     private VistaInicio _vista;
+    private bool _editando;
     private IReadOnlyList<Recordatorio> _activos = [];
     private IReadOnlyList<Nota> _notas = [];
 

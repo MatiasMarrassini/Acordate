@@ -178,7 +178,6 @@ public class RutinasYArchivoTests : MudBunitContext
 
         cut.WaitForAssertion(() => Assert.DoesNotContain("Banco", cut.Markup));
         Assert.Contains("Examen", cut.Markup);
-        cut.Find("[data-test=vista-rutinas]").Click();
         Assert.Contains("Clases", cut.Markup);
         Assert.DoesNotContain("Regar", cut.Markup);
 
@@ -187,11 +186,15 @@ public class RutinasYArchivoTests : MudBunitContext
     }
 
     [Fact]
-    public void Recordatorios_SinEtiquetas_NoMuestraElFiltro()
+    public void Recordatorios_SinEtiquetas_ElFiltroNoTieneSeccionDeEtiquetas()
     {
+        // Tanda F2: «Filtros» aparece siempre (importancia y fecha); las etiquetas, solo si hay.
         var cut = Render<RecordatoriosPage>();
 
-        Assert.Empty(cut.FindAll("[data-test=filtro-etiquetas]"));
+        cut.Find("[data-test=abrir-filtro-etiquetas]").Click();
+
+        Assert.Empty(cut.FindAll("input[data-test^=filtro-tag-]"));
+        Assert.NotNull(cut.Find("[data-test=filtro-importancia-Alta]"));
     }
 
     [Fact]
@@ -284,7 +287,7 @@ public class RutinasYArchivoTests : MudBunitContext
         cut.WaitForAssertion(() => Assert.DoesNotContain("Apuntes", cut.Markup));
         Assert.DoesNotContain("Banco", cut.Markup);
         Assert.Contains("Examen", cut.Markup);
-        Assert.Contains("2 etiquetas", cut.Find("[data-test=abrir-filtro-etiquetas]").TextContent);
+        Assert.Equal("Filtros (1) ▾", cut.Find("[data-test=abrir-filtro-etiquetas]").TextContent.Trim());
     }
 
     [Fact]
@@ -311,7 +314,6 @@ public class RutinasYArchivoTests : MudBunitContext
         RutinaConRacha(7, 8);
         var cut = Render<RecordatoriosPage>();
 
-        cut.Find("[data-test=vista-rutinas]").Click();
 
         Assert.Contains("Esta semana", cut.Find("[data-test=resumen-rutina]").TextContent);
     }
@@ -336,5 +338,63 @@ public class RutinasYArchivoTests : MudBunitContext
     {
         var cut = Render<RecordatoriosPage>();
         Assert.Empty(cut.FindAll("[data-test=desde-plantilla]"));
+    }
+
+    // ---- Tanda F2 ----
+
+    [Fact]
+    public void Pagina_PorDefecto_MuestraTableroYRutinasJuntos()
+    {
+        _repo.GuardarAsync(RecordatorioFactory.Crear(TipoRecordatorio.General, "Banco", Ahora)).GetAwaiter().GetResult();
+        Rutina("Regar", new Repeticion(FrecuenciaRepeticion.Diaria));
+
+        var cut = Render<RecordatoriosPage>();
+
+        Assert.Contains("Banco", cut.Find("[data-columna=Pendiente]").TextContent);
+        Assert.Contains("Regar", cut.Find("[data-test=seccion-rutinas]").TextContent);
+        Assert.Empty(cut.FindAll("[data-test=vista-rutinas]"));
+    }
+
+    [Fact]
+    public void Filtros_PorImportancia()
+    {
+        var alta = RecordatorioFactory.Crear(TipoRecordatorio.General, "Pagar la luz", Ahora);
+        alta.Importancia = Importancia.Alta;
+        _repo.GuardarAsync(alta).GetAwaiter().GetResult();
+        var baja = RecordatorioFactory.Crear(TipoRecordatorio.General, "Ordenar fotos", Ahora);
+        baja.Importancia = Importancia.Baja;
+        _repo.GuardarAsync(baja).GetAwaiter().GetResult();
+        var cut = Render<RecordatoriosPage>();
+
+        cut.Find("[data-test=abrir-filtro-etiquetas]").Click();
+        cut.Find("[data-test=filtro-importancia-Alta]").Click();
+
+        cut.WaitForAssertion(() => Assert.DoesNotContain("Ordenar fotos", cut.Markup));
+        Assert.Contains("Pagar la luz", cut.Markup);
+        Assert.Contains("1", cut.Find("[data-test=abrir-filtro-etiquetas]").TextContent);
+    }
+
+    [Fact]
+    public void Filtros_SinEtiquetas_IgualSeVen()
+    {
+        var cut = Render<RecordatoriosPage>();
+
+        Assert.NotNull(cut.Find("[data-test=abrir-filtro-etiquetas]"));
+    }
+
+    [Fact]
+    public void Filtros_Vencidos()
+    {
+        var vencido = RecordatorioFactory.Crear(TipoRecordatorio.General, "Renovar DNI", Ahora);
+        vencido.Fecha = DateOnly.FromDateTime(Ahora).AddDays(-3);
+        _repo.GuardarAsync(vencido).GetAwaiter().GetResult();
+        _repo.GuardarAsync(RecordatorioFactory.Crear(TipoRecordatorio.General, "Sin apuro", Ahora)).GetAwaiter().GetResult();
+        var cut = Render<RecordatoriosPage>();
+
+        cut.Find("[data-test=abrir-filtro-etiquetas]").Click();
+        cut.Find("[data-test=filtro-fecha-Vencidos]").Click();
+
+        cut.WaitForAssertion(() => Assert.DoesNotContain("Sin apuro", cut.Markup));
+        Assert.Contains("Renovar DNI", cut.Markup);
     }
 }

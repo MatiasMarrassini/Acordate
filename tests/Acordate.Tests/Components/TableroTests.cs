@@ -147,7 +147,7 @@ public class TableroTests : MudBunitContext
     {
         var facu = await Services.GetRequiredService<EtiquetasService>().ObtenerOCrearAsync("Facultad");
         var dialogos = Dialogos();
-        var cut = Render<Tablero>(p => p.Add(x => x.Filtro, new FiltroTags([facu!.Id])));
+        var cut = Render<Tablero>(p => p.Add(x => x.Filtro, FiltroRecordatorios.Ninguno with { Tags = new FiltroTags([facu!.Id]) }));
 
         cut.Find("[data-test=agregar-Pendiente]").Click();
         dialogos.WaitForElement("input[data-test=titulo]").Change("Leer apunte");

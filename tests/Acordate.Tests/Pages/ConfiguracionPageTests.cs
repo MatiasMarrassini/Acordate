@@ -33,7 +33,7 @@ public class ConfiguracionPageTests : MudBunitContext
 
         var claves = cut.FindAll("[data-test^=cat-]").Select(e => e.GetAttribute("data-test")).ToList();
 
-        Assert.Equal(["cat-cuenta", "cat-general", "cat-pestanas", "cat-diseno", "cat-etiquetas", "cat-plantillas", "cat-notificaciones", "cat-ia", "cat-datos", "cat-ayuda"], claves);
+        Assert.Equal(["cat-cuenta", "cat-general", "cat-pestanas", "cat-diseno", "cat-plantillas", "cat-notificaciones", "cat-ia", "cat-datos", "cat-ayuda"], claves);
     }
 
     [Fact]
@@ -94,12 +94,9 @@ public class ConfiguracionPageTests : MudBunitContext
 
     private EtiquetasService Etiquetas => Services.GetRequiredService<EtiquetasService>();
 
-    private IRenderedComponent<ConfiguracionPage> AbrirEtiquetas()
-    {
-        var cut = Render<ConfiguracionPage>();
-        cut.Find("[data-test=cat-etiquetas]").Click();
-        return cut;
-    }
+    // Tanda F2: se editan desde la pestaña Etiquetas, con el mismo componente.
+    private IRenderedComponent<Acordate.Components.Configuracion.SeccionEtiquetas> AbrirEtiquetas() =>
+        Render<Acordate.Components.Configuracion.SeccionEtiquetas>();
 
     [Fact]
     public void Etiquetas_SinEtiquetas_Explica()

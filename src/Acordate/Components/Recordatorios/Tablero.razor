@@ -38,9 +38,9 @@
 @code {
     [Parameter] public EventCallback<Guid> AlAbrir { get; set; }
     /// <summary>Si hay, solo se ven las cards con ese tag (y las nuevas lo llevan).</summary>
-    [Parameter] public FiltroTags Filtro { get; set; } = FiltroTags.Ninguno;
+    [Parameter] public FiltroRecordatorios Filtro { get; set; } = FiltroRecordatorios.Ninguno;
 
-    private bool Pasa(Recordatorio r) => Filtro.Coincide(r.Etiquetas);
+    private bool Pasa(Recordatorio r) => Filtro.Coincide(r, Hoy);
 
     private static readonly EstadoTablero[] Columnas = [EstadoTablero.Pendiente, EstadoTablero.EnCurso, EstadoTablero.Finalizado];
 
@@ -91,10 +91,11 @@
         _columnaBajoPuntero = null;
     }
 
-    // «+ Agregar» abre el diálogo completo, ya puesto en esa columna. Con un filtro puesto, lleva esos tags:
-    // si no, desaparecería apenas creado.
+    // «+ Agregar» abre el diálogo completo, ya puesto en esa columna. Con un filtro puesto, lleva esos tags
+    // (y la importancia, si se eligió una sola): si no, desaparecería apenas creado.
     private Task AgregarAsync(EstadoTablero columna) =>
-        AbrirRecordatorio.NuevoAsync(Dialogos, TipoRecordatorio.General, etiquetas: Filtro.Ids.ToList(), estado: columna);
+        AbrirRecordatorio.NuevoAsync(Dialogos, TipoRecordatorio.General, etiquetas: Filtro.Tags.Ids.ToList(), estado: columna,
+            importancia: Filtro.Importancias.Count == 1 ? Filtro.Importancias[0] : null);
 
     public void Dispose() => Svc.Cambio -= AlCambiar;
 }

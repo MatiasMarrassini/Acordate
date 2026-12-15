@@ -17,7 +17,7 @@
     }
     else if (!Visibles.Any())
     {
-        <p class="vacio">No hay rutinas con esa etiqueta.</p>
+        <p class="vacio">No hay rutinas con esos filtros.</p>
     }
     else
     {
@@ -44,9 +44,9 @@
 
     private IReadOnlyList<Recordatorio> _rutinas = [];
 
-    [Parameter] public FiltroTags Filtro { get; set; } = FiltroTags.Ninguno;
+    [Parameter] public FiltroRecordatorios Filtro { get; set; } = FiltroRecordatorios.Ninguno;
 
-    private IEnumerable<Recordatorio> Visibles => _rutinas.Where(r => Filtro.Coincide(r.Etiquetas));
+    private IEnumerable<Recordatorio> Visibles => _rutinas.Where(r => Filtro.Coincide(r, Hoy));
 
     private DateOnly Hoy => DateOnly.FromDateTime(Tiempo.GetLocalNow().DateTime);
 
