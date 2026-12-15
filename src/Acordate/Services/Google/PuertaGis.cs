@@ -12,11 +12,21 @@ public interface IPuertaGis
     /// <param name="hint">La cuenta que se sugiere en la ventana de Google (la de la sesión), o null.</param>
     Task<RespuestaGis?> PedirAsync(string clientId, string permisos, bool interactivo, string? hint);
     Task RevocarAsync(string token);
+
+    /// <summary>
+    /// Deja preparada la renovación para el próximo clic del usuario: Google necesita abrir una ventanita (que se cierra sola)
+    /// y el navegador la bloquea si no hubo un clic. Al renovarse, avisa con <see cref="Renovado"/>.
+    /// </summary>
+    Task RenovarAlTocarAsync(string clientId, string permisos, string? hint);
+    event Action<RespuestaGis>? Renovado;
 }
 
 public sealed class PuertaGis(IJSRuntime js) : IPuertaGis
 {
     private Task<IJSObjectReference>? _modulo;
+    private DotNetObjectReference<PuertaGis>? _yo;
+
+    public event Action<RespuestaGis>? Renovado;
 
     private Task<IJSObjectReference> Modulo() =>
         _modulo ??= js.InvokeAsync<IJSObjectReference>("import", "./js/acordate-google.js").AsTask();
@@ -36,4 +46,18 @@ public sealed class PuertaGis(IJSRuntime js) : IPuertaGis
     }
 
     public async Task RevocarAsync(string token) => await (await Modulo()).InvokeVoidAsync("revocar", token);
+
+    public async Task RenovarAlTocarAsync(string clientId, string permisos, string? hint)
+    {
+        try
+        {
+            _yo ??= DotNetObjectReference.Create(this);
+            await (await Modulo()).InvokeVoidAsync("renovarAlTocar", clientId, permisos, hint, _yo);
+        }
+        catch (JSException e) { Console.Error.WriteLine($"Acordate: no se pudo preparar la renovación de Google: {e.Message}"); }
+    }
+
+    [JSInvokable]
+    public void TokenRenovado(string token, int expiraEnSeg, string? scope) =>
+        Renovado?.Invoke(new RespuestaGis(token, expiraEnSeg, null, scope));
 }

@@ -18,8 +18,15 @@ public sealed class SesionGoogle(IPuertaGis gis, IConfiguration config, Registro
 {
     public const string Todos = ClienteDrive.Permiso + " " + ClienteGoogle.Permisos;
     private static readonly TimeSpan Margen = TimeSpan.FromMinutes(2);
+    // En los últimos minutos, un clic renueva antes de que venza (así no llega a aparecer «Reconectar»).
+    private static readonly TimeSpan Anticipo = TimeSpan.FromMinutes(10);
+    private DateTime? _preparadaPara;
 
     private HashSet<string>? _dados;
+    private bool _escuchando;
+
+    /// <summary>Se renovó el permiso con un clic del usuario: Drive y Calendar pueden volver solos.</summary>
+    public event Action? Renovada;
     // Drive y Calendar renuevan con el mismo vencimiento: un solo pedido a Google a la vez.
     private readonly SemaphoreSlim _pedido = new(1, 1);
 
@@ -66,12 +73,24 @@ public sealed class SesionGoogle(IPuertaGis gis, IConfiguration config, Registro
         var dados = await DadosAsync();
         var todosDados = pedidos.IsSubsetOf(dados);
 
-        if (todosDados && TokenActual is not null && VenceEn > Ahora + Margen) return TokenActual;
+        if (todosDados && TokenActual is not null && VenceEn > Ahora + Margen)
+        {
+            if (VenceEn < Ahora + Anticipo && _preparadaPara != VenceEn)
+            {
+                _preparadaPara = VenceEn;
+                await PrepararRenovacionAsync(dados);
+            }
+            return TokenActual;
+        }
         if (!interactivo)
         {
             // En silencio solo se pide lo que ya se dio: pedir algo nuevo necesita la ventana.
             if (!todosDados) return null;
-            if (!await PedirAsync(string.Join(' ', dados), interactivo: false, sumar: true)) return null;
+            if (!await PedirAsync(string.Join(' ', dados), interactivo: false, sumar: true))
+            {
+                await PrepararRenovacionAsync(dados);
+                return null;
+            }
         }
         else if (!await PedirAsync(permisos, interactivo: true, sumar: true))
         {
@@ -79,6 +98,37 @@ public sealed class SesionGoogle(IPuertaGis gis, IConfiguration config, Registro
         }
 
         return pedidos.IsSubsetOf(await DadosAsync()) ? TokenActual : null;
+    }
+
+    // En silencio no se pudo (el navegador bloquea la ventanita de Google sin un clic): se renueva en el próximo clic.
+    private async Task PrepararRenovacionAsync(HashSet<string> dados)
+    {
+        if (ClientId is not { } clientId || dados.Count == 0) return;
+        if (!_escuchando)
+        {
+            _escuchando = true;
+            gis.Renovado += r => _ = AlRenovarAsync(r);
+        }
+        await gis.RenovarAlTocarAsync(clientId, string.Join(' ', dados.Order()), (await almacen.LeerAsync()).Cuenta);
+    }
+
+    private async Task AlRenovarAsync(RespuestaGis r)
+    {
+        if (r.Token is null) return;
+        await _pedido.WaitAsync();
+        try
+        {
+            TokenActual = r.Token;
+            VenceEn = Ahora.AddSeconds(r.ExpiraEnSeg);
+            var dados = Separar(r.Scope ?? "");
+            dados.UnionWith(await DadosAsync());
+            await GuardarDadosAsync(dados);
+        }
+        finally
+        {
+            _pedido.Release();
+        }
+        Renovada?.Invoke();
     }
 
     public async Task<bool> TieneAsync(string permisos) => Separar(permisos).IsSubsetOf(await DadosAsync());

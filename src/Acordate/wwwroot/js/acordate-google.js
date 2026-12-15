@@ -52,3 +52,33 @@ export async function revocar(token) {
     await cargar();
     return new Promise(resolve => google.accounts.oauth2.revoke(token, () => resolve()));
 }
+
+// Renovar el permiso en el próximo clic. En silencio, Google necesita abrir una ventanita (se cierra sola) y el navegador
+// la bloquea si no hubo un clic del usuario: por eso, cada hora, cuando vencía el permiso, la app pedía «Reconectar».
+// La ventanita se abre dentro del propio clic (pointerdown), así el navegador la permite.
+let renovacion = null;
+
+export function renovarAlTocar(clientId, scope, hint, dotnet) {
+    renovacion = { clientId, scope, hint, dotnet };
+    document.removeEventListener("pointerdown", alTocar, true);
+    document.addEventListener("pointerdown", alTocar, true);
+}
+
+function alTocar() {
+    document.removeEventListener("pointerdown", alTocar, true);
+    const r = renovacion;
+    renovacion = null;
+    if (!r || !window.google?.accounts?.oauth2) return;
+    const cliente = google.accounts.oauth2.initTokenClient({
+        client_id: r.clientId,
+        scope: r.scope,
+        include_granted_scopes: true,
+        ...(r.hint ? { hint: r.hint } : {}),
+        callback: t => {
+            if (t && t.access_token && !t.error)
+                r.dotnet.invokeMethodAsync("TokenRenovado", t.access_token, Number(t.expires_in) || 3600, t.scope || null);
+        },
+        error_callback: () => { },
+    });
+    cliente.requestAccessToken({ prompt: "" });
+}
