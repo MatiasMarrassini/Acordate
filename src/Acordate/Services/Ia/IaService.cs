@@ -82,7 +82,10 @@ public sealed class IaService(IAlmacenIa almacen, FabricaClienteIa fabrica)
         }
         catch (Exception e) when (e is not ErrorIa and not OperationCanceledException)
         {
-            // Una respuesta con otra forma (un proxy, un JSON inesperado): nunca llega cruda a la pantalla.
+            // Una respuesta con otra forma (un proxy, un JSON inesperado): nunca llega cruda a la pantalla,
+            // pero queda en la consola del navegador para poder diagnosticarla. Solo el tipo, el mensaje y la pila:
+            // ningún cliente arma mensajes de error con la clave ni con el texto del usuario, y así tiene que seguir.
+            Console.Error.WriteLine($"Acordate · IA: {e.GetType().FullName}: {e.Message}\n{e.StackTrace}");
             throw new ErrorIa(ErrorIa.Ilegible);
         }
     }

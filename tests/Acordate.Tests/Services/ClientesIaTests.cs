@@ -116,6 +116,7 @@ public class ClientesIaTests
     [Theory]
     [InlineData(ProveedorIa.Gemini)]
     [InlineData(ProveedorIa.OpenAi)]
+    [InlineData(ProveedorIa.Claude)]
     public async Task OtroError_DiceElCodigo(ProveedorIa p)
     {
         var h = new HandlerFalso(HttpStatusCode.InternalServerError, "{}");
@@ -166,13 +167,20 @@ public class ClientesIaTests
         var r = await Cliente(ProveedorIa.Claude, h).CompletarAsync("instr", "texto", CancellationToken.None);
 
         Assert.Equal("Mejorado", r);
-        Assert.Equal("true", h.Pedido!.Headers.GetValues("anthropic-dangerous-direct-browser-access").Single());
+        // Directo por HTTP: la librería de C# no funciona dentro del navegador.
+        Assert.Equal("https://api.anthropic.com/v1/messages", h.Pedido!.RequestUri!.ToString());
+        Assert.Equal("k1", h.Pedido.Headers.GetValues("x-api-key").Single());
+        Assert.Equal("2026-10-21", h.Pedido.Headers.GetValues("anthropic-version").Single());
+        Assert.Equal("true", h.Pedido.Headers.GetValues("anthropic-dangerous-direct-browser-access").Single());
         Assert.Contains("server-side-fallback-2026-07-01", string.Join(",", h.Pedido.Headers.GetValues("anthropic-beta")));
         var cuerpo = JsonDocument.Parse(h.CuerpoPedido!).RootElement;
         Assert.Equal("m1", cuerpo.GetProperty("model").GetString());
         Assert.Equal("default", cuerpo.GetProperty("fallbacks").GetString());
         Assert.Equal("low", cuerpo.GetProperty("output_config").GetProperty("effort").GetString());
         Assert.False(cuerpo.TryGetProperty("temperature", out _));
+        Assert.Equal("instr", cuerpo.GetProperty("system").GetString());
+        Assert.Equal("user", cuerpo.GetProperty("messages")[0].GetProperty("role").GetString());
+        Assert.Equal("texto", cuerpo.GetProperty("messages")[0].GetProperty("content").GetString());
     }
 
     [Fact]
