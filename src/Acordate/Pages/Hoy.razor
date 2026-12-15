@@ -22,7 +22,7 @@
     @Seccion("Atrasado", "hoy-atrasados", a.Atrasados)
     @* Tanda F3: el día dividido por horas, con «Todo el día» arriba; tocar una hora crea ahí. *@
     <section class="ac-panel dia" data-test="hoy-dia">
-        <VistaSemana Desde="Dia" Dias="1" Hoy="Dia" Recordatorios="_activos" AlAbrir="AbrirAsync"
+        <VistaSemana Desde="Dia" Dias="1" Hoy="Dia" Recordatorios="@(_activos.Where(r => !a.Atrasados.Any(x => x.Id == r.Id)).ToList())" AlAbrir="AbrirAsync"
                      Externos="_externos" AlAbrirExterno="AbrirExternoAsync"
                      AlCrear="@(x => CrearAsync(x.Dia, x.Hora))" AlMover="MoverAsync" />
     </section>

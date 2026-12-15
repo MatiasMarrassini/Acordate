@@ -61,4 +61,19 @@ public class HoyPageTests : MudBunitContext
         var cut = Render<HoyPage>();
         Assert.Contains("No tenés nada para hoy", cut.Markup);
     }
+
+    [Fact]
+    public void RepetidoAtrasado_SoloApareceEnAtrasado()
+    {
+        // Tanda F3: lo que se repite y quedó atrasado va en «Atrasado», no también en la grilla del día.
+        var r = RecordatorioFactory.Crear(TipoRecordatorio.Importante, "Regar", Ahora);
+        r.Fecha = new DateOnly(2026, 12, 8);
+        r.Repeticion = new Repeticion(FrecuenciaRepeticion.Diaria);
+        _repo.GuardarAsync(r).GetAwaiter().GetResult();
+
+        var cut = Render<HoyPage>();
+
+        cut.WaitForAssertion(() => Assert.Contains("Regar", cut.Find("[data-test=hoy-atrasados]").TextContent));
+        Assert.DoesNotContain("Regar", cut.Find("[data-test=hoy-dia]").TextContent);
+    }
 }

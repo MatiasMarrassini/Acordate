@@ -579,4 +579,31 @@ public class CalendarioTests : MudBunitContext
 
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-test=mes-2027-04]")));
     }
+
+    [Fact]
+    public void Pagina_Mes_ArrastrarAlMesSiguiente_Reprograma()
+    {
+        // Tanda F3: con los meses seguidos se puede soltar en otra grilla.
+        var r = Guardar("Turno", new DateOnly(2026, 12, 30), new(10, 30));
+        var cut = Pagina();
+
+        cut.Find($"[data-evento='{r.Id}']").DragStart();
+        cut.Find("[data-test=mes-2027-01] .celda[data-dia='2027-01-02']").Drop();
+
+        cut.WaitForAssertion(() => Assert.Equal(new DateOnly(2027, 1, 2), _repo.ObtenerAsync(r.Id).GetAwaiter().GetResult()!.Fecha));
+    }
+
+    [Fact]
+    public void Pagina_TituloAbreElSelectorComoDialogo()
+    {
+        var cut = Pagina();
+        var titulo = cut.Find("[data-test=titulo]");
+
+        Assert.Equal("dialog", titulo.GetAttribute("aria-haspopup"));
+        Assert.Equal("Diciembre 2026", titulo.TextContent.Trim());   // la flechita no es parte del nombre
+        titulo.Click();
+        cut.Find(".titulo-con-selector").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Escape" });
+
+        Assert.Empty(cut.FindAll("[data-test=selector-mes]"));
+    }
 }

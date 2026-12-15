@@ -30,10 +30,12 @@ export function copiarTexto(texto) {
 // Calendario (tanda F3): avisa cuando el final de los meses se acerca a la vista, para cargar más.
 export function observarFinal(elemento, dotnet) {
     if (!elemento || !("IntersectionObserver" in window)) return;
+    elemento._acordateObservador?.disconnect();   // nunca dos observando el mismo final
     const o = new IntersectionObserver(entradas => {
         if (!entradas.some(e => e.isIntersecting)) return;
         o.disconnect();
         dotnet.invokeMethodAsync("CargarMas").catch(() => { /* la página ya no está */ });
     }, { rootMargin: "300px" });
+    elemento._acordateObservador = o;
     o.observe(elemento);
 }

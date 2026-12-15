@@ -23,7 +23,7 @@
              tabindex="@(dia == _marcado ? "0" : "-1")" aria-label="@dia.ToString("dddd d 'de' MMMM", Es)"
              @ref="_celdas[esteDia]" @onkeydown="e => TeclaDiaAsync(e, esteDia)"
              @onclick="() => CrearAsync(esteDia)"
-             @ondragenter="() => { if (_arrastrado is not null) _sobre = esteDia; }"
+             @ondragenter="() => { if (Arrastre.Item is not null) _sobre = esteDia; }"
              @ondragover="() => { }" @ondragover:preventDefault="AlMover.HasDelegate"
              @ondrop="() => SoltarAsync(esteDia)">
             <div class="numero">@dia.Day</div>
@@ -36,7 +36,7 @@
                      @onkeydown="e => TeclaChipAsync(e, () => AlAbrir.InvokeAsync(r.Id))" @onkeydown:stopPropagation
                      draggable="@(arrastrable ? "true" : "false")"
                      style="border-left:3px solid @color;background:color-mix(in srgb, @color 20%, transparent)"
-                     @ondragstart="() => { _arrastrado = r; _diaOrigen = esteDia; }" @ondragend="Limpiar"
+                     @ondragstart="() => { Arrastre.Item = r; Arrastre.Origen = esteDia; }" @ondragend="Limpiar"
                      @onclick="() => AlAbrir.InvokeAsync(r.Id)" @onclick:stopPropagation>@r.Titulo</div>
             }
             @foreach (var e in externos.Take(lugarExternos))
@@ -86,12 +86,12 @@
 
     private IReadOnlyDictionary<DateOnly, IReadOnlyList<Recordatorio>> _eventos = new Dictionary<DateOnly, IReadOnlyList<Recordatorio>>();
     private IReadOnlyDictionary<DateOnly, IReadOnlyList<EventoExterno>> _externos = new Dictionary<DateOnly, IReadOnlyList<EventoExterno>>();
-    private Recordatorio? _arrastrado;
-    // El día del chip que se agarró: uno de varios días se ve en cada uno y se corre lo mismo que se movió ese chip.
-    private DateOnly _diaOrigen;
     private DateOnly? _sobre;
 
     // Teclado: un solo día entra al Tab; las flechas lo mueven dentro de la grilla visible.
+    /// <summary>Qué se está arrastrando. El Calendario pasa uno solo a todos sus meses, así se puede soltar en otro mes (tanda F3).</summary>
+    [Parameter] public ArrastreCalendario Arrastre { get; set; } = new();
+
     private static readonly System.Globalization.CultureInfo Es = new("es-AR");
     private readonly Dictionary<DateOnly, ElementReference> _celdas = [];
     private DateOnly _marcado;
@@ -139,17 +139,17 @@
 
     private async Task SoltarAsync(DateOnly dia)
     {
-        var r = _arrastrado;
+        var r = Arrastre.Item;
         Limpiar();
         if (r is null || !AlMover.HasDelegate || r.Fecha is not { } inicio) return;
-        var nuevo = inicio.AddDays(dia.DayNumber - _diaOrigen.DayNumber);
+        var nuevo = inicio.AddDays(dia.DayNumber - Arrastre.Origen.DayNumber);
         if (nuevo == inicio) return;
         await AlMover.InvokeAsync((r.Id, nuevo));
     }
 
     private void Limpiar()
     {
-        _arrastrado = null;
+        Arrastre.Item = null;
         _sobre = null;
     }
 }

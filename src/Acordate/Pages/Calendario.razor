@@ -15,15 +15,15 @@
 
 <header class="encabezado">
     @* Tanda F3: tocar el título abre un selector para ir a un mes. *@
-    <div class="titulo-con-selector">
+    <div class="titulo-con-selector" @onkeydown="CerrarConEscape">
         <h1 class="titulo-pagina">
-            <button type="button" class="titulo-boton" data-test="titulo" aria-expanded="@(_selector ? "true" : "false")"
-                    title="Ir a un mes" @onclick="AlternarSelector">@AgendaCalendario.Titulo(_vista, _ancla, PrimerDia)</button>
+            <button type="button" class="titulo-boton" data-test="titulo" aria-haspopup="dialog" aria-expanded="@(_selector ? "true" : "false")"
+                    title="Ir a un mes" @ref="_botonTitulo" @onclick="AlternarSelector">@AgendaCalendario.Titulo(_vista, _ancla, PrimerDia)</button><span class="flechita" aria-hidden="true">▾</span>
         </h1>
         @if (_selector)
         {
             <div class="fondo-selector" @onclick="() => _selector = false"></div>
-            <div class="selector-mes" role="dialog" aria-label="Ir a un mes" data-test="selector-mes" @onkeydown="CerrarConEscape">
+            <div class="selector-mes" role="dialog" aria-label="Ir a un mes" data-test="selector-mes">
                 <div class="anio">
                     <button type="button" class="vb" data-test="anio-anterior" aria-label="Año anterior" @onclick="() => _anioSelector--">‹</button>
                     <span data-test="anio-elegido">@_anioSelector</span>
@@ -75,7 +75,7 @@
                 }
                 <GrillaMes Rango="AgendaCalendario.Rango(VistaCalendario.Mes, mes, PrimerDia)" Hoy="Hoy" PrimerDia="PrimerDia"
                            Recordatorios="_activos" IncluirRutinas="_mostrarRutinas"
-                           AlAbrir="AbrirAsync" Externos="_externos" AlAbrirExterno="AbrirExternoAsync" AlCrear="@(dia => CrearAsync(dia, null))" AlMover="MoverEnMesAsync" AlVerMas="VerSemana" />
+                           AlAbrir="AbrirAsync" Externos="_externos" AlAbrirExterno="AbrirExternoAsync" AlCrear="@(dia => CrearAsync(dia, null))" AlMover="MoverEnMesAsync" AlVerMas="VerSemana" Arrastre="_arrastre" />
             </div>
         }
         @if (_unMes)
@@ -110,6 +110,7 @@
     private const int MesesIniciales = 3, MaximoMeses = 36;
     private static readonly string[] MesesCortos = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
     private int _meses = MesesIniciales;
+    private readonly ArrastreCalendario _arrastre = new();
     private bool _unMes;
     private bool _selector;
     private int _anioSelector;
@@ -134,9 +135,14 @@
         _anioSelector = _ancla.Year;
     }
 
+    private ElementReference _botonTitulo;
+    private bool _enfocarTitulo;
+
     private void CerrarConEscape(KeyboardEventArgs e)
     {
-        if (e.Key == "Escape") _selector = false;
+        if (e.Key != "Escape" || !_selector) return;
+        _selector = false;
+        _enfocarTitulo = true;
     }
 
     private void ElegirMes(int mes)
@@ -145,6 +151,7 @@
         _ancla = new DateOnly(_anioSelector, mes, 1);
         _unMes = true;
         _selector = false;
+        _enfocarTitulo = true;   // el botón elegido desaparece: el foco vuelve al título
     }
 
     private void VerContinuo()
@@ -162,6 +169,11 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (_enfocarTitulo)
+        {
+            _enfocarTitulo = false;
+            try { await _botonTitulo.FocusAsync(); } catch (Exception) { /* sin el botón no pasa nada */ }
+        }
         // Al llegar al final de los meses se cargan más (IntersectionObserver); el botón queda para el teclado.
         if (_observando || _vista != VistaCalendario.Mes || _unMes || _meses >= MaximoMeses) return;
         _observando = true;
