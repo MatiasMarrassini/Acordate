@@ -33,7 +33,7 @@ public class ConfiguracionPageTests : MudBunitContext
 
         var claves = cut.FindAll("[data-test^=cat-]").Select(e => e.GetAttribute("data-test")).ToList();
 
-        Assert.Equal(["cat-cuenta", "cat-general", "cat-pestanas", "cat-diseno", "cat-etiquetas", "cat-plantillas", "cat-notificaciones", "cat-ia", "cat-datos"], claves);
+        Assert.Equal(["cat-cuenta", "cat-general", "cat-pestanas", "cat-diseno", "cat-etiquetas", "cat-plantillas", "cat-notificaciones", "cat-ia", "cat-datos", "cat-ayuda"], claves);
     }
 
     [Fact]
@@ -219,6 +219,36 @@ public class ConfiguracionPageTests : MudBunitContext
     }
 
     // ---- IA (tanda C) ----
+
+    [Fact]
+    public void Ayuda_TieneLosDosMailsYLasPaginasLegales()
+    {
+        var cut = Render<ConfiguracionPage>();
+        cut.Find("[data-test=cat-ayuda]").Click();
+
+        Assert.StartsWith("mailto:marrassinimatias+acordate-sugerencias@gmail.com", cut.Find("a[data-test=ayuda-sugerencia]").GetAttribute("href"));
+        Assert.StartsWith("mailto:marrassinimatias+acordate-bugs@gmail.com", cut.Find("a[data-test=ayuda-problema]").GetAttribute("href"));
+        foreach (var (test, pagina) in new[] { ("ayuda-privacidad", "privacidad.html"), ("ayuda-condiciones", "condiciones.html"), ("ayuda-creditos", "creditos.html") })
+        {
+            var a = cut.Find($"a[data-test={test}]");
+            Assert.Equal("https://matiasmarrassini.github.io/Acordate/" + pagina, a.GetAttribute("href"));
+            Assert.Equal("_blank", a.GetAttribute("target"));
+        }
+    }
+
+    [Fact]
+    public void Ayuda_Copiar_CopiaLaDireccion()
+    {
+        var modulo = JSInterop.SetupModule("./js/acordate-util.js");
+        modulo.SetupVoid("copiarTexto", "marrassinimatias+acordate-bugs@gmail.com").SetVoidResult();
+        var cut = Render<ConfiguracionPage>();
+        cut.Find("[data-test=cat-ayuda]").Click();
+
+        cut.Find("[data-test=ayuda-copiar-problema]").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains("Copiado", cut.Find("[data-test=ayuda-copiado]").TextContent));
+        modulo.VerifyInvoke("copiarTexto");
+    }
 
     private IRenderedComponent<ConfiguracionPage> AbrirIa()
     {
