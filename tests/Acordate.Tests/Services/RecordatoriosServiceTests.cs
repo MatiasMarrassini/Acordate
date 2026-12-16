@@ -615,4 +615,17 @@ public class RecordatoriosServiceTests
 
         Assert.Equal(Ahora.AddDays(-1), (await _repo.ObtenerAsync(r.Id))!.ActualizadoEn);
     }
+
+    [Fact]
+    public async Task Guardar_SoloCambiaRachaEnInicio_NoTocaActualizadoEn()
+    {
+        var r = await RutinaGuardada(LunesAViernes);
+        r.RachaEnInicio = true;
+
+        await _svc.GuardarAsync(r);
+
+        var guardado = (await _repo.ObtenerAsync(r.Id))!;
+        Assert.True(guardado.RachaEnInicio);
+        Assert.Equal(Ahora.AddDays(-1), guardado.ActualizadoEn);
+    }
 }

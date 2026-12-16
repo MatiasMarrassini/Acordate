@@ -147,6 +147,7 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
         sinTags.Etiquetas = anterior.Etiquetas;
         sinTags.Checklist = anterior.Checklist;
         sinTags.ReglasAnteriores = anterior.ReglasAnteriores;
+        sinTags.RachaEnInicio = anterior.RachaEnInicio;
         sinTags.ActualizadoEn = anterior.ActualizadoEn;
         return System.Text.Json.JsonSerializer.Serialize(sinTags) == System.Text.Json.JsonSerializer.Serialize(anterior);
     }

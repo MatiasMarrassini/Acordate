@@ -338,4 +338,55 @@ public class InicioTests : MudBunitContext
         cut.WaitForAssertion(() => Assert.Equal(7, Dias(cut).Count));
         Assert.Empty(cut.FindAll("[data-test=dias-siguientes]"));
     }
+
+    // ---- Constancia: cuadro de rachas ----
+
+    private Recordatorio RutinaDiaria(string titulo, bool enInicio)
+    {
+        var r = Guardar(titulo, new DateOnly(2026, 12, 1), TipoRecordatorio.Rutina, rep: new Repeticion(FrecuenciaRepeticion.Diaria));
+        r.RachaEnInicio = enInicio;
+        r.DiasCompletados.Add(Hoy.AddDays(-1));
+        r.DiasCompletados.Add(Hoy.AddDays(-2));
+        _repo.GuardarAsync(r).GetAwaiter().GetResult();
+        return r;
+    }
+
+    [Fact]
+    public void Inicio_SinRachasMarcadas_NoMuestraElCuadro()
+    {
+        RutinaDiaria("Gimnasio", enInicio: false);
+
+        var cut = Render<Acordate.Pages.Inicio>();
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-rutina-hoy]")));
+        Assert.Empty(cut.FindAll("[data-test=panel-rachas]"));
+    }
+
+    [Fact]
+    public void Inicio_RachaMarcada_MuestraFilaConSieteDias()
+    {
+        var r = RutinaDiaria("Gimnasio", enInicio: true);
+        RutinaDiaria("Leer", enInicio: false);
+
+        var cut = Render<Acordate.Pages.Inicio>();
+
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("[data-racha-inicio]")));
+        var fila = cut.Find($"[data-racha-inicio='{r.Id}']");
+        Assert.Contains("Gimnasio", fila.TextContent);
+        Assert.Contains("🔥 2", fila.TextContent);
+        Assert.Equal(7, fila.QuerySelectorAll(".punto").Length);
+        Assert.Equal("constancia", cut.Find("[data-test=panel-rachas] h2 a").GetAttribute("href"));
+    }
+
+    [Fact]
+    public void Inicio_TocarFilaRacha_AbreDetalle()
+    {
+        var r = RutinaDiaria("Gimnasio", enInicio: true);
+        var cut = Render<Acordate.Pages.Inicio>();
+        cut.WaitForAssertion(() => cut.Find($"[data-racha-inicio='{r.Id}']"));
+
+        cut.Find($"[data-racha-inicio='{r.Id}']").Click();
+
+        _dialogos.WaitForAssertion(() => Assert.Equal("Racha actual 2 · Mejor 2", _dialogos.Find("[data-test=det-racha]").TextContent.Trim()));
+    }
 }

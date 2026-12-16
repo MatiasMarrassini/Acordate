@@ -36,6 +36,8 @@
 
 .calendario { margin-bottom: 16px; }
 
+.columna { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
 .paneles {
     display: grid;
     grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);

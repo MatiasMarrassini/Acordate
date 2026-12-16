@@ -122,6 +122,12 @@
                         </MudSelect>
                     }
                 </div>
+                @if (_r.Tipo == TipoRecordatorio.Rutina)
+                {
+                    <div class="fila">
+                        <MudSwitch T="bool" @bind-Value="_r.RachaEnInicio" Label="Mostrar racha en el Inicio" Color="Color.Primary" data-test="racha-inicio" />
+                    </div>
+                }
 
                 @* Solo con Google conectado (o que pide reconectar): sin la integración hecha, la opción no aparece. *@
                 @if (MostrarGoogle)
