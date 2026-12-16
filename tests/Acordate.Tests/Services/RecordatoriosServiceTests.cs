@@ -628,4 +628,32 @@ public class RecordatoriosServiceTests
         Assert.True(guardado.RachaEnInicio);
         Assert.Equal(Ahora.AddDays(-1), guardado.ActualizadoEn);
     }
+
+    [Fact]
+    public async Task Guardar_OtroTipoPasaARutina_EmpiezaHoy()
+    {
+        var r = await RutinaGuardada(new Repeticion(FrecuenciaRepeticion.Diaria), TipoRecordatorio.Importante);
+        r.Tipo = TipoRecordatorio.Rutina;
+
+        await _svc.GuardarAsync(r);
+
+        var guardado = (await _repo.ObtenerAsync(r.Id))!;
+        Assert.Equal(DateOnly.FromDateTime(Ahora), guardado.Fecha);
+        Assert.Equal(DateOnly.FromDateTime(Ahora), Recurrencia.InicioHistorico(guardado));
+    }
+
+    [Fact]
+    public async Task Guardar_CambiaFechaElDiaQueSeCreo_NoAgregaTramo()
+    {
+        var r = RecordatorioFactory.Crear(TipoRecordatorio.Rutina, "Leer", Ahora);
+        r.Repeticion = new Repeticion(FrecuenciaRepeticion.Diaria);
+        r.Hora = new TimeOnly(22, 0);
+        await _repo.GuardarAsync(r);
+        var copia = Copia((await _repo.ObtenerAsync(r.Id))!);
+        copia.Fecha = new DateOnly(2026, 12, 1);
+
+        await _svc.GuardarAsync(copia);
+
+        Assert.Empty((await _repo.ObtenerAsync(r.Id))!.ReglasAnteriores);
+    }
 }

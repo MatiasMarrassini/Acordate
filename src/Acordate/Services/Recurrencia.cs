@@ -43,11 +43,19 @@ public static class Recurrencia
         };
     }
 
-    /// <summary>Desde cuándo existe la rutina: la fecha más vieja entre sus reglas anteriores y la actual.</summary>
+    /// <summary>
+    /// Desde cuándo existe la rutina: la fecha más vieja entre sus reglas anteriores y la actual.
+    /// La regla actual rige recién después del último tramo, así que adelantar su fecha no suma días pasados.
+    /// </summary>
     public static DateOnly InicioHistorico(Recordatorio r)
     {
         var creada = DateOnly.FromDateTime(r.CreadoEn);
         var inicio = r.Fecha ?? creada;
+        if (r.ReglasAnteriores.Count > 0)
+        {
+            var rigeDesde = r.ReglasAnteriores.Max(t => t.Hasta).AddDays(1);
+            if (inicio < rigeDesde) inicio = rigeDesde;
+        }
         foreach (var t in r.ReglasAnteriores)
             if ((t.Fecha ?? creada) < inicio) inicio = t.Fecha ?? creada;
         return inicio;

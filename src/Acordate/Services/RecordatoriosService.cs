@@ -106,6 +106,13 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
             editado.Estado = EstadoTablero.Pendiente;
             editado.FinalizadoEn = null;
             if (anterior?.Tipo == TipoRecordatorio.Rutina && !ReferenceEquals(anterior, editado)) GuardarReglaAnterior(anterior, editado);
+            else if (anterior is not null && anterior.Tipo != TipoRecordatorio.Rutina)
+            {
+                // Lo que pasa a ser rutina empieza hoy: si no, la Constancia mostraría meses sin hacer que nunca tocaron.
+                var hoy = DateOnly.FromDateTime(Ahora);
+                if ((editado.Fecha ?? DateOnly.FromDateTime(editado.CreadoEn)) < hoy) editado.Fecha = hoy;
+                editado.ReglasAnteriores = [];
+            }
         }
         else if (anterior?.Tipo == TipoRecordatorio.Rutina)
         {
@@ -138,6 +145,8 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
 
         var ayer = DateOnly.FromDateTime(Ahora).AddDays(-1);
         if (editado.ReglasAnteriores.Any(t => t.Hasta >= ayer)) return;
+        // Una regla que empezaba hoy o después nunca rigió un día pasado: no hay nada que guardar.
+        if ((anterior.Fecha ?? DateOnly.FromDateTime(anterior.CreadoEn)) > ayer) return;
         editado.ReglasAnteriores = [.. editado.ReglasAnteriores, new TramoRepeticion(anterior.Repeticion, anterior.Fecha, ayer)];
     }
 

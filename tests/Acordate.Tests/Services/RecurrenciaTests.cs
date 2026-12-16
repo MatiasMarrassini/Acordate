@@ -130,4 +130,14 @@ public class RecurrenciaTests
         Assert.Equal(D(2026, 11, 1), Recurrencia.InicioHistorico(r));
         Assert.Equal(D(2026, 12, 1), Recurrencia.InicioHistorico(Con(null, new Repeticion(FrecuenciaRepeticion.Diaria))));
     }
+
+    [Fact]
+    public void InicioHistorico_FechaAdelantadaDespuesDeUnTramo_NoAgregaPasado()
+    {
+        // Rutina creada el 1/12; el 11/12 se le puso inicio 1/11: lo de antes del tramo no cuenta.
+        var r = Con(D(2026, 11, 1), new Repeticion(FrecuenciaRepeticion.Diaria));
+        r.ReglasAnteriores = [new TramoRepeticion(new Repeticion(FrecuenciaRepeticion.Diaria), null, D(2026, 12, 10))];
+
+        Assert.Equal(D(2026, 12, 1), Recurrencia.InicioHistorico(r));
+    }
 }
