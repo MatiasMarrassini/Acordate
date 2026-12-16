@@ -1,0 +1,74 @@
+@* Constancia: todos los números de una rutina en el período elegido. Se calculan al abrir; no se guarda nada. *@
+@inject RecordatoriosService Svc
+@inject ConfiguracionService Cfg
+@inject TimeProvider Tiempo
+@inject IPantalla Pantalla
+
+<MudDialog>
+    <TitleContent>@(_r?.Titulo ?? "Constancia")</TitleContent>
+    <DialogContent>
+        @if (_r is null || _e is null)
+        {
+            <MudProgressLinear Indeterminate="true" />
+        }
+        else
+        {
+            <div class="detalle">
+                <p class="periodo">@Periodo.Nombre</p>
+                <div class="grilla">
+                    <GrillaAnio Rutina="_r" Periodo="Periodo" Hoy="Hoy" PrimerDia="PrimerDia" Compacta="Pantalla.EsCelular" />
+                </div>
+                <ul class="numeros">
+                    <li data-test="det-racha">Racha actual @_racha.Actual · Mejor @_racha.Mejor</li>
+                    <li data-test="det-porcentaje">@(_e.Porcentaje is { } p ? $"{p} % cumplido" : "—")</li>
+                    <li data-test="det-hechas">@_e.Hechas @(_e.Hechas == 1 ? "vez" : "veces") en el período · @_e.HechasTotal en total</li>
+                    @if (_e.MejorMes is { } m)
+                    {
+                        <li data-test="det-mejor-mes">Mejor mes: @NombreMes(m) (@m.Porcentaje %)</li>
+                    }
+                    <li data-test="det-promedio">@(_e.PromedioSemanal is { } x ? $"{x.ToString("0.0", Es)} por semana" : "—")</li>
+                    <li data-test="det-desde">Desde el @_e.Desde.ToString("d 'de' MMMM 'de' yyyy", Es)</li>
+                </ul>
+                <div class="dias-semana" data-test="det-dias-semana" role="list" aria-label="Cumplido por día de la semana">
+                    @foreach (var (dia, porcentaje) in _e.PorDiaSemana)
+                    {
+                        <div class="dia" role="listitem" data-dia-semana="@dia"
+                             aria-label="@($"{Es.DateTimeFormat.GetDayName(dia)}: {(porcentaje is { } q ? $"{q} %" : "no tocaba")}")">
+                            <div class="barra"><div class="relleno" style="height:@(porcentaje ?? 0)%"></div></div>
+                            <span class="nombre">@Es.DateTimeFormat.GetAbbreviatedDayName(dia)</span>
+                            <span class="valor">@(porcentaje is { } v ? $"{v} %" : "—")</span>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton data-test="cerrar" OnClick="() => MudDialog.Cancel()">Cerrar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+    [Parameter] public Guid RutinaId { get; set; }
+    [Parameter] public PeriodoConstancia Periodo { get; set; } = default!;
+
+    private static readonly System.Globalization.CultureInfo Es = new("es-AR");
+
+    private Recordatorio? _r;
+    private EstadisticasConstancia? _e;
+    private Racha _racha;
+
+    private DateOnly Hoy => DateOnly.FromDateTime(Tiempo.GetLocalNow().DateTime);
+    private DayOfWeek PrimerDia => Cfg.Actual.PrimerDiaSemana;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _r = await Svc.ObtenerAsync(RutinaId);
+        if (_r is null) { MudDialog.Cancel(); return; }
+        _racha = Rachas.Calcular(_r, Hoy);
+        _e = Constancia.Estadisticas(_r, Periodo, Hoy, PrimerDia);
+    }
+
+    private static string NombreMes(MesDestacado m) => $"{Es.DateTimeFormat.GetMonthName(m.Mes)} {m.Anio}";
+}

@@ -518,4 +518,30 @@ public class SincronizacionDriveTests
 
         Assert.Equal("Matías Marrassini", _sync.NombreCuenta);
     }
+
+    // ---- Constancia: peso del archivo y versión 1 ----
+
+    [Fact]
+    public async Task Sincronizar_GuardaElPesoDelArchivo()
+    {
+        await _recordatorios.GuardarAsync(R("Banco"));
+        Assert.Null(_sync.BytesArchivo);
+
+        await Activa();
+
+        Assert.Equal(System.Text.Encoding.UTF8.GetByteCount(_drive.Json!), _sync.BytesArchivo);
+    }
+
+    [Fact]
+    public async Task Sincronizar_ArchivoVersion1_SeLeeYJunta()
+    {
+        await _recordatorios.GuardarAsync(R("Local"));
+        _drive.PonerArchivo(Archivo(r: [R("Remoto")], version: 1));
+
+        await Activa();
+
+        Assert.Equal(EstadoDrive.Sincronizada, _sync.Estado);
+        Assert.Equal(["Local", "Remoto"], EnDrive().Recordatorios.Select(r => r.Titulo).Order());
+        Assert.Equal(ArchivoSync.VersionActual, EnDrive().Version);
+    }
 }

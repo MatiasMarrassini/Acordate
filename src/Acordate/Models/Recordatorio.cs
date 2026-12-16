@@ -28,6 +28,10 @@ public sealed class Recordatorio : IEntidad
     public int Orden { get; set; }
     /// <summary>Para rutinas: días en los que se marcó como hecha.</summary>
     public HashSet<DateOnly> DiasCompletados { get; set; } = [];
+    /// <summary>Rutinas: las reglas de repetición que tuvo antes, ordenadas por <see cref="TramoRepeticion.Hasta"/>. Solo locales.</summary>
+    public List<TramoRepeticion> ReglasAnteriores { get; set; } = [];
+    /// <summary>Rutinas: aparece en el cuadro «Rachas» del Inicio. Solo local.</summary>
+    public bool RachaEnInicio { get; set; }
 
     public bool EnviarAGoogle { get; set; }
     public List<Avance> Historial { get; set; } = [];

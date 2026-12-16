@@ -61,7 +61,7 @@ public class BarraInferiorTests : MudBunitContext
         cut.Find("[data-test=barra-mas]").Click();
 
         var items = cut.FindAll("[data-test=hoja-mas] [data-test]").Select(e => e.GetAttribute("data-test")).ToList();
-        Assert.Equal(["mas-calendario", "mas-etiquetas", "mas-hoy", "mas-buscar", "mas-configuracion"], items);
+        Assert.Equal(["mas-calendario", "mas-etiquetas", "mas-hoy", "mas-constancia", "mas-buscar", "mas-configuracion"], items);
         Assert.Equal("true", cut.Find("[data-test=barra-mas]").GetAttribute("aria-expanded"));
     }
 

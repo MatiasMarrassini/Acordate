@@ -1,0 +1,10 @@
+.encabezado { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+.encabezado .titulo-pagina { margin: 0; }
+.periodos { display: flex; gap: 6px; flex-wrap: wrap; }
+.vb { font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 6px; border: none;
+      background: rgba(255, 255, 255, .18); color: #fff; cursor: pointer; }
+.vb:hover { background: rgba(255, 255, 255, .28); }
+.vb.on { background: var(--ac-hoy); color: var(--ac-hoy-texto); box-shadow: inset 0 0 0 2px var(--ac-hoy-texto); font-weight: 600; }
+.lista { display: flex; flex-direction: column; gap: 12px; }
+.vacio { padding: 16px; color: var(--ac-texto2); }
+.vacio a { color: var(--ac-hoy-texto); }

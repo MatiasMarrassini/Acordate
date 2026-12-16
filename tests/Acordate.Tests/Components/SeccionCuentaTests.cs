@@ -304,4 +304,25 @@ public class SeccionCuentaTests : MudBunitContext
         cut.WaitForAssertion(() => Assert.False(cut.Find("input[data-test=interruptor-calendar], [data-test=interruptor-calendar] input").HasAttribute("checked")));
         Assert.False(_cfg.Actual.UsarCalendarGoogle);
     }
+
+    // ---- Constancia: peso del archivo ----
+
+    [Fact]
+    public async Task Cuenta_MuestraPesoDespuesDeSincronizar()
+    {
+        await Activa();
+        var cut = Render<SeccionCuenta>();
+
+        cut.WaitForAssertion(() => Assert.Matches(@"^Tu archivo en Drive pesa \d+(,\d)? (bytes|KB)\.$", cut.Find("[data-test=peso-drive]").TextContent.Trim()));
+    }
+
+    [Fact]
+    public async Task Cuenta_SinSincronizar_NoMuestraPeso()
+    {
+        _drive.FallaBajada = 500;
+        await Activa();
+        var cut = Render<SeccionCuenta>();
+
+        Assert.Empty(cut.FindAll("[data-test=peso-drive]"));
+    }
 }

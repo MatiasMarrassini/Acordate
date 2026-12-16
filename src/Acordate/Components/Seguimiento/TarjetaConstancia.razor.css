@@ -1,0 +1,8 @@
+.tarjeta { padding: 12px 14px; cursor: pointer; display: flex; flex-direction: column; gap: 10px; }
+.tarjeta:hover { border-color: var(--ac-hoy-texto); }
+.tarjeta:focus-visible { outline: 2px solid var(--ac-hoy-texto); outline-offset: 2px; }
+.cabecera { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.titulo { font-weight: 600; color: var(--ac-texto); margin-right: auto; }
+.dato { font-size: 13px; color: var(--ac-texto2); white-space: nowrap; }
+.porcentaje { font-weight: 600; color: var(--ac-texto); }
+.contenedor { overflow-x: auto; }

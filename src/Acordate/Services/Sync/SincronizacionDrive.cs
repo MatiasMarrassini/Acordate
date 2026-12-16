@@ -68,6 +68,8 @@ public sealed class SincronizacionDrive : IDisposable
     /// <summary>El nombre de la cuenta de Google, la última vez que se leyó (no se guarda).</summary>
     public string? NombreCuenta { get; private set; }
     public DateTime? UltimaSync { get; private set; }
+    /// <summary>Cuánto pesa (en bytes UTF-8) el archivo que se subió la última vez. Null hasta la primera subida.</summary>
+    public long? BytesArchivo { get; private set; }
     public string? MensajeError { get; private set; }
     /// <summary>El archivo de Drive no se pudo leer: no se sube nada encima hasta que el usuario elija reemplazarlo.</summary>
     public bool ArchivoDanado { get; private set; }
@@ -226,6 +228,7 @@ public sealed class SincronizacionDrive : IDisposable
         await _borrados.ActualizarAsync(_ => new EstadoSync());
         Cuenta = null;
         UltimaSync = null;
+        BytesArchivo = null;
         ArchivoDanado = false;
         MensajeError = null;
         CambiarEstado(_drive.Configurado ? EstadoDrive.Desactivada : EstadoDrive.SinConfigurar);
@@ -346,8 +349,10 @@ public sealed class SincronizacionDrive : IDisposable
 
                 try
                 {
-                    var nueva = await _drive.SubirAsync(id, Serializar(resultado), version);
+                    var subido = Serializar(resultado);
+                    var nueva = await _drive.SubirAsync(id, subido, version);
                     UltimaSync = Ahora;
+                    BytesArchivo = System.Text.Encoding.UTF8.GetByteCount(subido);
                     await _borrados.ActualizarAsync(x => x with
                     {
                         VersionRemota = nueva,

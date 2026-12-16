@@ -1,0 +1,60 @@
+@* Constancia: las rachas de las rutinas que lo pidieron («Mostrar racha en el Inicio»), para motivar. *@
+@using Acordate.Components.Seguimiento
+@inject IDialogService Dialogos
+
+@if (_lista.Count > 0)
+{
+    <div class="ac-panel panel" data-test="panel-rachas">
+        <h2><a href="constancia">Rachas</a></h2>
+        @foreach (var (r, racha, dias) in _lista)
+        {
+            <div class="ac-card fila" data-racha-inicio="@r.Id" role="button" tabindex="0"
+                 @onclick="() => AbrirAsync(r.Id)" @onkeydown="e => TeclaAsync(e, r.Id)">
+                <span class="fuego" title="Racha actual">🔥 @racha.Actual</span>
+                <span class="titulo">@r.Titulo</span>
+                <span class="puntos" role="img" aria-label="@EtiquetaDias(dias)">
+                    @foreach (var (dia, estado) in dias)
+                    {
+                        <span class="punto @Clase(estado)"></span>
+                    }
+                </span>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<Recordatorio> Recordatorios { get; set; } = [];
+    [Parameter] public DateOnly Hoy { get; set; }
+
+    private List<(Recordatorio R, Racha Racha, IReadOnlyList<(DateOnly Dia, EstadoDiaRacha Estado)> Dias)> _lista = [];
+
+    protected override void OnParametersSet()
+    {
+        var semana = new PeriodoConstancia(Hoy.AddDays(-6), Hoy, "Últimos 7 días");
+        _lista = Recordatorios
+            .Where(r => r.Tipo == TipoRecordatorio.Rutina && r.RachaEnInicio && !r.Archivado)
+            .OrderBy(r => r.Titulo, StringComparer.CurrentCultureIgnoreCase)
+            .Select(r => (r, Rachas.Calcular(r, Hoy), Constancia.Dias(r, semana, Hoy)))
+            .ToList();
+    }
+
+    private Task AbrirAsync(Guid id) => AbrirConstancia.DetalleAsync(Dialogos, id, Constancia.UltimosDoceMeses(Hoy));
+
+    private Task TeclaAsync(KeyboardEventArgs e, Guid id) => e.Key is "Enter" or " " ? AbrirAsync(id) : Task.CompletedTask;
+
+    private static string EtiquetaDias(IReadOnlyList<(DateOnly Dia, EstadoDiaRacha Estado)> dias)
+    {
+        var hechas = dias.Count(d => d.Estado == EstadoDiaRacha.Hecho);
+        return $"Últimos 7 días: {hechas} {(hechas == 1 ? "hecha" : "hechas")}";
+    }
+
+    private static string Clase(EstadoDiaRacha e) => e switch
+    {
+        EstadoDiaRacha.Hecho => "hecho",
+        EstadoDiaRacha.NoHecho => "no-hecho",
+        EstadoDiaRacha.HoyPendiente => "hoy-pendiente",
+        EstadoDiaRacha.NoTocaba => "no-tocaba",
+        _ => "vacio",
+    };
+}

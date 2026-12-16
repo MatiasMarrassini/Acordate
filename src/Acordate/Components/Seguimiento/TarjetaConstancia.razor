@@ -1,0 +1,33 @@
+@* Constancia: una rutina con su racha, su porcentaje del período y el año en puntitos. Tocarla abre el detalle. *@
+<div class="ac-card tarjeta" data-tarjeta-constancia="@Rutina.Id" role="button" tabindex="0"
+     @onclick="() => AlAbrir.InvokeAsync(Rutina.Id)" @onkeydown="Tecla">
+    <div class="cabecera">
+        <span class="titulo">@Rutina.Titulo</span>
+        <span class="dato" title="Racha actual">🔥 @_racha.Actual</span>
+        <span class="dato">Mejor: @_racha.Mejor</span>
+        <span class="dato porcentaje" title="Cumplido en el período">@(_porcentaje is { } p ? $"{p} %" : "—")</span>
+    </div>
+    <div class="contenedor">
+        <GrillaAnio Rutina="Rutina" Periodo="Periodo" Hoy="Hoy" PrimerDia="PrimerDia" Compacta="Compacta" />
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Recordatorio Rutina { get; set; } = default!;
+    [Parameter, EditorRequired] public PeriodoConstancia Periodo { get; set; } = default!;
+    [Parameter] public DateOnly Hoy { get; set; }
+    [Parameter] public DayOfWeek PrimerDia { get; set; } = DayOfWeek.Monday;
+    [Parameter] public bool Compacta { get; set; }
+    [Parameter] public EventCallback<Guid> AlAbrir { get; set; }
+
+    private Racha _racha;
+    private int? _porcentaje;
+
+    protected override void OnParametersSet()
+    {
+        _racha = Rachas.Calcular(Rutina, Hoy);
+        _porcentaje = Constancia.Estadisticas(Rutina, Periodo, Hoy, PrimerDia).Porcentaje;
+    }
+
+    private Task Tecla(KeyboardEventArgs e) => e.Key is "Enter" or " " ? AlAbrir.InvokeAsync(Rutina.Id) : Task.CompletedTask;
+}

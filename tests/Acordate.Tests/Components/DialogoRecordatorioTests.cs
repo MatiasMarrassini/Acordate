@@ -730,4 +730,30 @@ public class DialogoRecordatorioTests : MudBunitContext
         Assert.Equal("true", _provider.Find("[data-test=importancia-Baja]").GetAttribute("aria-checked"));
         await Task.CompletedTask;
     }
+
+    // ---- Constancia: «Mostrar racha en el Inicio» ----
+
+    private IElement? SwitchRacha() => _provider.FindAll("input[data-test=racha-inicio], [data-test=racha-inicio] input").FirstOrDefault();
+
+    [Fact]
+    public async Task Dialogo_Rutina_TieneInterruptorRachaEnInicio()
+    {
+        var r = RecordatorioFactory.Crear(TipoRecordatorio.Rutina, "Gimnasio", Ahora);   // las rutinas nuevas piden hora: se edita una que ya la tiene
+        r.Hora = new TimeOnly(19, 0);
+        await _repo.GuardarAsync(r);
+        _ = AbrirEdicion(r.Id);
+
+        SwitchRacha()!.Change(true);
+        Click("guardar");
+
+        _provider.WaitForAssertion(() => Assert.True(_repo.ObtenerAsync(r.Id).GetAwaiter().GetResult()!.RachaEnInicio));
+    }
+
+    [Fact]
+    public void Dialogo_NoRutina_NoLoTiene()
+    {
+        _ = AbrirNuevo(TipoRecordatorio.Importante);
+
+        Assert.Null(SwitchRacha());
+    }
 }

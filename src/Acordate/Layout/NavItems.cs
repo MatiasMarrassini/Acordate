@@ -19,6 +19,7 @@ public static class NavItems
         new("Notas", Icons.Material.Outlined.StickyNote2, "notas", "notas"),
         new("Etiquetas", Icons.Material.Outlined.Label, "etiquetas", "etiquetas"),
         new("Hoy", Icons.Material.Outlined.Today, "hoy", "hoy"),
+        new("Constancia", Icons.Material.Outlined.Insights, "constancia", "constancia"),
     ];
 
     /// <summary>Todas en el orden elegido (Inicio siempre primero; las que no están en el orden, al final).</summary>

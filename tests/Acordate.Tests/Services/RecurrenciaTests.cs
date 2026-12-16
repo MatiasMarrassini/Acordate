@@ -93,4 +93,51 @@ public class RecurrenciaTests
         var r = Con(D(2026, 12, 1), null);
         Assert.Null(Recurrencia.ProximaOcurrencia(r, D(2026, 12, 9)));
     }
+
+    // ---- Constancia: la historia de las reglas queda fija ----
+
+    private static readonly Repeticion LunesAViernes = new(FrecuenciaRepeticion.Semanal,
+        [DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday]);
+
+    [Fact]
+    public void OcurreEn_ConTramo_ElPasadoUsaLaReglaVieja()
+    {
+        var r = Con(D(2026, 12, 1), new Repeticion(FrecuenciaRepeticion.Diaria));
+        r.ReglasAnteriores = [new TramoRepeticion(LunesAViernes, D(2026, 12, 1), D(2026, 12, 14))];
+
+        Assert.False(Recurrencia.OcurreEn(r, D(2026, 12, 13)));   // domingo, con la regla vieja
+        Assert.True(Recurrencia.OcurreEn(r, D(2026, 12, 20)));    // domingo, con la nueva
+    }
+
+    [Fact]
+    public void OcurreEn_SemanalSinDias_TramoUsaSuAncla()
+    {
+        var semanal = new Repeticion(FrecuenciaRepeticion.Semanal);
+        var r = Con(D(2026, 12, 17), semanal);   // jueves
+        r.ReglasAnteriores = [new TramoRepeticion(semanal, D(2026, 12, 1), D(2026, 12, 14))];   // martes
+
+        Assert.True(Recurrencia.OcurreEn(r, D(2026, 12, 8)));
+        Assert.False(Recurrencia.OcurreEn(r, D(2026, 12, 10)));
+        Assert.True(Recurrencia.OcurreEn(r, D(2026, 12, 24)));
+    }
+
+    [Fact]
+    public void InicioHistorico_EsLaAnclaMasVieja()
+    {
+        var r = Con(D(2026, 12, 17), new Repeticion(FrecuenciaRepeticion.Diaria));
+        r.ReglasAnteriores = [new TramoRepeticion(new Repeticion(FrecuenciaRepeticion.Diaria), D(2026, 11, 1), D(2026, 12, 16))];
+
+        Assert.Equal(D(2026, 11, 1), Recurrencia.InicioHistorico(r));
+        Assert.Equal(D(2026, 12, 1), Recurrencia.InicioHistorico(Con(null, new Repeticion(FrecuenciaRepeticion.Diaria))));
+    }
+
+    [Fact]
+    public void InicioHistorico_FechaAdelantadaDespuesDeUnTramo_NoAgregaPasado()
+    {
+        // Rutina creada el 1/12; el 11/12 se le puso inicio 1/11: lo de antes del tramo no cuenta.
+        var r = Con(D(2026, 11, 1), new Repeticion(FrecuenciaRepeticion.Diaria));
+        r.ReglasAnteriores = [new TramoRepeticion(new Repeticion(FrecuenciaRepeticion.Diaria), null, D(2026, 12, 10))];
+
+        Assert.Equal(D(2026, 12, 1), Recurrencia.InicioHistorico(r));
+    }
 }

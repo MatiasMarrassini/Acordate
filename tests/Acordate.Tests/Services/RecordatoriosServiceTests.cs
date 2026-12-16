@@ -527,4 +527,133 @@ public class RecordatoriosServiceTests
 
         Assert.Equal(Ahora, (await _repo.ObtenerAsync(r.Id))!.FinalizadoEn);
     }
+
+    // ---- Constancia: al cambiar la repetición de una rutina, lo viejo queda guardado ----
+
+    private static readonly Repeticion LunesAViernes = new(FrecuenciaRepeticion.Semanal,
+        [DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday]);
+
+    private async Task<Recordatorio> RutinaGuardada(Repeticion? rep, TipoRecordatorio tipo = TipoRecordatorio.Rutina)
+    {
+        var r = RecordatorioFactory.Crear(tipo, "Gimnasio", new DateTime(2026, 11, 1));
+        r.Repeticion = rep;
+        r.Fecha = new DateOnly(2026, 11, 2);
+        r.ActualizadoEn = Ahora.AddDays(-1);
+        await _repo.GuardarAsync(r);
+        return Copia((await _repo.ObtenerAsync(r.Id))!);
+    }
+
+    [Fact]
+    public async Task Guardar_CambioDeRepeticion_AgregaTramoHastaAyer()
+    {
+        var r = await RutinaGuardada(LunesAViernes);
+        r.Repeticion = new Repeticion(FrecuenciaRepeticion.Diaria);
+
+        await _svc.GuardarAsync(r);
+
+        var tramo = Assert.Single((await _repo.ObtenerAsync(r.Id))!.ReglasAnteriores);
+        Assert.Equal(FrecuenciaRepeticion.Semanal, tramo.Repeticion!.Frecuencia);
+        Assert.Equal(new DateOnly(2026, 11, 2), tramo.Fecha);
+        Assert.Equal(new DateOnly(2026, 12, 8), tramo.Hasta);   // ayer
+    }
+
+    [Fact]
+    public async Task Guardar_DosCambiosElMismoDia_UnSoloTramo()
+    {
+        var r = await RutinaGuardada(LunesAViernes);
+        r.Repeticion = new Repeticion(FrecuenciaRepeticion.Diaria);
+        await _svc.GuardarAsync(r);
+
+        var otra = Copia((await _repo.ObtenerAsync(r.Id))!);
+        otra.Repeticion = new Repeticion(FrecuenciaRepeticion.Mensual);
+        await _svc.GuardarAsync(otra);
+
+        var tramo = Assert.Single((await _repo.ObtenerAsync(r.Id))!.ReglasAnteriores);
+        Assert.Equal(FrecuenciaRepeticion.Semanal, tramo.Repeticion!.Frecuencia);
+    }
+
+    [Fact]
+    public async Task Guardar_CambioDeFecha_AgregaTramo()
+    {
+        var r = await RutinaGuardada(LunesAViernes);
+        r.Fecha = new DateOnly(2026, 12, 20);
+
+        await _svc.GuardarAsync(r);
+
+        Assert.Equal(new DateOnly(2026, 11, 2), Assert.Single((await _repo.ObtenerAsync(r.Id))!.ReglasAnteriores).Fecha);
+    }
+
+    [Fact]
+    public async Task Guardar_SinRepeticionAntes_NoAgregaTramo()
+    {
+        var r = await RutinaGuardada(null);
+        r.Repeticion = new Repeticion(FrecuenciaRepeticion.Diaria);
+
+        await _svc.GuardarAsync(r);
+
+        Assert.Empty((await _repo.ObtenerAsync(r.Id))!.ReglasAnteriores);
+    }
+
+    [Fact]
+    public async Task Guardar_NoRutina_NoAgregaTramo()
+    {
+        var r = await RutinaGuardada(LunesAViernes, TipoRecordatorio.General);
+        r.Repeticion = new Repeticion(FrecuenciaRepeticion.Diaria);
+
+        await _svc.GuardarAsync(r);
+
+        Assert.Empty((await _repo.ObtenerAsync(r.Id))!.ReglasAnteriores);
+    }
+
+    [Fact]
+    public async Task Guardar_SoloCambiaReglasAnteriores_NoTocaActualizadoEn()
+    {
+        var r = await RutinaGuardada(LunesAViernes);
+        r.ReglasAnteriores = [new TramoRepeticion(LunesAViernes, new DateOnly(2026, 10, 1), new DateOnly(2026, 11, 1))];
+
+        await _svc.GuardarAsync(r);
+
+        Assert.Equal(Ahora.AddDays(-1), (await _repo.ObtenerAsync(r.Id))!.ActualizadoEn);
+    }
+
+    [Fact]
+    public async Task Guardar_SoloCambiaRachaEnInicio_NoTocaActualizadoEn()
+    {
+        var r = await RutinaGuardada(LunesAViernes);
+        r.RachaEnInicio = true;
+
+        await _svc.GuardarAsync(r);
+
+        var guardado = (await _repo.ObtenerAsync(r.Id))!;
+        Assert.True(guardado.RachaEnInicio);
+        Assert.Equal(Ahora.AddDays(-1), guardado.ActualizadoEn);
+    }
+
+    [Fact]
+    public async Task Guardar_OtroTipoPasaARutina_EmpiezaHoy()
+    {
+        var r = await RutinaGuardada(new Repeticion(FrecuenciaRepeticion.Diaria), TipoRecordatorio.Importante);
+        r.Tipo = TipoRecordatorio.Rutina;
+
+        await _svc.GuardarAsync(r);
+
+        var guardado = (await _repo.ObtenerAsync(r.Id))!;
+        Assert.Equal(DateOnly.FromDateTime(Ahora), guardado.Fecha);
+        Assert.Equal(DateOnly.FromDateTime(Ahora), Recurrencia.InicioHistorico(guardado));
+    }
+
+    [Fact]
+    public async Task Guardar_CambiaFechaElDiaQueSeCreo_NoAgregaTramo()
+    {
+        var r = RecordatorioFactory.Crear(TipoRecordatorio.Rutina, "Leer", Ahora);
+        r.Repeticion = new Repeticion(FrecuenciaRepeticion.Diaria);
+        r.Hora = new TimeOnly(22, 0);
+        await _repo.GuardarAsync(r);
+        var copia = Copia((await _repo.ObtenerAsync(r.Id))!);
+        copia.Fecha = new DateOnly(2026, 12, 1);
+
+        await _svc.GuardarAsync(copia);
+
+        Assert.Empty((await _repo.ObtenerAsync(r.Id))!.ReglasAnteriores);
+    }
 }

@@ -1,0 +1,88 @@
+@page "/constancia"
+@using Acordate.Components.Seguimiento
+@implements IDisposable
+@inject RecordatoriosService Svc
+@inject ConfiguracionService Cfg
+@inject TimeProvider Tiempo
+@inject IPantalla Pantalla
+@inject IDialogService Dialogos
+
+<PageTitle>Constancia · Acordate</PageTitle>
+
+<header class="encabezado">
+    <h1 class="titulo-pagina">Constancia</h1>
+    @if (_rutinas.Count > 0)
+    {
+        <div class="periodos" role="group" aria-label="Período">
+            @for (var i = 0; i < _periodos.Count; i++)
+            {
+                var indice = i;
+                <button type="button" class="vb @(indice == _elegido ? "on" : "")" data-test="periodo-@indice"
+                        aria-pressed="@(indice == _elegido ? "true" : "false")" @onclick="() => _elegido = indice">@_periodos[indice].Nombre</button>
+            }
+        </div>
+    }
+</header>
+
+@if (!_cargado)
+{
+}
+else if (_rutinas.Count == 0)
+{
+    <div class="ac-panel vacio">
+        <p>Todavía no tenés rutinas. Cuando tildes una, acá vas a ver cuántos días la venís cumpliendo.</p>
+        <a href="recordatorios" data-test="crear-rutina">Crear una rutina</a>
+    </div>
+}
+else
+{
+    <div class="lista">
+        @foreach (var r in _rutinas)
+        {
+            <TarjetaConstancia @key="r.Id" Rutina="r" Periodo="Periodo" Hoy="Hoy" PrimerDia="Cfg.Actual.PrimerDiaSemana"
+                               Compacta="Pantalla.EsCelular" AlAbrir="AbrirAsync" />
+        }
+    </div>
+}
+
+@code {
+    private IReadOnlyList<Recordatorio> _rutinas = [];
+    private IReadOnlyList<PeriodoConstancia> _periodos = [];
+    private int _elegido;
+    private bool _cargado;
+
+    private DateOnly Hoy => DateOnly.FromDateTime(Tiempo.GetLocalNow().DateTime);
+    private PeriodoConstancia Periodo => _periodos[Math.Min(_elegido, _periodos.Count - 1)];
+
+    protected override async Task OnInitializedAsync()
+    {
+        Svc.Cambio += AlCambiar;
+        Pantalla.Cambio += Refrescar;
+        await CargarAsync();
+    }
+
+    private async Task CargarAsync()
+    {
+        _rutinas = await Svc.ObtenerRutinasAsync();
+        // Los años que se pueden elegir salen de la rutina más vieja.
+        var masVieja = _rutinas.MinBy(Recurrencia.InicioHistorico);
+        _periodos = masVieja is null ? [Constancia.UltimosDoceMeses(Hoy)] : Constancia.Periodos(masVieja, Hoy);
+        _cargado = true;
+    }
+
+    private Task AbrirAsync(Guid id) => AbrirConstancia.DetalleAsync(Dialogos, id, Periodo);
+
+    private void AlCambiar() => InvokeAsync(async () =>
+    {
+        await CargarAsync();
+        StateHasChanged();
+    });
+
+    private void Refrescar() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Svc.Cambio -= AlCambiar;
+        Pantalla.Cambio -= Refrescar;
+    }
+}
