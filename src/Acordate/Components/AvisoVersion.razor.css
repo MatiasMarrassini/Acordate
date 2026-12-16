@@ -1,0 +1,9 @@
+.aviso-version { position: fixed; z-index: 1500; left: 50%; transform: translateX(-50%);
+                 bottom: calc(16px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 12px;
+                 padding: 10px 14px; border-radius: 10px; background: var(--ac-card); color: var(--ac-texto);
+                 box-shadow: 0 6px 24px rgba(0, 0, 0, .35); font-size: 14px; max-width: calc(100vw - 32px); }
+.actualizar { font: inherit; font-weight: 600; border: 0; border-radius: 6px; padding: 6px 12px; cursor: pointer;
+              background: var(--mud-palette-primary); color: var(--mud-palette-primary-text); white-space: nowrap; }
+.actualizar:disabled { opacity: .7; cursor: default; }
+/* En el celu, arriba de la barra de abajo. */
+@media (max-width: 700px) { .aviso-version { bottom: calc(84px + env(safe-area-inset-bottom)); } }

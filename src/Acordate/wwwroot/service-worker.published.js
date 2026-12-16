@@ -6,6 +6,8 @@ self.importScripts('./js/acordate-sw-notif.js');
 self.addEventListener('install', event => event.waitUntil(onInstall(event)));
 self.addEventListener('activate', event => event.waitUntil(onActivate(event)));
 self.addEventListener('fetch', event => event.respondWith(onFetch(event)));
+// «Actualizar» en la app: la versión nueva deja de esperar a que se cierren las pestañas viejas.
+self.addEventListener('message', event => { if (event.data?.tipo === 'actualizar') self.skipWaiting(); });
 
 // Con nombre propio: el almacenamiento es de todo matiasmarrassini.github.io, y otra app del mismo sitio
 // con el prefijo de la plantilla borraría este caché al activarse.
