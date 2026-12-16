@@ -1,6 +1,7 @@
 .grilla-anio { display: block; }
 .grilla-anio.compacta { max-width: 420px; }
-.mes { font-size: 9px; fill: var(--ac-texto2); }
+/* Los meses se escriben como MarkupString y no llevan el atributo del CSS con alcance: ::deep los alcanza. */
+.grilla-anio ::deep .mes { font-size: 9px; fill: var(--ac-texto2); }
 .hecho { fill: var(--ac-tag-verde); }
 .no-hecho { fill: var(--ac-texto2); opacity: .35; }
 .no-tocaba { fill: var(--ac-texto2); opacity: .08; }
