@@ -83,9 +83,17 @@ _ = IniciarGoogleAsync(host.Services.GetRequiredService<Acordate.Services.Sync.S
     host.Services.GetRequiredService<Acordate.Services.Sync.ObservadorVisibilidad>());
 // El permiso de Google se renueva con un clic cuando vence: lo que quedó en «Reconectar» vuelve solo.
 var cuentaGoogle = host.Services.GetRequiredService<CuentaGoogle>();
-host.Services.GetRequiredService<SesionGoogle>().Renovada += () => _ = RenovadaAsync(cuentaGoogle);
+var sesionGoogle = host.Services.GetRequiredService<SesionGoogle>();
+sesionGoogle.Renovada += () => _ = RenovadaAsync(cuentaGoogle);
+_ = PrepararVentanaGoogleAsync(sesionGoogle);
 host.Services.GetRequiredService<TareasPeriodicas>().Iniciar();
 await host.RunAsync();
+
+static async Task PrepararVentanaGoogleAsync(SesionGoogle sesion)
+{
+    try { await sesion.PrepararVentanaAsync(); }
+    catch (Exception e) { Console.Error.WriteLine($"Acordate: no se pudo preparar la ventana de Google: {e.Message}"); }
+}
 
 // Google no puede frenar el arranque: si falla, la app sigue 100% local. Primero Drive y después Calendar.
 static async Task IniciarGoogleAsync(Acordate.Services.Sync.SincronizacionDrive drive, GoogleCalendarService google,

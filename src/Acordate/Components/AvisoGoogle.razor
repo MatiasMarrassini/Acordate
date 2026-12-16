@@ -10,7 +10,7 @@
         <div class="aviso-google" role="status">
             <MudIcon Icon="@Icons.Custom.Brands.Google" Size="Size.Small" />
             <span>La sesión con Google venció: tus eventos de Google no se están actualizando.</span>
-            <button type="button" class="enlace" data-test="aviso-google-reconectar" data-google-auth @onclick="() => Google.ReconectarAsync()">Reconectar</button>
+            <button type="button" class="enlace" data-test="aviso-google-reconectar" data-google-auth data-google-ventana @onclick="() => Google.ReconectarAsync()">Reconectar</button>
         </div>
         break;
 

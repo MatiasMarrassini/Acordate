@@ -53,6 +53,15 @@ public sealed class SesionGoogle(IPuertaGis gis, IConfiguration config, Registro
         }
     }
 
+    /// <summary>
+    /// Al arrancar: los botones de Google abren su ventana en el toque mismo (en el iPhone, si se abre después de esperar, Safari la bloquea).
+    /// </summary>
+    public async Task PrepararVentanaAsync()
+    {
+        if (ClientId is not { } clientId) return;
+        await gis.PrepararVentanaAsync(clientId, Todos, (await almacen.LeerAsync()).Cuenta);
+    }
+
     /// <summary>Un token que sirve para <paramref name="permisos"/>, o null si no se dieron (o se canceló).</summary>
     public async Task<string?> TokenAsync(string permisos, bool interactivo)
     {

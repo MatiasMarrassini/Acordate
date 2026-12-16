@@ -341,6 +341,7 @@ public class ConfiguracionPageTests : MudBunitContext
         Assert.Contains("planes gratuitos", cut.Find("[data-test=ia-aviso]").TextContent);
         // Si alguien consigue la clave, la puede usar a tu costo: el aviso dice cómo evitar que cueste plata.
         Assert.Contains("límite de gasto", cut.Find("[data-test=ia-aviso]").TextContent);
+        Assert.Contains("no se sincroniza con Drive", cut.Find("[data-test=ia-aviso]").TextContent);
         Assert.DoesNotContain("direcciones de la app", cut.Find("[data-test=ia-aviso]").TextContent);
         Assert.Empty(cut.FindAll("[data-test=ia-usos]"));
     }
@@ -385,6 +386,7 @@ public class ConfiguracionPageTests : MudBunitContext
 
         cut.WaitForAssertion(() => Assert.Contains("Conectado", cut.Find("[data-test=ia-estado]").TextContent));
         Assert.NotNull(cut.Find("[data-test=ia-usos]"));
+        Assert.Contains("no se sincroniza con Drive", cut.Find("[data-test=ia-clave-local]").TextContent);
         Assert.True(Ia.UsoMejorarNotas);
         Assert.Equal("clave-1", Ia.Actual!.Clave);
     }
