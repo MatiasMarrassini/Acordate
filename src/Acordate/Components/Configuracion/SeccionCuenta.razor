@@ -85,6 +85,10 @@
                     </div>
                 }
                 <p class="ayuda" data-test="ultima-sync-drive">Última sincronización: @TextoUltimaSync</p>
+                @if (Drive.BytesArchivo is { } bytes)
+                {
+                    <p class="ayuda" data-test="peso-drive">Tu archivo en Drive pesa @Texto.TamanoLegible(bytes).</p>
+                }
                 <div class="botones">
                     <button type="button" class="opcion" data-test="sincronizar-ahora" disabled="@(Drive.Estado == EstadoDrive.Sincronizando)" @onclick="() => Drive.SincronizarAsync()">
                         <MudIcon Icon="@Icons.Material.Outlined.Sync" />
