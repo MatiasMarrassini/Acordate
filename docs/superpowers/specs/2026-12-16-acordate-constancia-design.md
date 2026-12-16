@@ -120,12 +120,22 @@ Matías eligió la 1: «no quiero que sea súper pesado y lento sin sentido».
   - Si ya hay un tramo que termina ayer o después (dos cambios el mismo día), no se agrega otro: el primer cambio del día ya fijó el pasado.
   - Si la regla vieja era «sin repetición», no se agrega tramo.
 - **`Recurrencia.OcurreEn(r, dia)`** busca el primer tramo con `dia <= Hasta`. Si lo encuentra, evalúa con esa regla y esa ancla; si no, usa la regla actual, como hoy.
-  - El inicio de la rutina para el pasado es la ancla más vieja entre los tramos y la actual. Así, mover la fecha de inicio hacia adelante no borra días que ya se hicieron.
-- Las rachas, el resumen, la grillita de 4 semanas, el panel del Inicio y Constancia ganan la historia fija sin cambiar su código, porque todos pasan por `OcurreEn`.
+  - **Fechas de inicio (decisión de Claude, después de la revisión):**
+    - **Hoy y en adelante** manda la regla actual con su `Fecha`, igual que ahora. Si alguien corre el inicio al mes que viene, la rutina desaparece de «Rutina de hoy», de los avisos y del calendario hasta entonces. Esto importa porque `AgendaInicio`, `AgendaHoy` y `CalculadorAvisos` también usan `OcurreEn`.
+    - **En el pasado,** cada día se evalúa con el tramo que lo cubre, con su ancla. Los días anteriores a la ancla de su tramo no tocaban. Poner un inicio más viejo que el original no agrega días hacia atrás.
+    - Pasar de «sin fecha» a una fecha, o al revés, cuenta como cambio de inicio. Para estas cuentas, la ancla de una rutina sin `Fecha` es `CreadoEn`.
+  - **Inicio efectivo:** un helper compartido, `Recurrencia.InicioHistorico(r)`, devuelve la ancla más vieja entre los tramos y la actual.
+    - `Rachas.Calcular`, `Resumen`, `UltimasSemanas` y Constancia recorren desde ahí. Hoy cada una usa su propio `Inicio(r)` y hay que cambiarlas.
+    - Con esto, correr el inicio hacia adelante no corta rachas ni porcentajes que ya existían.
+- Las rachas, el resumen, la grillita de 4 semanas, el panel del Inicio y Constancia ganan la historia fija porque todos pasan por `OcurreEn` y por el inicio efectivo.
 - **Rutinas existentes:** sin tramos, se comportan exactamente como hoy.
-- **Drive y backup:** el campo es parte de la rutina. El combinador por ítem no cambia. Un backup viejo sin el campo se importa con la lista vacía.
-  - **(propuesta)** No sube la versión del backup, porque el campo es opcional al leer. Si el builder encuentra que la versión vieja de la app rechaza campos desconocidos, sube la versión.
+- **Drive:** el campo es parte de la rutina, y el combinador por ítem no cambia.
+  - **Sube `ArchivoSync.VersionActual` de 1 a 2 (decisión de Claude, después de la revisión).** Una app vieja, por ejemplo la PWA de un celular que todavía no se actualizó, descartaría los campos nuevos al leer el archivo y lo volvería a subir sin ellos. Se perdería la historia de reglas sin que nadie se entere.
+  - Con la versión 2, la app vieja muestra «Actualizá Acordate en este dispositivo para seguir sincronizando» (el estado `VersionNueva`, que ya existe) hasta que se recarga.
+  - Las apps nuevas leen la versión 1 sin problema.
+- **Backup:** un backup viejo, sin el campo, se importa con la lista vacía. La versión del backup no sube: si una app vieja importa un backup nuevo, solo pierde la historia en ese dispositivo, y ese dispositivo igual queda frenado por la versión de Drive.
 - **Google Calendar:** las rutinas que se mandan a Google siguen mandando solo la regla actual. Los tramos son solo locales.
+- **Campos nuevos:** los tramos y «Mostrar racha en el Inicio» quedan fuera de la detección de cambios que van a Google (`SoloCambioLoLocal`), igual que los otros campos locales. Los tramos solo se agregan al guardar rutinas (`Tipo == Rutina`).
 
 ## 5. Restricciones
 
