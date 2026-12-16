@@ -1,0 +1,104 @@
+@* Constancia: el año de una rutina en puntitos, como el gráfico de contribuciones de GitHub.
+   En el celular (Compacta) son mini-meses de 7 columnas, porque 53 semanas no entran. *@
+<svg class="grilla-anio @(Compacta ? "compacta" : "")" role="img" aria-label="@_etiqueta"
+     viewBox="0 0 @_ancho @_alto" width="@(Compacta ? "100%" : _ancho.ToString())" height="@(Compacta ? null : _alto.ToString())">
+    @* Razor no deja escribir la etiqueta <text> de SVG: los nombres de los meses van armados a mano. *@
+    @((MarkupString)string.Concat(_rotulos.Select(r => $"<text class=\"mes\" x=\"{r.X}\" y=\"{r.Y}\">{r.Texto}</text>")))
+    @foreach (var c in _celdas)
+    {
+        <rect class="@c.Clase" data-dia="@c.Dia.ToString("yyyy-MM-dd")" x="@c.X" y="@c.Y" width="@_lado" height="@_lado" rx="2">
+            @if (c.Titulo is not null)
+            {
+                <title>@c.Titulo</title>
+            }
+        </rect>
+    }
+</svg>
+
+@code {
+    [Parameter, EditorRequired] public Recordatorio Rutina { get; set; } = default!;
+    [Parameter, EditorRequired] public PeriodoConstancia Periodo { get; set; } = default!;
+    [Parameter] public DateOnly Hoy { get; set; }
+    [Parameter] public DayOfWeek PrimerDia { get; set; } = DayOfWeek.Monday;
+    [Parameter] public bool Compacta { get; set; }
+
+    private static readonly System.Globalization.CultureInfo Es = new("es-AR");
+    private static readonly string[] Meses = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+
+    private sealed record Celda(DateOnly Dia, int X, int Y, string Clase, string? Titulo);
+
+    private List<Celda> _celdas = [];
+    private List<(int X, int Y, string Texto)> _rotulos = [];
+    private int _ancho, _alto, _lado;
+    private string _etiqueta = "";
+
+    protected override void OnParametersSet()
+    {
+        var dias = Constancia.Dias(Rutina, Periodo, Hoy);
+        var hechas = dias.Count(d => d.Estado == EstadoDiaRacha.Hecho);
+        var tocaban = dias.Count(d => d.Estado is EstadoDiaRacha.Hecho or EstadoDiaRacha.NoHecho);
+        var periodo = Periodo.Nombre == Constancia.UltimosDoceMeses(Hoy).Nombre ? "los últimos 12 meses" : Periodo.Nombre;
+        _etiqueta = $"{Rutina.Titulo}: hecha {hechas} de {tocaban} veces en {periodo}";
+
+        if (Compacta) ArmarMeses(dias);
+        else ArmarSemanas(dias);
+    }
+
+    private int Fila(DateOnly dia) => ((int)dia.DayOfWeek - (int)PrimerDia + 7) % 7;
+
+    // Compu: una columna por semana, una fila por día; el nombre del mes arriba de la semana del día 1.
+    private void ArmarSemanas(IReadOnlyList<(DateOnly Dia, EstadoDiaRacha Estado)> dias)
+    {
+        const int paso = 12, arriba = 14;
+        _lado = 10;
+        var inicioSemana = Periodo.Desde.AddDays(-Fila(Periodo.Desde));
+        _celdas = dias.Select(d => Nueva(d.Dia, d.Estado, (d.Dia.DayNumber - inicioSemana.DayNumber) / 7 * paso, arriba + Fila(d.Dia) * paso)).ToList();
+        _rotulos = dias.Where(d => d.Dia.Day == 1)
+            .Select(d => ((d.Dia.DayNumber - inicioSemana.DayNumber) / 7 * paso, 10, Meses[d.Dia.Month - 1])).ToList();
+        var columnas = (Periodo.Hasta.DayNumber - inicioSemana.DayNumber) / 7 + 1;
+        _ancho = columnas * paso;
+        _alto = arriba + 7 * paso;
+    }
+
+    // Celular: mini-meses de 7 columnas, tres por renglón.
+    private void ArmarMeses(IReadOnlyList<(DateOnly Dia, EstadoDiaRacha Estado)> dias)
+    {
+        const int paso = 10, titulo = 14, anchoMes = 7 * paso + 14, altoMes = titulo + 6 * paso + 8, porRenglon = 3;
+        _lado = 8;
+        var primerMes = Periodo.Desde.Year * 12 + Periodo.Desde.Month - 1;
+        int Indice(DateOnly d) => d.Year * 12 + d.Month - 1 - primerMes;
+        int X0(int i) => i % porRenglon * anchoMes;
+        int Y0(int i) => i / porRenglon * altoMes;
+
+        _celdas = dias.Select(d =>
+        {
+            var i = Indice(d.Dia);
+            var lugar = Fila(new DateOnly(d.Dia.Year, d.Dia.Month, 1)) + d.Dia.Day - 1;
+            return Nueva(d.Dia, d.Estado, X0(i) + lugar % 7 * paso, Y0(i) + titulo + lugar / 7 * paso);
+        }).ToList();
+        var meses = Indice(Periodo.Hasta) + 1;
+        _rotulos = Enumerable.Range(0, meses).Select(i =>
+        {
+            var mes = (primerMes + i) % 12;
+            var anio = (primerMes + i) / 12;
+            var texto = i == 0 || mes == 0 ? $"{Meses[mes]} {anio}" : Meses[mes];
+            return (X0(i), Y0(i) + 10, texto);
+        }).ToList();
+        _ancho = Math.Min(meses, porRenglon) * anchoMes;
+        _alto = (meses + porRenglon - 1) / porRenglon * altoMes;
+    }
+
+    private static Celda Nueva(DateOnly dia, EstadoDiaRacha estado, int x, int y)
+    {
+        var (clase, texto) = estado switch
+        {
+            EstadoDiaRacha.Hecho => ("hecho", "hecha"),
+            EstadoDiaRacha.NoHecho => ("no-hecho", "no se hizo"),
+            EstadoDiaRacha.HoyPendiente => ("hoy-pendiente", "hoy, pendiente"),
+            EstadoDiaRacha.NoTocaba => ("no-tocaba", "no tocaba"),
+            EstadoDiaRacha.Futuro => ("futuro", (string?)null),
+            _ => ("antes", null),
+        };
+        return new Celda(dia, x, y, clase, texto is null ? null : $"{dia.ToString("dddd d 'de' MMMM", Es)} · {texto}");
+    }
+}

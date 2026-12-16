@@ -113,7 +113,7 @@ public class AtajosTecladoTests : MudBunitContext
     public async Task NumeroSinPestana_NoHaceNada()
     {
         Nav.NavigateTo("notas");
-        _ = Presionar("7");
+        _ = Presionar("8");
         await Task.Yield();
         Assert.EndsWith("notas", Nav.Uri);
     }
