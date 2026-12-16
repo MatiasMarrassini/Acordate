@@ -21,6 +21,7 @@
                    Value="@Ia.Actual.FechasEnNotas" ValueChanged="@(v => Ia.GuardarUsosAsync(c => c with { FechasEnNotas = v }))" />
     </div>
     <p class="ayuda">La IA solo actúa cuando tocás el botón, y solo se manda el texto que estás mejorando.</p>
+    <p class="ayuda" data-test="ia-clave-local">La clave queda solo en este dispositivo: no se sincroniza con Drive ni va en el backup.</p>
 
     <button type="button" class="opcion chico desconectar" data-test="ia-desconectar" @onclick="DesconectarAsync">Desconectar</button>
 }
@@ -53,7 +54,7 @@ else
 
     <p class="aviso" data-test="ia-aviso">
         En los planes gratuitos, el proveedor puede usar lo que le mandás para mejorar sus productos.
-        La clave queda solo en este navegador y no va en el backup, pero quien la consiga puede usarla a tu costo:
+        La clave queda solo en este navegador (no se sincroniza con Drive ni va en el backup), pero quien la consiga puede usarla a tu costo:
         usá una cuenta sin facturación (con Gemini, el nivel gratuito no cobra nada) o ponele un límite de gasto
         en la consola del proveedor.
     </p>

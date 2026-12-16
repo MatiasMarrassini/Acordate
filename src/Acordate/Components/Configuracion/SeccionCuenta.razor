@@ -56,7 +56,7 @@
                     <p class="mal" data-test="sin-permiso-drive">Acordate necesita permiso para guardar en tu Drive. Volvé a entrar y dejá tildado el permiso de Drive.</p>
                 }
                 <div>
-                    <button type="button" class="opcion" data-test="entrar-google" data-google-auth disabled="@_entrando" @onclick="EntrarAsync">
+                    <button type="button" class="opcion" data-test="entrar-google" data-google-auth data-google-ventana disabled="@_entrando" @onclick="EntrarAsync">
                         <MudIcon Icon="@Icons.Custom.Brands.Google" />
                         <span>@(_entrando ? "Entrando…" : "Entrar con Google")</span>
                     </button>
@@ -72,7 +72,7 @@
                 @if (Drive.Estado == EstadoDrive.Reconectar)
                 {
                     <div>
-                        <button type="button" class="opcion" data-test="reconectar-drive" data-google-auth @onclick="() => Cuenta.ReconectarAsync()">
+                        <button type="button" class="opcion" data-test="reconectar-drive" data-google-auth data-google-ventana @onclick="() => Cuenta.ReconectarAsync()">
                             <MudIcon Icon="@Icons.Custom.Brands.Google" />
                             <span>Reconectar</span>
                         </button>
@@ -110,7 +110,7 @@
                 {
                     <p class="mal" data-test="falta-permiso-calendar">Falta permiso para usar Google Calendar en este dispositivo.</p>
                     <div>
-                        <button type="button" class="opcion" data-test="dar-permiso-calendar" data-google-auth @onclick="() => Google.PrenderAsync()">
+                        <button type="button" class="opcion" data-test="dar-permiso-calendar" data-google-auth data-google-ventana @onclick="() => Google.PrenderAsync()">
                             <MudIcon Icon="@Icons.Custom.Brands.Google" />
                             <span>Dar permiso</span>
                         </button>
@@ -155,7 +155,6 @@
                 break;
         }
     }
-    <p class="ayuda">La clave de la IA no viaja: se queda en cada dispositivo.</p>
 </div>
 
 @code {

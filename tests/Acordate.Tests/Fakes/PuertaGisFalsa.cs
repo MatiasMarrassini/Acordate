@@ -32,6 +32,15 @@ public sealed class PuertaGisFalsa : IPuertaGis
         return Task.CompletedTask;
     }
 
+    /// <summary>Lo que quedó listo para abrir la ventana de Google en el toque mismo (null si nada).</summary>
+    public (string ClientId, string Permisos, string? Hint)? VentanaPreparada { get; private set; }
+
+    public Task PrepararVentanaAsync(string clientId, string permisos, string? hint)
+    {
+        VentanaPreparada = (clientId, permisos, hint);
+        return Task.CompletedTask;
+    }
+
     public Task CancelarRenovacionAsync()
     {
         RenovacionPreparada = null;

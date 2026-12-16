@@ -325,4 +325,24 @@ public class SeccionCuentaTests : MudBunitContext
 
         Assert.Empty(cut.FindAll("[data-test=peso-drive]"));
     }
+
+    // ---- Celular: la ventana de Google se abre en el toque mismo ----
+
+    [Fact]
+    public async Task Cuenta_EntrarConGoogle_AbreLaVentanaEnElToque()
+    {
+        await _sync.IniciarAsync();
+        var cut = Render<SeccionCuenta>();
+
+        cut.WaitForAssertion(() => Assert.True(cut.Find("[data-test=entrar-google]").HasAttribute("data-google-ventana")));
+    }
+
+    [Fact]
+    public async Task Cuenta_NoHablaDeLaClaveDeIa()
+    {
+        await _sync.IniciarAsync();
+        var cut = Render<SeccionCuenta>();
+
+        Assert.DoesNotContain("clave de la IA", cut.Markup);
+    }
 }

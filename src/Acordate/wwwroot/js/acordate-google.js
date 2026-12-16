@@ -26,9 +26,19 @@ export function cargar() {
 // Devuelve { token, expiraEnSeg, scope } (scope: los permisos que Google dio); null si el usuario cancela o Google pide interacción;
 // { error: "red" } si no se pudo cargar Google (sin conexión).
 export async function pedirToken(clientId, scope, interactivo, hint) {
+    if (interactivo && hint && ventana) ventana.hint = hint;
+    // Si el toque ya abrió la ventana de Google (ver prepararVentana), se usa esa: abrir otra ahora la bloquearía Safari.
+    if (interactivo && abierta && Date.now() - abierta.cuando < ADOPCION_MS) {
+        const p = abierta.promesa;
+        abierta = null;
+        return p;
+    }
     try { await cargar(); }
     catch { return { error: "red" }; }
+    return abrir(clientId, scope, interactivo, hint);
+}
 
+function abrir(clientId, scope, interactivo, hint) {
     return new Promise(resolve => {
         let listo = false;
         const terminar = valor => { if (!listo) { listo = true; resolve(valor); } };
@@ -46,6 +56,40 @@ export async function pedirToken(clientId, scope, interactivo, hint) {
         cliente.requestAccessToken({ prompt });
         setTimeout(() => terminar(null), interactivo ? ESPERA_INTERACTIVA_MS : ESPERA_SILENCIOSA_MS);
     });
+}
+
+// Ventana en el toque mismo. Safari (iPhone) solo deja abrir la ventana de Google si se abre durante el toque; la app,
+// antes de pedirla, espera cosas (el almacenamiento, el módulo), y para entonces Safari ya la bloquea en silencio.
+// Por eso los botones con data-google-ventana la abren acá, en la fase de captura del clic, y la app usa esa misma.
+const ADOPCION_MS = 10000;
+let ventana = null;   // { clientId, permisos, hint }
+let abierta = null;   // { promesa, cuando }
+
+export function prepararVentana(clientId, permisos, hint) {
+    ventana = { clientId, permisos, hint };
+    document.removeEventListener("click", alTocarBotonGoogle, true);
+    document.addEventListener("click", alTocarBotonGoogle, true);
+    cargarCuandoHayaBoton();
+}
+
+// El script de Google se baja recién cuando aparece un botón que lo usa (quien no entra con Google no lo descarga).
+function cargarCuandoHayaBoton() {
+    const hay = () => document.querySelector("[data-google-ventana]");
+    if (hay()) { cargar().catch(() => { }); return; }
+    const observador = new MutationObserver(() => {
+        if (!hay()) return;
+        observador.disconnect();
+        cargar().catch(() => { });
+    });
+    observador.observe(document.body, { childList: true, subtree: true });
+}
+
+function alTocarBotonGoogle(e) {
+    const boton = e.target instanceof Element ? e.target.closest("[data-google-ventana]") : null;
+    if (!boton || !ventana || boton.disabled) return;
+    // Si el script todavía no llegó, se sigue por el camino de siempre (anda en la compu).
+    if (!window.google?.accounts?.oauth2) return;
+    abierta = { promesa: abrir(ventana.clientId, ventana.permisos, true, ventana.hint), cuando: Date.now() };
 }
 
 export async function revocar(token) {

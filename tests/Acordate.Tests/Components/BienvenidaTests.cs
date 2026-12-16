@@ -119,4 +119,12 @@ public class BienvenidaTests : MudBunitContext
         Assert.Equal("Mati", _cfg.Actual.NombreUsuario);
         Assert.True(_cfg.Actual.BienvenidaCompletada);
     }
+
+    [Fact]
+    public void Google_ElBotonAbreLaVentanaEnElToque()
+    {
+        var cut = Dibujar();
+
+        Assert.True(cut.Find("[data-test=entrar-google]").HasAttribute("data-google-ventana"));
+    }
 }

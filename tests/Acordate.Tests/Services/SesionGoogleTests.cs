@@ -241,4 +241,26 @@ public class SesionGoogleTests
         for (var i = 0; i < 100 && !condicion(); i++) await Task.Delay(10);
         Assert.True(condicion());
     }
+
+    // ---- Celular: la ventana de Google se abre en el toque mismo (Safari bloquea la que se abre después de esperar) ----
+
+    [Fact]
+    public async Task PrepararVentana_DejaListosClientIdTodosLosPermisosYLaCuenta()
+    {
+        await _almacen.GuardarAsync(new EstadoSync { Activa = true, Cuenta = "yo@example.com" });
+
+        await _sesion.PrepararVentanaAsync();
+
+        Assert.Equal(("id.apps.googleusercontent.com", SesionGoogle.Todos, (string?)"yo@example.com"), _gis.VentanaPreparada);
+    }
+
+    [Fact]
+    public async Task PrepararVentana_SinClientId_NoPreparaNada()
+    {
+        var sinId = new SesionGoogle(_gis, new ConfigurationBuilder().Build(), new RegistroBorrados(_almacen, _tiempo), _almacen, _tiempo);
+
+        await sinId.PrepararVentanaAsync();
+
+        Assert.Null(_gis.VentanaPreparada);
+    }
 }

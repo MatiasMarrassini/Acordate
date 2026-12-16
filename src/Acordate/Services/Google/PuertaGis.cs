@@ -20,6 +20,12 @@ public interface IPuertaGis
     Task RenovarAlTocarAsync(string clientId, string permisos, string? hint);
     /// <summary>«Salir»: lo preparado ya no se hace.</summary>
     Task CancelarRenovacionAsync();
+
+    /// <summary>
+    /// Deja todo listo para que los botones marcados con <c>data-google-ventana</c> abran la ventana de Google en el toque mismo.
+    /// Safari (iPhone) bloquea la ventana si se abre después de esperar algo; el pedido siguiente con ventana usa la ya abierta.
+    /// </summary>
+    Task PrepararVentanaAsync(string clientId, string permisos, string? hint);
     event Action<RespuestaGis>? Renovado;
 }
 
@@ -57,6 +63,12 @@ public sealed class PuertaGis(IJSRuntime js) : IPuertaGis
             await (await Modulo()).InvokeVoidAsync("renovarAlTocar", clientId, permisos, hint, _yo);
         }
         catch (JSException e) { Console.Error.WriteLine($"Acordate: no se pudo preparar la renovación de Google: {e.Message}"); }
+    }
+
+    public async Task PrepararVentanaAsync(string clientId, string permisos, string? hint)
+    {
+        try { await (await Modulo()).InvokeVoidAsync("prepararVentana", clientId, permisos, hint); }
+        catch (JSException e) { Console.Error.WriteLine($"Acordate: no se pudo preparar la ventana de Google: {e.Message}"); }
     }
 
     public async Task CancelarRenovacionAsync()
