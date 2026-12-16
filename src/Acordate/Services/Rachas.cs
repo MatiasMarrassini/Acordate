@@ -49,7 +49,7 @@ public static class Rachas
         s.PorcentajeMes is { } p ? $"Último mes {p} %" : null,
     }.OfType<string>());
 
-    private static DateOnly Inicio(Recordatorio r) => r.Fecha ?? DateOnly.FromDateTime(r.CreadoEn);
+    private static DateOnly Inicio(Recordatorio r) => Recurrencia.InicioHistorico(r);
 
     public static Racha Calcular(Recordatorio r, DateOnly hoy)
     {

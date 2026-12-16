@@ -15,21 +15,42 @@ public static class Recurrencia
 
     public static bool OcurreEn(Recordatorio r, DateOnly dia)
     {
-        if (r.Repeticion is null) return r.Fecha is { } f && dia >= f && dia <= UltimoDia(r);
+        // Constancia: un día del pasado se evalúa con la regla que regía ese día.
+        foreach (var t in r.ReglasAnteriores)
+        {
+            if (dia > t.Hasta) continue;
+            var ancla = t.Fecha ?? DateOnly.FromDateTime(r.CreadoEn);
+            return t.Repeticion is null ? dia == ancla : OcurreConRegla(t.Repeticion, ancla, dia);
+        }
 
-        var inicio = r.Fecha ?? DateOnly.FromDateTime(r.CreadoEn);
+        if (r.Repeticion is null) return r.Fecha is { } f && dia >= f && dia <= UltimoDia(r);
+        return OcurreConRegla(r.Repeticion, r.Fecha ?? DateOnly.FromDateTime(r.CreadoEn), dia);
+    }
+
+    private static bool OcurreConRegla(Repeticion rep, DateOnly inicio, DateOnly dia)
+    {
         if (dia < inicio) return false;
 
-        return r.Repeticion.Frecuencia switch
+        return rep.Frecuencia switch
         {
             FrecuenciaRepeticion.Diaria => true,
-            FrecuenciaRepeticion.Semanal => r.Repeticion.Dias is { Count: > 0 } dias
+            FrecuenciaRepeticion.Semanal => rep.Dias is { Count: > 0 } dias
                 ? dias.Contains(dia.DayOfWeek)
                 : dia.DayOfWeek == inicio.DayOfWeek,
             // Si el mes no tiene ese día (31 en abril), ocurre el último día del mes.
-            FrecuenciaRepeticion.Mensual => dia.Day == Math.Min(r.Repeticion.DiaDelMes ?? inicio.Day, DateTime.DaysInMonth(dia.Year, dia.Month)),
+            FrecuenciaRepeticion.Mensual => dia.Day == Math.Min(rep.DiaDelMes ?? inicio.Day, DateTime.DaysInMonth(dia.Year, dia.Month)),
             _ => false,
         };
+    }
+
+    /// <summary>Desde cuándo existe la rutina: la fecha más vieja entre sus reglas anteriores y la actual.</summary>
+    public static DateOnly InicioHistorico(Recordatorio r)
+    {
+        var creada = DateOnly.FromDateTime(r.CreadoEn);
+        var inicio = r.Fecha ?? creada;
+        foreach (var t in r.ReglasAnteriores)
+            if ((t.Fecha ?? creada) < inicio) inicio = t.Fecha ?? creada;
+        return inicio;
     }
 
     /// <summary>Primer día desde <paramref name="desde"/> (inclusive) en que ocurre, o null si no ocurre en el próximo año.</summary>

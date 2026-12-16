@@ -105,6 +105,7 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
             // Las rutinas no viven en el tablero: no quedan finalizadas ni se archivan solas.
             editado.Estado = EstadoTablero.Pendiente;
             editado.FinalizadoEn = null;
+            if (anterior?.Tipo == TipoRecordatorio.Rutina && !ReferenceEquals(anterior, editado)) GuardarReglaAnterior(anterior, editado);
         }
         else if (anterior?.Tipo == TipoRecordatorio.Rutina)
         {
@@ -124,11 +125,28 @@ public sealed class RecordatoriosService(IRepositorio<Recordatorio> repo, Config
         await GuardarYAvisarAsync(editado);
     }
 
+    /// <summary>
+    /// Constancia: si cambió la repetición o la fecha, la regla vieja queda guardada hasta ayer, así el pasado no cambia.
+    /// Dos cambios el mismo día guardan solo la primera (es la que regía hasta ayer).
+    /// </summary>
+    private void GuardarReglaAnterior(Recordatorio anterior, Recordatorio editado)
+    {
+        if (anterior.Repeticion is null) return;
+        var cambio = anterior.Fecha != editado.Fecha
+            || System.Text.Json.JsonSerializer.Serialize(anterior.Repeticion) != System.Text.Json.JsonSerializer.Serialize(editado.Repeticion);
+        if (!cambio) return;
+
+        var ayer = DateOnly.FromDateTime(Ahora).AddDays(-1);
+        if (editado.ReglasAnteriores.Any(t => t.Hasta >= ayer)) return;
+        editado.ReglasAnteriores = [.. editado.ReglasAnteriores, new TramoRepeticion(anterior.Repeticion, anterior.Fecha, ayer)];
+    }
+
     private static bool SoloCambioLoLocal(Recordatorio anterior, Recordatorio editado)
     {
         var sinTags = System.Text.Json.JsonSerializer.Deserialize<Recordatorio>(System.Text.Json.JsonSerializer.Serialize(editado))!;
         sinTags.Etiquetas = anterior.Etiquetas;
         sinTags.Checklist = anterior.Checklist;
+        sinTags.ReglasAnteriores = anterior.ReglasAnteriores;
         sinTags.ActualizadoEn = anterior.ActualizadoEn;
         return System.Text.Json.JsonSerializer.Serialize(sinTags) == System.Text.Json.JsonSerializer.Serialize(anterior);
     }

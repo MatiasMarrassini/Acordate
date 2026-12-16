@@ -6,5 +6,6 @@ namespace Acordate.Models;
 /// </summary>
 public sealed record ArchivoSync(int Version, List<Recordatorio> Recordatorios, List<Nota> Notas, Configuracion Configuracion, List<Borrado> Borrados)
 {
-    public const int VersionActual = 1;
+    // 2: las rutinas guardan sus reglas anteriores (Constancia). Una app vieja las borraría al volver a subir el archivo.
+    public const int VersionActual = 2;
 }

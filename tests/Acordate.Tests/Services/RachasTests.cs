@@ -91,4 +91,13 @@ public class RachasTests
     public void UltimasSemanas_HoySinTildar_EsPendiente() =>
         Assert.Equal(EstadoDiaRacha.HoyPendiente,
             Rachas.UltimasSemanas(Rutina(Diaria, Noviembre1), Hoy).Single(d => d.Dia == Hoy).Estado);
+
+    [Fact]
+    public void Racha_InicioCorridoParaAdelante_NoCortaLaHistoria()
+    {
+        var r = Rutina(Diaria, new DateOnly(2026, 12, 12), 9, 10, 11, 12);
+        r.ReglasAnteriores = [new TramoRepeticion(Diaria, Noviembre1, new DateOnly(2026, 12, 11))];
+
+        Assert.Equal(4, Rachas.Calcular(r, Hoy).Actual);
+    }
 }
