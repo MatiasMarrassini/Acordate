@@ -143,3 +143,15 @@ Quedaron anotados en las revisiones; ninguno rompe el uso diario.
 - «Desde plantilla» en la carga rápida descarta los #tags y la hora de fin escritos
 - el menú «Desde plantilla» de Recordatorios no lleva el foco adentro al abrirse
 - una foto con mucho detalle se rechaza en vez de probar con menos calidad
+
+## Idea suelta — constancia de rutinas (Matías, 2026-12-16)
+
+> Sin diseñar todavía: se profundiza en otra charla.
+
+- **Una pestaña nueva, «Constancia»**, con todas las rutinas. Ejemplos: «Ir al gimnasio», «Hacer flexiones en casa», «Leer 30 min».
+  - Muestra **los días del año como puntitos**, marcados los días en que se hizo.
+  - Muestra **datos de constancia**: mejor mes, promedios, etc.
+- **Un cuadrito de rachas en el Inicio**, para motivar. Cada rutina elige desde su tarjeta si aparece ahí o no.
+- **Los datos alcanzan:** `Recordatorio.DiasCompletados` guarda cada día tildado y nunca se recorta (solo se saca un día si lo destildás). Los días «no hechos» no se guardan: se deducen de la repetición de la rutina (`Recurrencia.OcurreEn`). `Rachas` ya calcula la racha actual, la mejor y el resumen de la semana y del mes.
+- **Punto a decidir:** si cambiás la repetición de una rutina (por ejemplo, de lunes a viernes pasa a todos los días), el pasado se recalcula con la regla nueva y cambian los días «no hechos» de antes. Para que la historia quede fija habría que guardar las reglas anteriores con su fecha.
+  - **Propuesta (charlada con Matías el 2026-12-16):** al cambiar la repetición, guardar la regla vieja con la fecha hasta la que valió. La regla nueva vale de hoy en adelante, y el pasado se evalúa con la regla que regía cada día. Pesa casi nada: unos 100 bytes por cambio, contra unos 4 KB por año de días tildados. Las rutinas que ya existen arrancan sin historial de reglas y se comportan como hoy.
