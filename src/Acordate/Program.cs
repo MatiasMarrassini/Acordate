@@ -38,6 +38,7 @@ builder.Services.AddSingleton<SesionGoogle>();
 builder.Services.AddSingleton<Acordate.Services.Sync.IClienteDrive, Acordate.Services.Sync.ClienteDrive>();
 builder.Services.AddSingleton<Acordate.Services.Sync.SincronizacionDrive>();
 builder.Services.AddSingleton<Acordate.Services.Sync.ObservadorVisibilidad>();
+builder.Services.AddSingleton<VersionApp>();
 builder.Services.AddSingleton<ConfiguracionService>();
 builder.Services.AddSingleton<ModuloTema>();
 builder.Services.AddSingleton<IPreferenciaSistema, PreferenciaSistemaJs>();
@@ -86,8 +87,15 @@ var cuentaGoogle = host.Services.GetRequiredService<CuentaGoogle>();
 var sesionGoogle = host.Services.GetRequiredService<SesionGoogle>();
 sesionGoogle.Renovada += () => _ = RenovadaAsync(cuentaGoogle);
 _ = PrepararVentanaGoogleAsync(sesionGoogle);
+_ = VigilarVersionAsync(host.Services.GetRequiredService<VersionApp>());
 host.Services.GetRequiredService<TareasPeriodicas>().Iniciar();
 await host.RunAsync();
+
+static async Task VigilarVersionAsync(VersionApp version)
+{
+    try { await version.IniciarAsync(); }
+    catch (Exception e) { Console.Error.WriteLine($"Acordate: no se pudo vigilar si hay versión nueva: {e.Message}"); }
+}
 
 static async Task PrepararVentanaGoogleAsync(SesionGoogle sesion)
 {

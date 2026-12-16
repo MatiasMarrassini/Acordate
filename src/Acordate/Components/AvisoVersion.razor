@@ -1,0 +1,29 @@
+@implements IDisposable
+@inject VersionApp Version
+
+@* Se recarga solo cuando el usuario toca: nunca a mitad de una edición. *@
+@if (Version.HayNueva)
+{
+    <div class="aviso-version" role="status" data-test="aviso-version">
+        <span>Hay una versión nueva de Acordate.</span>
+        <button type="button" class="actualizar" data-test="actualizar-version" disabled="@_actualizando" @onclick="ActualizarAsync">
+            @(_actualizando ? "Actualizando…" : "Actualizar")
+        </button>
+    </div>
+}
+
+@code {
+    private bool _actualizando;
+
+    protected override void OnInitialized() => Version.Cambio += AlCambiar;
+
+    private async Task ActualizarAsync()
+    {
+        _actualizando = true;
+        await Version.ActualizarAsync();
+    }
+
+    private void AlCambiar() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Version.Cambio -= AlCambiar;
+}
