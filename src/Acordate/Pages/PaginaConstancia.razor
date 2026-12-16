@@ -70,7 +70,7 @@ else
         _cargado = true;
     }
 
-    private Task AbrirAsync(Guid id) => Task.CompletedTask;
+    private Task AbrirAsync(Guid id) => AbrirConstancia.DetalleAsync(Dialogos, id, Periodo);
 
     private void AlCambiar() => InvokeAsync(async () =>
     {

@@ -129,4 +129,50 @@ public class ConstanciaPaginaTests : MudBunitContext
         Assert.Equal(claves.IndexOf("hoy") + 1, claves.IndexOf("constancia"));
         Assert.Equal("constancia", NavItems.Principales.Single(n => n.Clave == "constancia").Ruta);
     }
+
+    // ---- Detalle ----
+
+    [Fact]
+    public void Detalle_TocarTarjeta_AbreConEstadisticas()
+    {
+        var r = Rutina("Gimnasio", new DateOnly(2026, 12, 1), hechos: [.. Enumerable.Range(1, 10).Select(d => new DateOnly(2026, 12, d))]);
+        var cut = Render<PaginaConstancia>();
+        cut.WaitForAssertion(() => cut.Find("[data-tarjeta-constancia]"));
+
+        cut.Find("[data-tarjeta-constancia]").Click();
+
+        Dialogos.WaitForAssertion(() => Assert.Equal("Racha actual 0 · Mejor 10", Dialogos.Find("[data-test=det-racha]").TextContent.Trim()));
+        Assert.Equal("67 % cumplido", Dialogos.Find("[data-test=det-porcentaje]").TextContent.Trim());
+        Assert.Equal("10 veces en el período · 10 en total", Dialogos.Find("[data-test=det-hechas]").TextContent.Trim());
+        Assert.Equal("Mejor mes: diciembre 2026 (67 %)", Dialogos.Find("[data-test=det-mejor-mes]").TextContent.Trim());
+        Assert.Equal("4,4 por semana", Dialogos.Find("[data-test=det-promedio]").TextContent.Trim());
+        Assert.Equal(7, Dialogos.FindAll("[data-test=det-dias-semana] [data-dia-semana]").Count);
+        Assert.Equal("Desde el 1 de diciembre de 2026", Dialogos.Find("[data-test=det-desde]").TextContent.Trim());
+        Assert.Contains("Gimnasio", Dialogos.Find(".mud-dialog-title").TextContent);
+    }
+
+    [Fact]
+    public void Detalle_SinMejorMes_NoMuestraEseRenglon()
+    {
+        Rutina("Leer", new DateOnly(2026, 12, 15));
+        var cut = Render<PaginaConstancia>();
+        cut.WaitForAssertion(() => cut.Find("[data-tarjeta-constancia]"));
+
+        cut.Find("[data-tarjeta-constancia]").Click();
+
+        Dialogos.WaitForAssertion(() => Dialogos.Find("[data-test=det-racha]"));
+        Assert.Empty(Dialogos.FindAll("[data-test=det-mejor-mes]"));
+    }
+
+    [Fact]
+    public void Detalle_EnterEnTarjeta_Abre()
+    {
+        Rutina("Leer", new DateOnly(2026, 12, 1));
+        var cut = Render<PaginaConstancia>();
+        cut.WaitForAssertion(() => cut.Find("[data-tarjeta-constancia]"));
+
+        cut.Find("[data-tarjeta-constancia]").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Enter" });
+
+        Dialogos.WaitForAssertion(() => Dialogos.Find("[data-test=det-racha]"));
+    }
 }
