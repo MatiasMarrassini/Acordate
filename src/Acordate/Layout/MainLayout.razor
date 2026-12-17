@@ -26,7 +26,8 @@ else if (_bienvenida is false)
         <NavegacionApp />
         <main class="contenido @(Cfg.Actual.BarraLateralFijada ? "con-barra-fijada" : "")">
             <Acordate.Components.PanelAvisos />
-            @Body
+            @* La clave cambia al pasar a otra página: el bloque se vuelve a crear y entra con fundido. *@
+            <div class="pagina" @key="_ruta">@Body</div>
         </main>
     </div>
 }
@@ -35,11 +36,14 @@ else if (_bienvenida is false)
     // null mientras se averigua si es un dispositivo nuevo: no se dibuja nada para no mostrar la app un instante.
     private bool? _bienvenida;
     private PasoBienvenida _paso;
+    private string _ruta = "";
 
     protected override async Task OnInitializedAsync()
     {
         Cfg.Cambio += AlCambiar;
         Tema.Cambio += AlCambiar;
+        _ruta = RutaPagina.Clave(Nav.ToBaseRelativePath(Nav.Uri));
+        Nav.LocationChanged += AlNavegar;
 
         // La landing manda ?empezar=google|invitado: se usa y se saca de la dirección.
         var uri = new Uri(Nav.Uri);
@@ -62,9 +66,18 @@ else if (_bienvenida is false)
 
     private void AlCambiar() => InvokeAsync(StateHasChanged);
 
+    private void AlNavegar(object? _, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        var ruta = RutaPagina.Clave(Nav.ToBaseRelativePath(e.Location));
+        if (ruta == _ruta) return;
+        _ruta = ruta;
+        InvokeAsync(StateHasChanged);
+    }
+
     public void Dispose()
     {
         Cfg.Cambio -= AlCambiar;
         Tema.Cambio -= AlCambiar;
+        Nav.LocationChanged -= AlNavegar;
     }
 }

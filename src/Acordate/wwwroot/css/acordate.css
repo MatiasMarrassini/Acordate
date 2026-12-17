@@ -314,3 +314,30 @@ h2, h3 { letter-spacing: -.01em; }
 
 /* Los checkbox de «elegir» (calendarios, filtros, pestañas) siguen cuadrados, con el color del tema. Los de «hecho» son CheckHecho. */
 input[type=checkbox] { accent-color: var(--mud-palette-primary); }
+
+/* ---- Animaciones cortas (tanda 2). Todas se apagan con «reducir movimiento». ---- */
+@keyframes ac-entrar-pagina { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes ac-entrar-dialogo { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes ac-entrar { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+
+.pagina { animation: ac-entrar-pagina .18s ease-out; }
+.mud-dialog { animation: ac-entrar-dialogo .2s ease-out; }
+
+/* Solo las tarjetas que se tocan, y solo con mouse. */
+@media (hover: hover) {
+    .ac-card.fila, .ac-card.nota, .ac-card.aviso, .ac-card.card, .ac-card.rutina {
+        transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
+    }
+    .ac-card.fila:hover, .ac-card.nota:hover, .ac-card.aviso:hover, .ac-card.card:hover, .ac-card.rutina:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, .18);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+    }
+}
