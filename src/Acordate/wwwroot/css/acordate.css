@@ -322,6 +322,10 @@ input[type=checkbox] { accent-color: var(--mud-palette-primary); }
 
 .pagina { animation: ac-entrar-pagina .18s ease-out; }
 .mud-dialog { animation: ac-entrar-dialogo .2s ease-out; }
+/* La ✕ del diálogo se ubica contra el título (si no, queda en la esquina de la pantalla). */
+.mud-dialog .mud-dialog-title { position: relative; }
+/* Acciones que borran, en los menús «⋮» (el menú se dibuja fuera del componente). */
+.mud-menu-item.borrar { color: var(--mud-palette-error); }
 
 /* Solo las tarjetas que se tocan, y solo con mouse. */
 @media (hover: hover) {
