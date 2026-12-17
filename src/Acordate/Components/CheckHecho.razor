@@ -1,0 +1,13 @@
+@* Check redondo de «hecho» (rutinas, checklist, To do): se rellena con una animación corta al tildar. *@
+<button type="button" role="checkbox" class="check-hecho @(Hecho ? "hecho" : "")"
+        aria-checked="@(Hecho ? "true" : "false")" aria-label="@Etiqueta" data-test="@DataTest"
+        @onclick="() => HechoChanged.InvokeAsync(!Hecho)" @onclick:stopPropagation>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+</button>
+
+@code {
+    [Parameter] public bool Hecho { get; set; }
+    [Parameter] public EventCallback<bool> HechoChanged { get; set; }
+    [Parameter, EditorRequired] public string Etiqueta { get; set; } = "";
+    [Parameter] public string? DataTest { get; set; }
+}

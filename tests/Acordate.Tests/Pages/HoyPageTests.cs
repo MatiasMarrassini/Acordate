@@ -15,6 +15,7 @@ public class HoyPageTests : MudBunitContext
 {
     private static readonly DateTime Ahora = new(2026, 12, 9, 10, 0, 0);
     private readonly RepositorioEnMemoria<Recordatorio> _repo = new();
+    private readonly AlmacenTodoControlado _almacenTodo = new(new AlmacenTodoEnMemoria());
 
     public HoyPageTests()
     {
@@ -24,6 +25,8 @@ public class HoyPageTests : MudBunitContext
         Services.AddSingleton<TimeProvider>(tiempo);
         Services.AddSingleton(cfg);
         Services.AddSingleton(new RecordatoriosService(_repo, cfg, tiempo));
+        Services.AddSingleton(new TodoHoyService(_almacenTodo, new CanalTodoFalso(),
+            new NotasService(new RepositorioEnMemoria<Nota>(), tiempo), tiempo));
         Services.AddSingleton(new GoogleCalendarService(new ClienteGoogleFalso(tiempo, configurado: false), new RepositorioEnMemoria<EventoExterno>(), cfg, tiempo));
         Render<MudPopoverProvider>();
         Render<MudDialogProvider>();
@@ -52,7 +55,8 @@ public class HoyPageTests : MudBunitContext
         Assert.Contains("Dentista", cut.Find(".franja[data-dia='2026-12-09'][data-franja='18']").TextContent);
         Assert.Contains("Cumple", cut.Find(".franja[data-dia='2026-12-09'][data-franja='todo']").TextContent);
         Assert.Single(cut.FindAll(".cabecera-dia"));
-        Assert.DoesNotContain("Viaje", cut.Markup);
+        // Lo que viene más adelante va solo en «Lo importante», no en el día.
+        Assert.DoesNotContain("Viaje", cut.Find("[data-test=hoy-dia]").TextContent);
     }
 
     [Fact]
@@ -75,5 +79,36 @@ public class HoyPageTests : MudBunitContext
 
         cut.WaitForAssertion(() => Assert.Contains("Regar", cut.Find("[data-test=hoy-atrasados]").TextContent));
         Assert.DoesNotContain("Regar", cut.Find("[data-test=hoy-dia]").TextContent);
+    }
+
+    [Fact]
+    public void MuestraLaColumnaDerecha()
+    {
+        var cut = Render<HoyPage>();
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-test=panel-todo]")));
+        Assert.NotEmpty(cut.FindAll("[data-test=panel-importante]"));
+    }
+
+    [Fact]
+    public void ImportanteNoRepiteLoDeHoy()
+    {
+        Guardar("Dentista", 9, 18);
+        Guardar("Viaje", 12);
+
+        var cut = Render<HoyPage>();
+
+        cut.WaitForAssertion(() => Assert.Contains("Viaje", cut.Find("[data-test=panel-importante]").TextContent));
+        Assert.DoesNotContain("Dentista", cut.Find("[data-test=panel-importante]").TextContent);
+    }
+
+    [Fact]
+    public void SiFallaElToDo_LoDemasSeVeIgual()
+    {
+        _almacenTodo.Fallar = true;
+        Guardar("Banco", 8);
+
+        var cut = Render<HoyPage>();
+
+        cut.WaitForAssertion(() => Assert.Contains("Banco", cut.Find("[data-test=hoy-atrasados]").TextContent));
     }
 }

@@ -1,35 +1,47 @@
 @page "/hoy"
 @using Acordate.Components.Calendario
 @using Acordate.Components.Inicio
+@using Acordate.Components.Hoy
 @using Acordate.Components.Recordatorios
 @implements IDisposable
 @inject RecordatoriosService Svc
 @inject IDialogService Dialogos
 @inject TimeProvider Tiempo
 @inject IServiceProvider Servicios
+@inject TodoHoyService Todo
 
 <PageTitle>Hoy · Acordate</PageTitle>
 
-@* Una columna angosta con todo lo de hoy, para tener al costado (tanda E3, punto 21). *@
+@* A todo el ancho: a la izquierda el día; a la derecha el To do, lo que viene y las rachas. En pantallas chicas, una
+   sola columna con el To do primero. *@
 <div class="hoy">
     <h1 class="titulo-pagina">Hoy <span class="fecha">@Dia.ToString("dddd d 'de' MMMM", new System.Globalization.CultureInfo("es-AR"))</span></h1>
 
     @{ var a = AgendaHoy.Armar(_activos, Dia); var externos = ExternosDeHoy; }
+    <div class="columnas">
+    <div class="izquierda">
     @if (a.Vacia && externos.Count == 0)
     {
-        <div class="ac-panel vacio">No tenés nada para hoy. 🎉</div>
+        <div class="ac-panel vacio o-dia">No tenés nada para hoy. 🎉</div>
     }
-    @Seccion("Atrasado", "hoy-atrasados", a.Atrasados)
+    <div class="o-atrasado">@Seccion("Atrasado", "hoy-atrasados", a.Atrasados)</div>
     @* Tanda F3: el día dividido por horas, con «Todo el día» arriba; tocar una hora crea ahí. *@
-    <section class="ac-panel dia" data-test="hoy-dia">
+    <section class="ac-panel dia o-dia" data-test="hoy-dia">
         <VistaSemana Desde="Dia" Dias="1" Hoy="Dia" Recordatorios="@(_activos.Where(r => !a.Atrasados.Any(x => x.Id == r.Id)).ToList())" AlAbrir="AbrirAsync"
                      Externos="_externos" AlAbrirExterno="AbrirExternoAsync"
                      AlCrear="@(x => CrearAsync(x.Dia, x.Hora))" AlMover="MoverAsync" />
     </section>
     @if (a.Rutinas.Count > 0)
     {
-        <PanelRutinaHoy Recordatorios="_activos" Hoy="Dia" AlAbrir="AbrirAsync" />
+        <div class="o-rutina"><PanelRutinaHoy Recordatorios="_activos" Hoy="Dia" AlAbrir="AbrirAsync" /></div>
     }
+    </div>
+    <div class="derecha">
+        <div class="o-todo"><PanelTodoHoy /></div>
+        <div class="o-importante"><PanelImportante Recordatorios="_activos" Hoy="Dia" AlAbrir="AbrirAsync" SoloMasAdelante="true" /></div>
+        <div class="o-rachas"><PanelRachas Recordatorios="_activos" Hoy="Dia" /></div>
+    </div>
+    </div>
 </div>
 
 @code {
@@ -65,9 +77,22 @@
         Svc.Cambio += Recargar;
         if (Google is { } g) g.Cambio += RecargarExternos;
         // A medianoche cambia el día.
-        _reloj = Tiempo.CreateTimer(_ => InvokeAsync(StateHasChanged), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
+        _reloj = Tiempo.CreateTimer(_ => InvokeAsync(async () => { await Todo.RevisarDiaAsync(); StateHasChanged(); }),
+            null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
+        var todo = IniciarTodoAsync();
         _activos = await Svc.ObtenerActivosAsync();
         if (Google is { } google) _externos = await google.EventosAsync();
+        await todo;
+    }
+
+    // El To do es un panel al costado: si no carga, lo demás de Hoy se ve igual.
+    private async Task IniciarTodoAsync()
+    {
+        try { await Todo.IniciarAsync(); }
+        catch (Exception e) when (e is JSException or InvalidOperationException or System.Text.Json.JsonException)
+        {
+            Console.Error.WriteLine($"No se pudo cargar el To do de hoy: {e.Message}");
+        }
     }
 
     private Task AbrirAsync(Guid id) => AbrirRecordatorio.EditarAsync(Dialogos, id);

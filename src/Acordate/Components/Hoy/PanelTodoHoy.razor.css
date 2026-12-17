@@ -1,0 +1,43 @@
+.panel { display: flex; flex-direction: column; gap: 8px; }
+.encabezado { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.encabezado h2 { margin: 0; font-size: 15px; }
+
+.pendientes {
+    display: flex; flex-direction: column; gap: 8px;
+    padding: 10px 12px; border-radius: 8px;
+    background: color-mix(in srgb, var(--mud-palette-primary) 12%, transparent);
+    font-size: 14px;
+}
+.pendientes .acciones { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.renglones { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.renglon {
+    display: flex; align-items: center; gap: 10px;
+    min-height: 36px; padding: 2px 4px 2px 8px; border-radius: 6px;
+    animation: entrar .15s ease-out;
+}
+.renglon:hover { background: var(--ac-card); }
+.punto { width: 20px; text-align: center; color: var(--ac-texto2); flex: none; }
+.texto { flex: 1; min-width: 0; overflow-wrap: anywhere; cursor: text; transition: color .18s ease, opacity .18s ease; }
+.texto.hecho { text-decoration: line-through; opacity: .55; }
+.editar, .nuevo input {
+    flex: 1; min-width: 0; padding: 6px 8px; border: 1px solid var(--ac-borde, rgba(255,255,255,.15)); border-radius: 6px;
+    background: transparent; color: inherit; font: inherit;
+}
+.editar:focus, .nuevo input:focus { outline: none; border-color: var(--mud-palette-primary); }
+.renglon ::deep .menu { opacity: 0; transition: opacity .15s ease; }
+.renglon:hover ::deep .menu, .renglon:focus-within ::deep .menu { opacity: 1; }
+@media (hover: none) { .renglon ::deep .menu { opacity: 1; } }
+
+.nuevo { display: flex; gap: 6px; align-items: center; }
+.tipo {
+    flex: none; padding: 6px 10px; border: 1px solid var(--ac-borde, rgba(255,255,255,.15)); border-radius: 6px;
+    background: transparent; color: var(--ac-texto2); font: inherit; font-size: 13px; cursor: pointer;
+}
+.tipo.activo { border-color: var(--mud-palette-primary); color: var(--mud-palette-primary); }
+
+@keyframes entrar { from { opacity: 0; transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) {
+    .renglon { animation: none; }
+    .texto, .renglon ::deep .menu { transition: none; }
+}

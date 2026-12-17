@@ -173,6 +173,7 @@
             // Google y los avisos son opcionales (en las pruebas pueden no estar registrados).
             if (Servicios.GetService<Acordate.Services.Google.GoogleCalendarService>() is { } google) await google.DetenerEnDispositivoAsync();
             if (Servicios.GetService<NotificacionesService>() is { } avisos) await avisos.OlvidarPospuestosAsync();
+            if (Servicios.GetService<TodoHoyService>() is { } todo) await todo.BorrarTodoAsync();
             await Recordatorios.ReemplazarTodosAsync([]);
             await Notas.ReemplazarTodosAsync([]);
             await Cfg.RestablecerAsync();
