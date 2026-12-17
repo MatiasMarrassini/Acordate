@@ -237,4 +237,16 @@ public class AgendaInicioTests
 
         Assert.Equal(["Alta sin fecha", "Después"], lista.Select(r => r.Titulo).Order());
     }
+
+    [Fact]
+    public void LoImportanteDeHoy_SoloHoy_TodoElDiaPrimeroYDespuesPorHora()
+    {
+        var hoy = new DateOnly(2026, 12, 17);
+        var tarde = R("Tarde", hoy); tarde.Hora = new(18, 0);
+        var manana = R("Mañana", hoy); manana.Hora = new(9, 0);
+        var lista = AgendaInicio.LoImportanteDeHoy(
+            [R("Atrasado", new(2026, 12, 16)), tarde, R("Todo el día", hoy), manana, R("Después", new(2026, 12, 20))], hoy);
+
+        Assert.Equal(["Todo el día", "Mañana", "Tarde"], lista.Select(r => r.Titulo));
+    }
 }
