@@ -1,0 +1,156 @@
+@* «To do de hoy»: cosas sueltas del día, tareas para tachar o textos; se guarda en este dispositivo. *@
+@using Acordate.Components.Notas
+@implements IDisposable
+@inject TodoHoyService Todo
+@inject TimeProvider Tiempo
+@inject ISnackbar Snackbar
+@inject IDialogService Dialogos
+
+<div class="ac-panel panel" data-test="panel-todo">
+    <div class="encabezado">
+        <h2>To do de hoy</h2>
+        <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.NoteAdd" data-test="todo-a-notas"
+                   Disabled="@(Renglones.Count == 0)" OnClick="MandarAsync">Mandar a Notas</MudButton>
+    </div>
+
+    @if (Todo.Estado.Pendientes.Count > 0)
+    {
+        <div class="pendientes" data-test="todo-pendientes" role="status">
+            <span>@TodoHoy.AvisoPendientes(Todo.Estado, Hoy)</span>
+            <div class="acciones">
+                <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" data-test="todo-pasar"
+                           OnClick="Todo.PasarPendientesAHoyAsync">Pasarlas a hoy</MudButton>
+                <MudButton Size="Size.Small" data-test="todo-pendientes-notas" OnClick="MandarPendientesAsync">Mandar a Notas</MudButton>
+                <MudButton Size="Size.Small" data-test="todo-descartar" OnClick="DescartarAsync">Descartar</MudButton>
+            </div>
+        </div>
+    }
+
+    @if (Renglones.Count > 0)
+    {
+        <ul class="renglones">
+            @foreach (var r in Renglones)
+            {
+                var id = r.Id;
+                <li class="renglon" data-todo="@id" @key="id">
+                    @if (r.EsTarea)
+                    {
+                        <CheckHecho Hecho="r.Hecho" HechoChanged="_ => Todo.AlternarAsync(id)" Etiqueta="@($"Hecho: {r.Texto}")" DataTest="@($"todo-check-{id}")" />
+                    }
+                    else
+                    {
+                        <span class="punto" aria-hidden="true">•</span>
+                    }
+                    @if (_editando == id)
+                    {
+                        <input class="editar" data-test="todo-editar" aria-label="Editar renglón" @ref="_campoEdicion"
+                               @bind="_textoEdicion" @bind:event="oninput" @onkeydown="TeclaEdicionAsync" @onblur="GuardarEdicionAsync" />
+                    }
+                    else
+                    {
+                        <span class="texto @(r.EsTarea && r.Hecho ? "hecho" : "")" role="button" tabindex="0" title="Tocá para editar"
+                              @onclick="() => Editar(r)" @onkeydown="e => TeclaTexto(e, r)">@r.Texto</span>
+                    }
+                    <MudMenu Icon="@Icons.Material.Filled.MoreHoriz" Size="Size.Small" Dense="true" Class="menu"
+                             AriaLabel="Opciones del renglón" data-test="@($"todo-menu-{id}")">
+                        <MudMenuItem OnClick="() => Todo.CambiarTipoAsync(id)">@(r.EsTarea ? "Convertir en texto" : "Convertir en tarea")</MudMenuItem>
+                        <MudMenuItem OnClick="() => Todo.BorrarAsync(id)">Borrar</MudMenuItem>
+                    </MudMenu>
+                </li>
+            }
+        </ul>
+    }
+
+    <div class="nuevo">
+        <input data-test="todo-nuevo" placeholder="Escribí algo…" aria-label="Nuevo renglón"
+               @bind="_nuevo" @bind:event="oninput" @onkeydown="TeclaNuevoAsync" />
+        <button type="button" class="tipo @(_esTarea ? "activo" : "")" data-test="todo-tipo" aria-pressed="@(_esTarea ? "true" : "false")"
+                title="@(_esTarea ? "Se agrega como tarea" : "Se agrega como texto")" @onclick="() => _esTarea = !_esTarea">☐ Tarea</button>
+    </div>
+</div>
+
+@code {
+    private string _nuevo = "";
+    private bool _esTarea = true;
+    private Guid? _editando;
+    private string _textoEdicion = "";
+    private ElementReference _campoEdicion;
+    private bool _enfocar;
+
+    private DateOnly Hoy => DateOnly.FromDateTime(Tiempo.GetLocalNow().DateTime);
+    private IReadOnlyList<RenglonTodo> Renglones => Todo.Estado.Actual?.Renglones ?? [];
+
+    protected override void OnInitialized()
+    {
+        _esTarea = Todo.Estado.UltimoEsTarea;
+        Todo.Cambio += AlCambiar;
+    }
+
+    private void AlCambiar() => InvokeAsync(StateHasChanged);
+
+    protected override async Task OnAfterRenderAsync(bool primera)
+    {
+        if (!_enfocar) return;
+        _enfocar = false;
+        try { await _campoEdicion.FocusAsync(); } catch (InvalidOperationException) { }
+    }
+
+    private async Task TeclaNuevoAsync(KeyboardEventArgs e)
+    {
+        if (e.Key != "Enter") return;
+        var texto = _nuevo;
+        _nuevo = "";
+        await Todo.AgregarAsync(texto, _esTarea);
+    }
+
+    private void Editar(RenglonTodo r)
+    {
+        _editando = r.Id;
+        _textoEdicion = r.Texto;
+        _enfocar = true;
+    }
+
+    private void TeclaTexto(KeyboardEventArgs e, RenglonTodo r)
+    {
+        if (e.Key == "Enter") Editar(r);
+    }
+
+    private async Task TeclaEdicionAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await GuardarEdicionAsync();
+        else if (e.Key == "Escape") _editando = null;
+    }
+
+    private async Task GuardarEdicionAsync()
+    {
+        if (_editando is not { } id) return;
+        _editando = null;
+        await Todo.EditarAsync(id, _textoEdicion);
+    }
+
+    private async Task MandarAsync()
+    {
+        if (await Todo.MandarANotasAsync() is not { } id) return;
+        Snackbar.Add("Mandado a Notas", Severity.Normal, c =>
+        {
+            c.Action = "Ver nota";
+            c.ActionColor = Color.Primary;
+            c.RequireInteraction = false;
+            c.OnClick = _ => AbrirNota.EditarAsync(Dialogos, id);
+        });
+    }
+
+    private async Task MandarPendientesAsync()
+    {
+        await Todo.MandarPendientesANotasAsync();
+        Snackbar.Add("Mandado a Notas", Severity.Normal);
+    }
+
+    private async Task DescartarAsync()
+    {
+        var descartados = await Todo.DescartarPendientesAsync();
+        Deshacer.Ofrecer(Snackbar, "Descartado", () => Todo.RestaurarPendientesAsync(descartados));
+    }
+
+    public void Dispose() => Todo.Cambio -= AlCambiar;
+}
