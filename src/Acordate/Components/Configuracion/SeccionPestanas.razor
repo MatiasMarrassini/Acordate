@@ -1,4 +1,6 @@
 @inherits SeccionBase
+@implements IAsyncDisposable
+@inject IJSRuntime JS
 
 <h2 class="seccion-titulo">Pestañas</h2>
 
@@ -15,35 +17,93 @@
     }
 </div>
 <p class="etiqueta separada">Pestañas de la barra lateral</p>
-<ul class="pestanas" aria-label="Pestañas de la barra lateral">
+<ul class="pestanas" aria-label="Pestañas de la barra lateral" @ref="_lista">
     @{ var ordenadas = Acordate.Layout.NavItems.Ordenadas(Actual); }
     @foreach (var (p, i) in ordenadas.Select((p, i) => (p, i)))
     {
         var clave = p.Clave;
         var inicio = clave == Acordate.Layout.NavItems.ClaveInicio;
         var visible = inicio || !(Actual.PestanasOcultas ?? []).Contains(clave);
-        <li class="@(visible ? "" : "oculta")">
+        <li @key="clave" class="@(inicio ? "fija" : "movible") @(visible ? "" : "oculta")">
+            @if (inicio)
+            {
+                <span class="asa-vacia" aria-hidden="true"></span>
+            }
+            else
+            {
+                <button type="button" class="asa" data-test="asa-@clave" title="Arrastrá para mover"
+                        aria-label="Mover @p.Titulo (flechas arriba y abajo)" @onkeydown="e => TeclaAsync(e, clave)">
+                    <MudIcon Icon="@Icons.Material.Filled.DragHandle" Size="Size.Small" />
+                </button>
+            }
             <label>
                 <input type="checkbox" data-test="mostrar-@clave" checked="@visible" disabled="@inicio"
                        @onchange="() => MostrarAsync(clave, !visible)" />
                 <MudIcon Icon="@p.Icono" Size="Size.Small" />
                 <span>@p.Titulo</span>
             </label>
-            @if (!inicio)
-            {
-                <span class="mover">
-                    <button type="button" data-test="subir-@clave" title="Subir" aria-label="Subir @p.Titulo" disabled="@(i <= 1)"
-                            @onclick="() => MoverAsync(clave, -1)">↑</button>
-                    <button type="button" data-test="bajar-@clave" title="Bajar" aria-label="Bajar @p.Titulo" disabled="@(i >= ordenadas.Count - 1)"
-                            @onclick="() => MoverAsync(clave, 1)">↓</button>
-                </span>
-            }
         </li>
     }
 </ul>
-<p class="ayuda">Inicio siempre está primero. Los atajos 1, 2, 3… siguen el orden de las pestañas que se ven.</p>
+<p class="ayuda">Arrastrá desde ≡ para ordenarlas. Inicio siempre está primero. Los atajos 1, 2, 3… siguen el orden de las pestañas que se ven.</p>
 
 @code {
+    private ElementReference _lista;
+    private IJSObjectReference? _modulo;
+    private DotNetObjectReference<SeccionPestanas>? _ref;
+    private string? _enfocar;
+
+    protected override async Task OnAfterRenderAsync(bool primera)
+    {
+        try
+        {
+            if (primera)
+            {
+                _modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./js/acordate-ordenar.js");
+                _ref = DotNetObjectReference.Create(this);
+                await _modulo.InvokeVoidAsync("activar", _lista, _ref);
+            }
+            if (_enfocar is { } clave && _modulo is not null)
+            {
+                _enfocar = null;
+                await _modulo.InvokeVoidAsync("enfocar", _lista, $"[data-test=asa-{clave}]");
+            }
+        }
+        catch (JSException) { } // Sin arrastre, quedan las flechas del teclado.
+    }
+
+    /// <summary>Soltó una pestaña: índices entre las que se pueden mover (sin Inicio).</summary>
+    [JSInvokable]
+    public Task MovidoAsync(int desde, int hasta) => Cfg.ActualizarAsync(c =>
+    {
+        var orden = Acordate.Layout.NavItems.Ordenadas(c).Select(p => p.Clave).ToList();
+        var movibles = orden.Skip(1).ToList();
+        var nuevo = Reordenar.Mover(movibles, desde, hasta);
+        return nuevo.SequenceEqual(movibles) ? c : c with { OrdenPestanas = [orden[0], .. nuevo] };
+    });
+
+    private async Task TeclaAsync(KeyboardEventArgs e, string clave)
+    {
+        var paso = e.Key switch { "ArrowUp" => -1, "ArrowDown" => 1, _ => 0 };
+        if (paso == 0) return;
+        _enfocar = clave;
+        await MoverAsync(clave, paso);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Dispose();
+        if (_modulo is null) return;
+        try
+        {
+            await _modulo.InvokeVoidAsync("desactivar", _lista);
+            await _modulo.DisposeAsync();
+        }
+        catch (JSDisconnectedException) { }
+        catch (JSException) { }
+        _ref?.Dispose();
+    }
+
     private Task MostrarAsync(string clave, bool mostrar) => Cfg.ActualizarAsync(c => c with
     {
         PestanasOcultas = mostrar ? (c.PestanasOcultas ?? []).Where(x => x != clave).ToList() : [.. (c.PestanasOcultas ?? []).Where(x => x != clave), clave],
