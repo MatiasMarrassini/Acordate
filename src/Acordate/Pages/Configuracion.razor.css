@@ -78,9 +78,11 @@
     cursor: pointer;
 }
 
+.columna-categorias { display: flex; flex-direction: column; min-width: 0; }
+
 .version-app {
-    margin: 12px 4px 0;
-    text-align: right;
+    margin: 10px 12px 0;
+    text-align: left;
     font-size: 11px;
     color: var(--ac-texto2);
     opacity: .7;

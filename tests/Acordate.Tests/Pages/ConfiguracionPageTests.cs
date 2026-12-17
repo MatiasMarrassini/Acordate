@@ -558,10 +558,10 @@ public class ConfiguracionPageTests : MudBunitContext
     }
 
     [Fact]
-    public void MuestraLaVersionAbajo()
+    public void LaVersionVaDebajoDeLasCategorias()
     {
         var cut = Render<ConfiguracionPage>();
 
-        Assert.StartsWith("Versión", cut.Find("[data-test=version-app]").TextContent.Trim());
+        Assert.StartsWith("Versión", cut.Find(".columna-categorias > nav + [data-test=version-app]").TextContent.Trim());
     }
 }
