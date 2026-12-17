@@ -77,3 +77,12 @@
     font-size: 16px;
     cursor: pointer;
 }
+
+.version-app {
+    margin: 12px 4px 0;
+    text-align: right;
+    font-size: 11px;
+    color: var(--ac-texto2);
+    opacity: .7;
+    user-select: text;
+}
