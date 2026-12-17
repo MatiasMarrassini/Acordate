@@ -83,6 +83,14 @@ public class PanelTodoHoyTests : MudBunitContext
     }
 
     [Fact]
+    public void MandarANotas_EsSoloIcono_ConNombre()
+    {
+        var boton = Panel().Find("[data-test=todo-a-notas]");
+        Assert.Equal("Mandar a Notas", boton.GetAttribute("aria-label"));
+        Assert.DoesNotContain("Mandar", boton.TextContent);
+    }
+
+    [Fact]
     public async Task MandarANotas_CreaLaNota()
     {
         var cut = Panel();

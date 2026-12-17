@@ -9,8 +9,10 @@
 <div class="ac-panel panel" data-test="panel-todo">
     <div class="encabezado">
         <h2>To do de hoy</h2>
-        <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.NoteAdd" data-test="todo-a-notas"
-                   Disabled="@(Renglones.Count == 0)" OnClick="MandarAsync">Mandar a Notas</MudButton>
+        <MudTooltip Text="Mandar a Notas" Placement="Placement.Left">
+            <MudIconButton Icon="@Icons.Material.Outlined.NoteAdd" Size="Size.Small" data-test="todo-a-notas" aria-label="Mandar a Notas"
+                           Disabled="@(Renglones.Count == 0)" OnClick="MandarAsync" />
+        </MudTooltip>
     </div>
 
     @if (Todo.Estado.Pendientes.Count > 0)
