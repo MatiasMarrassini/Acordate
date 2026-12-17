@@ -26,7 +26,8 @@ else if (_bienvenida is false)
         <NavegacionApp />
         <main class="contenido @(Cfg.Actual.BarraLateralFijada ? "con-barra-fijada" : "")">
             <Acordate.Components.PanelAvisos />
-            @Body
+            @* La clave cambia al pasar a otra página: el bloque se vuelve a crear y entra con fundido. *@
+            <div class="pagina" @key="_ruta">@Body</div>
         </main>
     </div>
 }
@@ -35,6 +36,7 @@ else if (_bienvenida is false)
     // null mientras se averigua si es un dispositivo nuevo: no se dibuja nada para no mostrar la app un instante.
     private bool? _bienvenida;
     private PasoBienvenida _paso;
+    private string _ruta = "";
 
     protected override async Task OnInitializedAsync()
     {
@@ -61,6 +63,9 @@ else if (_bienvenida is false)
     }
 
     private void AlCambiar() => InvokeAsync(StateHasChanged);
+
+    // Se calcula cuando el Router pasa la página nueva (Body), en el mismo dibujado: así la página se crea una sola vez.
+    protected override void OnParametersSet() => _ruta = RutaPagina.Clave(Nav.ToBaseRelativePath(Nav.Uri));
 
     public void Dispose()
     {

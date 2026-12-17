@@ -2,7 +2,7 @@
 header { display: flex; align-items: center; gap: 8px; color: var(--ac-texto); }
 h2 { margin: 0; font-size: 15px; font-weight: 600; flex: 1; }
 .enlace { background: none; border: none; color: var(--ac-hoy-texto); font: inherit; font-size: 13px; cursor: pointer; }
-.aviso { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.aviso { display: flex; align-items: center; gap: 10px; cursor: pointer; animation: ac-entrar .15s ease-out; }
 .aviso:hover { border-color: var(--ac-hoy-texto); }
 .barra { width: 6px; height: 22px; border-radius: 3px; }
 .titulo { flex: 1; font-size: 14px; color: var(--ac-texto); }

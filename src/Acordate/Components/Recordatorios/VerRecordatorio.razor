@@ -10,6 +10,24 @@
 @inject NavigationManager Nav
 
 <MudDialog>
+    @* Arriba: editar a mano (lo más usado) y el resto en «⋮». La ✕ es la del diálogo. *@
+    <TitleContent>
+        <div class="titulo-dialogo">
+            <span>Recordatorio</span>
+            @if (_r is not null)
+            {
+                <span class="acciones-titulo">
+                    <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" data-test="editar"
+                                   aria-label="Editar" title="Editar" OnClick="Editar" />
+                    <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true" AriaLabel="Más acciones"
+                             AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" data-test="mas-acciones">
+                        <MudMenuItem Icon="@Icons.Material.Outlined.ContentCopy" data-test="guardar-plantilla" OnClick="GuardarPlantillaAsync">Guardar como plantilla</MudMenuItem>
+                        <MudMenuItem Icon="@Icons.Material.Outlined.DeleteOutline" IconColor="Color.Error" Class="borrar" data-test="borrar" OnClick="BorrarAsync">Borrar</MudMenuItem>
+                    </MudMenu>
+                </span>
+            }
+        </div>
+    </TitleContent>
     <DialogContent>
         @if (_r is null)
         {
@@ -54,10 +72,12 @@
                             {
                                 var id = item.Id;
                                 <li @key="id">
-                                    <label class="@(item.Hecho ? "hecho" : "")">
-                                        <input type="checkbox" data-test="item-@id" checked="@item.Hecho" @onchange="() => AlternarAsync(id)" />
-                                        <span>@item.Texto</span>
-                                    </label>
+                                    <div class="item @(item.Hecho ? "hecho" : "")">
+                                        <CheckHecho Hecho="item.Hecho" Etiqueta="@($"Hecho: {item.Texto}")" DataTest="@($"item-{id}")"
+                                                    HechoChanged="_ => AlternarAsync(id)" />
+                                        @* El texto también tilda (como el label de antes); el check es el que se anuncia. *@
+                                        <span class="texto-item" @onclick="() => AlternarAsync(id)">@item.Texto</span>
+                                    </div>
                                 </li>
                             }
                         </ul>
@@ -91,13 +111,6 @@
             </div>
         }
     </DialogContent>
-    <DialogActions>
-        <MudButton Color="Color.Error" data-test="borrar" OnClick="BorrarAsync">Borrar</MudButton>
-        <MudButton data-test="guardar-plantilla" OnClick="GuardarPlantillaAsync" Class="mr-auto"
-                   StartIcon="@Icons.Material.Outlined.ContentCopy">Guardar como plantilla</MudButton>
-        <MudButton data-test="cerrar" OnClick="() => MudDialog.Cancel()">Cerrar</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" data-test="editar" OnClick="Editar">Editar</MudButton>
-    </DialogActions>
 </MudDialog>
 
 @code {

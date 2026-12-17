@@ -12,6 +12,7 @@
     @* En el celular se recorre en dos pasos: la lista, y al tocar una categoría, solo esa sección. *@
     @if (!Pantalla.EsCelular || !_enSeccion)
     {
+    <div class="columna-categorias">
     <nav class="ac-panel categorias" aria-label="Categorías">
         @foreach (var (grupo, categorias) in Grupos)
         {
@@ -27,6 +28,8 @@
             }
         }
     </nav>
+    <p class="version-app" data-test="version-app">@VersionApp.Texto</p>
+    </div>
     }
 
     @if (!Pantalla.EsCelular || _enSeccion)
@@ -52,8 +55,6 @@
     </section>
     }
 </div>
-
-<p class="version-app" data-test="version-app">@VersionApp.Texto</p>
 
 @code {
     // Tanda F4: las categorías, agrupadas por tema.

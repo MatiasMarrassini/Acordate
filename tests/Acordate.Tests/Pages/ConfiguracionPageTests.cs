@@ -14,10 +14,14 @@ public class ConfiguracionPageTests : MudBunitContext
     private readonly ConfiguracionService _cfg = new(new AlmacenConfiguracionEnMemoria());
     private readonly Acordate.Tests.Fakes.ClienteIaFalso _clienteIa = new();
     private readonly Acordate.Tests.Services.PreferenciaSistemaFalsa _sistema = new(oscuro: false);
+    private readonly BunitJSModuleInterop _ordenar;
 
     public ConfiguracionPageTests()
     {
         Services.AddSingleton(_cfg);
+        _ordenar = JSInterop.SetupModule("./js/acordate-ordenar.js");
+        _ordenar.SetupVoid("activar", _ => true).SetVoidResult();
+        _ordenar.SetupVoid("desactivar", _ => true).SetVoidResult();
         Services.AddSingleton<Acordate.Services.Ia.FabricaClienteIa>(_ => _clienteIa);
         _cfg.InicializarAsync().GetAwaiter().GetResult();
         var tema = new TemaService(_cfg, _sistema, new Acordate.Tests.Services.TemaDomFalso());
@@ -550,7 +554,7 @@ public class ConfiguracionPageTests : MudBunitContext
         cut.Find("input[data-test=mostrar-calendario]").Change(false);
         Assert.Equal(["calendario"], _cfg.Actual.PestanasOcultas);
 
-        cut.Find("[data-test=bajar-recordatorios]").Click();
+        cut.Find("[data-test=asa-recordatorios]").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "ArrowDown" });
         Assert.Equal(["inicio", "calendario", "notas", "recordatorios", "etiquetas", "hoy", "constancia"], _cfg.Actual.OrdenPestanas);
 
         cut.Find("input[data-test=mostrar-calendario]").Change(true);
@@ -558,10 +562,76 @@ public class ConfiguracionPageTests : MudBunitContext
     }
 
     [Fact]
-    public void MuestraLaVersionAbajo()
+    public void LaVersionVaDebajoDeLasCategorias()
     {
         var cut = Render<ConfiguracionPage>();
 
-        Assert.StartsWith("Versión", cut.Find("[data-test=version-app]").TextContent.Trim());
+        Assert.StartsWith("Versión", cut.Find(".columna-categorias > nav + [data-test=version-app]").TextContent.Trim());
+    }
+
+    private IRenderedComponent<ConfiguracionPage> Pestanas()
+    {
+        var cut = Render<ConfiguracionPage>();
+        cut.Find("[data-test=cat-pestanas]").Click();
+        return cut;
+    }
+
+    private static readonly string[] OrdenInicial = ["inicio", "calendario", "recordatorios", "notas", "etiquetas", "hoy", "constancia"];
+
+    private void Tecla(IRenderedComponent<ConfiguracionPage> cut, string clave, string tecla) =>
+        cut.Find($"[data-test=asa-{clave}]").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = tecla });
+
+    [Fact]
+    public void Pestanas_ActivaElArrastre()
+    {
+        Pestanas();
+        _ordenar.VerifyInvoke("activar");
+    }
+
+    [Fact]
+    public async Task Pestanas_Movido_GuardaElOrden()
+    {
+        var cut = Pestanas();
+        var seccion = cut.FindComponent<Acordate.Components.Configuracion.SeccionPestanas>();
+
+        await cut.InvokeAsync(() => seccion.Instance.MovidoAsync(0, 2));
+
+        Assert.Equal(["inicio", "recordatorios", "notas", "calendario", "etiquetas", "hoy", "constancia"], _cfg.Actual.OrdenPestanas);
+    }
+
+    [Fact]
+    public async Task Pestanas_Movido_MismoLugar_NoGuarda()
+    {
+        var cut = Pestanas();
+        var seccion = cut.FindComponent<Acordate.Components.Configuracion.SeccionPestanas>();
+
+        await cut.InvokeAsync(() => seccion.Instance.MovidoAsync(1, 1));
+
+        Assert.Empty(_cfg.Actual.OrdenPestanas);
+    }
+
+    [Fact]
+    public void Pestanas_InicioNoTieneAsa()
+    {
+        var cut = Pestanas();
+        Assert.Empty(cut.FindAll("[data-test=asa-inicio]"));
+        Assert.Empty(cut.FindAll("[data-test^=subir-], [data-test^=bajar-]"));
+    }
+
+    [Fact]
+    public void Pestanas_Teclado_FlechaArriba_Mueve()
+    {
+        var cut = Pestanas();
+        Tecla(cut, "notas", "ArrowUp");
+        Assert.Equal(["inicio", "calendario", "notas", "recordatorios", "etiquetas", "hoy", "constancia"], _cfg.Actual.OrdenPestanas);
+    }
+
+    [Fact]
+    public void Pestanas_Teclado_EnElBorde_NoHaceNada()
+    {
+        var cut = Pestanas();
+        Tecla(cut, "calendario", "ArrowUp");
+        Tecla(cut, "constancia", "ArrowDown");
+        Assert.Empty(_cfg.Actual.OrdenPestanas);
     }
 }

@@ -19,6 +19,7 @@ public class VerRecordatorioTests : MudBunitContext
     private readonly ConfiguracionService _cfg = new(new AlmacenConfiguracionEnMemoria());
     private readonly FakeTimeProvider _tiempo = new(new DateTimeOffset(Ahora, TimeSpan.Zero));
     private readonly IRenderedComponent<MudDialogProvider> _provider;
+    private readonly IRenderedComponent<MudPopoverProvider> _popovers;
 
     public VerRecordatorioTests()
     {
@@ -27,7 +28,7 @@ public class VerRecordatorioTests : MudBunitContext
         Services.AddSingleton(_cfg);
         Services.AddSingleton(new RecordatoriosService(_repo, _cfg, _tiempo));
         Services.AddSingleton(new GoogleCalendarService(new ClienteGoogleFalso(_tiempo), new RepositorioEnMemoria<EventoExterno>(), _cfg, _tiempo));
-        Render<MudPopoverProvider>();
+        _popovers = Render<MudPopoverProvider>();
         _provider = Render<MudDialogProvider>();
     }
 
@@ -55,6 +56,13 @@ public class VerRecordatorioTests : MudBunitContext
     }
 
     private void Click(string dataTest) => _provider.Find($"[data-test={dataTest}]").Click();
+
+    // Plantilla y borrar están en el menú «⋮» del título.
+    private void ClickMenu(string dataTest)
+    {
+        _provider.Find("[data-test=mas-acciones] button").Click();
+        _popovers.WaitForElement($"[data-test={dataTest}]").Click();
+    }
 
     // El del cartel de confirmación es el último: la vista también tiene un botón «Borrar».
     private void ClickBoton(string texto) =>
@@ -125,7 +133,7 @@ public class VerRecordatorioTests : MudBunitContext
         await _repo.GuardarAsync(r);
         var tarea = Abrir(r.Id);
 
-        Click("borrar");
+        ClickMenu("borrar");
 
         Assert.True(await tarea);
         Assert.Null(await _repo.ObtenerAsync(r.Id));
@@ -145,7 +153,7 @@ public class VerRecordatorioTests : MudBunitContext
         var r = await Guardado(google: "ev1");
         _ = Abrir(r.Id);
 
-        Click("borrar");
+        ClickMenu("borrar");
 
         _provider.WaitForAssertion(() => Assert.Contains("ev1", _cfg.Actual.EventosGoogleABorrar));
         avisos.WaitForAssertion(() => avisos.FindAll("button").Single(b => b.TextContent.Contains("Deshacer")).Click());
@@ -211,7 +219,7 @@ public class VerRecordatorioTests : MudBunitContext
         await _repo.GuardarAsync(r);
         _ = Abrir(r.Id);
 
-        _provider.Find($"input[data-test=item-{r.Checklist[1].Id}]").Change(true);
+        _provider.Find($"[data-test=item-{r.Checklist[1].Id}][role=checkbox]").Click();
 
         _provider.WaitForAssertion(() => Assert.True(_repo.ObtenerAsync(r.Id).Result!.Checklist[1].Hecho));
         Assert.NotEmpty(_provider.FindAll("[data-test=ver-recordatorio]"));
@@ -263,7 +271,7 @@ public class VerRecordatorioTests : MudBunitContext
         var r = await Guardado();
         _ = Abrir(r.Id);
 
-        Click("guardar-plantilla");
+        ClickMenu("guardar-plantilla");
 
         _provider.WaitForAssertion(() => Assert.Equal("Fiesta Lula", Assert.Single(_cfg.Actual.Plantillas).Nombre));
         avisos.WaitForAssertion(() => Assert.Contains("Plantilla guardada", avisos.Markup));
@@ -281,5 +289,38 @@ public class VerRecordatorioTests : MudBunitContext
         _ = Abrir(r.Id);
 
         Assert.Equal("DNI", _provider.Find("[data-test=ver-recordatorio] strong").TextContent);
+    }
+
+    [Fact]
+    public async Task SinPie_NoHayCerrar()
+    {
+        var r = await Guardado();
+        _ = Abrir(r.Id);
+
+        Assert.Empty(_provider.FindAll("[data-test=cerrar]"));
+        Assert.Empty(_provider.FindAll(".mud-dialog-actions"));
+    }
+
+    [Fact]
+    public async Task Editar_EstaEnElTitulo()
+    {
+        var r = await Guardado();
+        _ = Abrir(r.Id);
+
+        Assert.NotNull(_provider.Find(".mud-dialog-title [data-test=editar]"));
+        Assert.NotNull(_provider.Find(".mud-dialog-title [data-test=mas-acciones]"));
+    }
+
+    [Fact]
+    public async Task Ver_TocarElTextoDelItem_LoTilda()
+    {
+        var r = await Guardado();
+        r.Checklist = [new ItemChecklist { Texto = "Salón" }];
+        await _repo.GuardarAsync(r);
+        _ = Abrir(r.Id);
+
+        _provider.Find(".checklist .item .texto-item").Click();
+
+        _provider.WaitForAssertion(() => Assert.True(_repo.ObtenerAsync(r.Id).Result!.Checklist[0].Hecho));
     }
 }

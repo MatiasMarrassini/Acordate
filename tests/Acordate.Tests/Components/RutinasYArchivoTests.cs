@@ -60,7 +60,9 @@ public class RutinasYArchivoTests : MudBunitContext
         var r = Rutina("Sacar la basura", new Repeticion(FrecuenciaRepeticion.Diaria));
         var cut = Render<ListaRutinas>();
 
-        cut.Find($"input[data-test=hecha-{r.Id}]").Change(true);
+        var check = cut.Find($"[data-test=hecha-{r.Id}]");
+        Assert.Contains("check-hecho", check.ClassList);
+        check.Click();
 
         cut.WaitForAssertion(() => Assert.Contains("hecha", cut.Find($"[data-rutina='{r.Id}'] .rutina-titulo").ClassName));
         Assert.Contains(Hoy, r.DiasCompletados);
