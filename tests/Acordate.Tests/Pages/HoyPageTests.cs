@@ -90,15 +90,28 @@ public class HoyPageTests : MudBunitContext
     }
 
     [Fact]
-    public void ImportanteNoRepiteLoDeHoy()
+    public void Importante_SeparaHoyYSiguientes()
     {
         Guardar("Dentista", 9, 18);
         Guardar("Viaje", 12);
 
         var cut = Render<HoyPage>();
 
-        cut.WaitForAssertion(() => Assert.Contains("Viaje", cut.Find("[data-test=panel-importante]").TextContent));
-        Assert.DoesNotContain("Dentista", cut.Find("[data-test=panel-importante]").TextContent);
+        cut.WaitForAssertion(() => Assert.Contains("Dentista", cut.Find("[data-test=importante-hoy]").TextContent));
+        Assert.DoesNotContain("Viaje", cut.Find("[data-test=importante-hoy]").TextContent);
+        Assert.Contains("Viaje", cut.Find("[data-test=importante-siguientes]").TextContent);
+        Assert.DoesNotContain("Dentista", cut.Find("[data-test=importante-siguientes]").TextContent);
+    }
+
+    [Fact]
+    public void Importante_SinNadaHoy_IgualMuestraHoy()
+    {
+        Guardar("Viaje", 12);
+
+        var cut = Render<HoyPage>();
+
+        cut.WaitForAssertion(() => Assert.Contains("Viaje", cut.Find("[data-test=importante-siguientes]").TextContent));
+        Assert.Contains("Nada importante para hoy", cut.Find("[data-test=importante-hoy]").TextContent);
     }
 
     [Fact]

@@ -3,9 +3,43 @@
 
 <div class="ac-panel panel" data-test="panel-importante">
     <h2>Lo importante</h2>
-    @if (_lista.Count == 0)
+    @if (SepararHoy)
     {
-        <p class="vacio">@(SoloMasAdelante ? "Nada más adelante. 🎉" : "Nada urgente por ahora. 🎉")</p>
+        @* En Hoy: lo de hoy siempre arriba (aunque no haya nada) y lo que sigue debajo. *@
+        <section class="grupo" data-test="importante-hoy" aria-label="Importante hoy">
+            <h3>Hoy</h3>
+            @if (_deHoy.Count == 0)
+            {
+                <p class="vacio">Nada importante para hoy.</p>
+            }
+            @foreach (var r in _deHoy)
+            {
+                <div data-importante="@r.Id">
+                    <CardRecordatorio Recordatorio="r" Hoy="Hoy" AlClick="() => AlAbrir.InvokeAsync(r.Id)" />
+                </div>
+            }
+        </section>
+        <section class="grupo" data-test="importante-siguientes" aria-label="Importante más adelante">
+            <h3>Siguientes</h3>
+            @if (_lista.Count == 0)
+            {
+                <p class="vacio">Nada más adelante. 🎉</p>
+            }
+            @foreach (var r in _lista.Take(Maximo))
+            {
+                <div data-importante="@r.Id">
+                    <CardRecordatorio Recordatorio="r" Hoy="Hoy" AlClick="() => AlAbrir.InvokeAsync(r.Id)" />
+                </div>
+            }
+            @if (_lista.Count > Maximo)
+            {
+                <a class="ver-todos" href="recordatorios" data-test="ver-todos">Ver todos</a>
+            }
+        </section>
+    }
+    else if (_lista.Count == 0)
+    {
+        <p class="vacio">Nada urgente por ahora. 🎉</p>
     }
     else
     {
@@ -28,11 +62,15 @@
     [Parameter] public IReadOnlyList<Recordatorio> Recordatorios { get; set; } = [];
     [Parameter] public DateOnly Hoy { get; set; }
     [Parameter] public EventCallback<Guid> AlAbrir { get; set; }
-    /// <summary>Sin lo de hoy ni lo atrasado (en Hoy, que ya lo muestra).</summary>
-    [Parameter] public bool SoloMasAdelante { get; set; }
+    /// <summary>En Hoy: «Hoy» y «Siguientes» por separado (lo atrasado ya está al lado).</summary>
+    [Parameter] public bool SepararHoy { get; set; }
 
     private IReadOnlyList<Recordatorio> _lista = [];
+    private IReadOnlyList<Recordatorio> _deHoy = [];
 
-    protected override void OnParametersSet() =>
-        _lista = SoloMasAdelante ? AgendaInicio.LoImportanteMasAdelante(Recordatorios, Hoy) : AgendaInicio.LoImportante(Recordatorios);
+    protected override void OnParametersSet()
+    {
+        _deHoy = SepararHoy ? AgendaInicio.LoImportanteDeHoy(Recordatorios, Hoy) : [];
+        _lista = SepararHoy ? AgendaInicio.LoImportanteMasAdelante(Recordatorios, Hoy) : AgendaInicio.LoImportante(Recordatorios);
+    }
 }
