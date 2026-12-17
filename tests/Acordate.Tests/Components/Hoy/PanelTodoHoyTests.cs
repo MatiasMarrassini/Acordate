@@ -143,4 +143,22 @@ public class PanelTodoHoyTests : MudBunitContext
         Assert.Empty(cut.FindAll("[data-test=todo-pendientes]"));
         Assert.Empty(_todo.Estado.Pendientes);
     }
+
+    [Fact]
+    public void CargaDespuesDeDibujar_MuestraLoGuardado()
+    {
+        // Hoy dibuja el panel antes de que termine de cargar lo guardado.
+        ConPendienteDeAyer();
+        _almacen.GuardarAsync(new EstadoTodo
+        {
+            Actual = new DiaTodo { Fecha = new DateOnly(2026, 12, 16), Renglones = [new RenglonTodo { Texto = "Comprar yerba", EsTarea = true }] },
+            UltimoEsTarea = false,
+        }).GetAwaiter().GetResult();
+        var cut = Render<PanelTodoHoy>();
+
+        cut.InvokeAsync(() => _todo.IniciarAsync()).GetAwaiter().GetResult();
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-test=todo-pendientes]")));
+        Assert.Equal("false", cut.Find("[data-test=todo-tipo]").GetAttribute("aria-pressed"));
+    }
 }

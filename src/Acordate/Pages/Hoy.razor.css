@@ -22,3 +22,4 @@
 .externo .punto { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .externo .titulo { font-weight: 600; }
 .dia { padding: 0; overflow: hidden; margin-bottom: 18px; }
+.vacio { margin-bottom: 12px; }

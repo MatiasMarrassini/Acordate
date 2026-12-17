@@ -76,17 +76,26 @@
     private string _textoEdicion = "";
     private ElementReference _campoEdicion;
     private bool _enfocar;
+    private bool _tipoTomado;
 
     private DateOnly Hoy => DateOnly.FromDateTime(Tiempo.GetLocalNow().DateTime);
     private IReadOnlyList<RenglonTodo> Renglones => Todo.Estado.Actual?.Renglones ?? [];
 
     protected override void OnInitialized()
     {
-        _esTarea = Todo.Estado.UltimoEsTarea;
+        TomarTipo();
         Todo.Cambio += AlCambiar;
     }
 
-    private void AlCambiar() => InvokeAsync(StateHasChanged);
+    // El tipo del campo arranca como el del último renglón agregado, apenas se sabe.
+    private void TomarTipo()
+    {
+        if (_tipoTomado || !Todo.Cargado) return;
+        _tipoTomado = true;
+        _esTarea = Todo.Estado.UltimoEsTarea;
+    }
+
+    private void AlCambiar() => InvokeAsync(() => { TomarTipo(); StateHasChanged(); });
 
     protected override async Task OnAfterRenderAsync(bool primera)
     {

@@ -12,6 +12,8 @@ public sealed class TodoHoyService(IAlmacenTodo almacen, ICanalTodo canal, Notas
     private bool _iniciado;
 
     public EstadoTodo Estado { get; private set; } = new();
+    /// <summary>Ya se leyó lo guardado (antes de eso, <see cref="Estado"/> está vacío).</summary>
+    public bool Cargado { get; private set; }
     public event Action? Cambio;
 
     private DateOnly Hoy => DateOnly.FromDateTime(tiempo.GetLocalNow().DateTime);
@@ -20,6 +22,7 @@ public sealed class TodoHoyService(IAlmacenTodo almacen, ICanalTodo canal, Notas
     public async Task IniciarAsync()
     {
         await CargarAsync();
+        Cambio?.Invoke();
         if (_iniciado) return;
         _iniciado = true;
         await canal.EscucharAsync(async () => { await CargarAsync(); Cambio?.Invoke(); });
@@ -29,6 +32,7 @@ public sealed class TodoHoyService(IAlmacenTodo almacen, ICanalTodo canal, Notas
     {
         Estado = await almacen.CargarAsync() ?? new EstadoTodo();
         if (TodoHoy.AlAbrir(Estado, Hoy)) await almacen.GuardarAsync(Estado);
+        Cargado = true;
     }
 
     /// <summary>Por si la app quedó abierta pasada la medianoche.</summary>
