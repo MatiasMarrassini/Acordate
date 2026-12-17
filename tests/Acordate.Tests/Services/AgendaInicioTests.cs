@@ -227,4 +227,14 @@ public class AgendaInicioTests
     [Fact]
     public void Externos_FueraDelRango_NoAparecen() =>
         Assert.Empty(AgendaInicio.ExternosPorDia([Externo("Viejo", new(2026, 10, 1, 9, 0, 0), new(2026, 10, 1, 10, 0, 0))], new(2026, 12, 1), new(2026, 12, 31)));
+
+    [Fact]
+    public void LoImportanteMasAdelante_SacaHoyYAtrasados()
+    {
+        var hoy = new DateOnly(2026, 12, 17);
+        var lista = AgendaInicio.LoImportanteMasAdelante(
+            [R("Atrasado", new(2026, 12, 16)), R("Hoy", hoy), R("Después", new(2026, 12, 20)), R("Alta sin fecha", null, imp: Importancia.Alta)], hoy);
+
+        Assert.Equal(["Alta sin fecha", "Después"], lista.Select(r => r.Titulo).Order());
+    }
 }

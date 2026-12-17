@@ -75,6 +75,10 @@ public static class AgendaInicio
             .ThenBy(r => r.Orden)
             .ToList();
 
+    /// <summary>Lo importante sin lo de hoy ni lo atrasado (para Hoy, que eso ya lo muestra al lado).</summary>
+    public static IReadOnlyList<Recordatorio> LoImportanteMasAdelante(IEnumerable<Recordatorio> todos, DateOnly hoy) =>
+        LoImportante(todos).Where(r => r.Fecha is null || r.Fecha > hoy).ToList();
+
     public static IReadOnlyList<Recordatorio> RutinasDeHoy(IEnumerable<Recordatorio> todos, DateOnly hoy) =>
         todos
             .Where(r => r.Tipo == TipoRecordatorio.Rutina && !r.Archivado && Recurrencia.OcurreEn(r, hoy))

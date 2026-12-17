@@ -1,4 +1,18 @@
-.hoy { max-width: 560px; }
+.columnas { display: flex; flex-direction: column; }
+.izquierda, .derecha { display: contents; }
+.derecha > div { margin-bottom: 16px; }
+.o-todo { order: 1; }
+.o-atrasado { order: 2; }
+.o-dia { order: 3; }
+.o-rutina { order: 4; margin-bottom: 16px; }
+.o-importante { order: 5; }
+.o-rachas { order: 6; }
+
+/* A todo el ancho (Matías usa Hoy así): dos columnas. */
+@media (min-width: 1100px) {
+    .columnas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); gap: 16px; align-items: start; }
+    .izquierda, .derecha { display: block; }
+}
 .fecha { font-size: 15px; font-weight: 400; opacity: .7; margin-left: 8px; }
 .seccion { margin: 0 0 18px; }
 .seccion h2 { font-size: 15px; margin: 0 0 8px; opacity: .85; }
