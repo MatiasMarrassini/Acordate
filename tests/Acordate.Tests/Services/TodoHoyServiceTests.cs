@@ -192,4 +192,35 @@ public class TodoHoyServiceTests
         Assert.Empty(s.Estado.Actual!.Renglones);
         Assert.Null(await _almacen.CargarAsync());
     }
+
+    [Fact]
+    public async Task AntesDeCargar_NoPisaLoGuardado()
+    {
+        var s = await IniciadoAsync();
+        await s.AgregarAsync("Guardado", true);
+        var frio = Nuevo(new CanalTodoFalso());
+
+        await frio.AgregarAsync("Apurado", true);
+
+        await frio.IniciarAsync();
+        Assert.Equal(["Guardado"], frio.Estado.Actual!.Renglones.Select(r => r.Texto));
+    }
+
+    [Fact]
+    public async Task RecargaLenta_NoDeshaceUnCambioHechoMientras()
+    {
+        var controlado = new AlmacenTodoControlado(_almacen);
+        var s = new TodoHoyService(controlado, _canal, new NotasService(_notasRepo, _tiempo), _tiempo);
+        await s.IniciarAsync();
+        await s.AgregarAsync("Llamar", true);
+        var id = s.Estado.Actual!.Renglones[0].Id;
+
+        controlado.Freno = new TaskCompletionSource();
+        var recarga = _canal.CambiarAfueraAsync();   // volvió a la pestaña: empieza a recargar
+        await s.AlternarAsync(id);                   // y mientras tanto tacha
+        controlado.Freno.SetResult();
+        await recarga;
+
+        Assert.True(s.Estado.Actual!.Renglones[0].Hecho);
+    }
 }

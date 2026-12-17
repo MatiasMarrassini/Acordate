@@ -15,6 +15,7 @@ public class HoyPageTests : MudBunitContext
 {
     private static readonly DateTime Ahora = new(2026, 12, 9, 10, 0, 0);
     private readonly RepositorioEnMemoria<Recordatorio> _repo = new();
+    private readonly AlmacenTodoControlado _almacenTodo = new(new AlmacenTodoEnMemoria());
 
     public HoyPageTests()
     {
@@ -24,7 +25,7 @@ public class HoyPageTests : MudBunitContext
         Services.AddSingleton<TimeProvider>(tiempo);
         Services.AddSingleton(cfg);
         Services.AddSingleton(new RecordatoriosService(_repo, cfg, tiempo));
-        Services.AddSingleton(new TodoHoyService(new AlmacenTodoEnMemoria(), new CanalTodoFalso(),
+        Services.AddSingleton(new TodoHoyService(_almacenTodo, new CanalTodoFalso(),
             new NotasService(new RepositorioEnMemoria<Nota>(), tiempo), tiempo));
         Services.AddSingleton(new GoogleCalendarService(new ClienteGoogleFalso(tiempo, configurado: false), new RepositorioEnMemoria<EventoExterno>(), cfg, tiempo));
         Render<MudPopoverProvider>();
@@ -98,5 +99,16 @@ public class HoyPageTests : MudBunitContext
 
         cut.WaitForAssertion(() => Assert.Contains("Viaje", cut.Find("[data-test=panel-importante]").TextContent));
         Assert.DoesNotContain("Dentista", cut.Find("[data-test=panel-importante]").TextContent);
+    }
+
+    [Fact]
+    public void SiFallaElToDo_LoDemasSeVeIgual()
+    {
+        _almacenTodo.Fallar = true;
+        Guardar("Banco", 8);
+
+        var cut = Render<HoyPage>();
+
+        cut.WaitForAssertion(() => Assert.Contains("Banco", cut.Find("[data-test=hoy-atrasados]").TextContent));
     }
 }

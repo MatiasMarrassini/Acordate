@@ -79,9 +79,20 @@
         // A medianoche cambia el día.
         _reloj = Tiempo.CreateTimer(_ => InvokeAsync(async () => { await Todo.RevisarDiaAsync(); StateHasChanged(); }),
             null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
-        await Todo.IniciarAsync();
+        var todo = IniciarTodoAsync();
         _activos = await Svc.ObtenerActivosAsync();
         if (Google is { } google) _externos = await google.EventosAsync();
+        await todo;
+    }
+
+    // El To do es un panel al costado: si no carga, lo demás de Hoy se ve igual.
+    private async Task IniciarTodoAsync()
+    {
+        try { await Todo.IniciarAsync(); }
+        catch (Exception e) when (e is JSException or InvalidOperationException or System.Text.Json.JsonException)
+        {
+            Console.Error.WriteLine($"No se pudo cargar el To do de hoy: {e.Message}");
+        }
     }
 
     private Task AbrirAsync(Guid id) => AbrirRecordatorio.EditarAsync(Dialogos, id);

@@ -10,6 +10,8 @@ namespace Acordate.Services;
 public sealed class TodoHoyService(IAlmacenTodo almacen, ICanalTodo canal, NotasService notas, TimeProvider tiempo)
 {
     private bool _iniciado;
+    // Cuántas veces se guardó: una recarga que empezó antes de un guardado no lo pisa con lo viejo.
+    private int _guardados;
 
     public EstadoTodo Estado { get; private set; } = new();
     /// <summary>Ya se leyó lo guardado (antes de eso, <see cref="Estado"/> está vacío).</summary>
@@ -30,7 +32,10 @@ public sealed class TodoHoyService(IAlmacenTodo almacen, ICanalTodo canal, Notas
 
     private async Task CargarAsync()
     {
-        Estado = await almacen.CargarAsync() ?? new EstadoTodo();
+        var antes = _guardados;
+        var leido = await almacen.CargarAsync();
+        if (Cargado && _guardados != antes) return;
+        Estado = leido ?? new EstadoTodo();
         if (TodoHoy.AlAbrir(Estado, Hoy)) await almacen.GuardarAsync(Estado);
         Cargado = true;
     }
@@ -38,7 +43,7 @@ public sealed class TodoHoyService(IAlmacenTodo almacen, ICanalTodo canal, Notas
     /// <summary>Por si la app quedó abierta pasada la medianoche.</summary>
     public async Task RevisarDiaAsync()
     {
-        if (TodoHoy.AlAbrir(Estado, Hoy)) await GuardarAsync();
+        if (Cargado && TodoHoy.AlAbrir(Estado, Hoy)) await GuardarAsync();
     }
 
     public Task AgregarAsync(string texto, bool esTarea)
@@ -130,6 +135,9 @@ public sealed class TodoHoyService(IAlmacenTodo almacen, ICanalTodo canal, Notas
 
     private async Task GuardarAsync()
     {
+        // Antes de leer lo guardado no se guarda nada: pisaría el To do y los días pendientes.
+        if (!Cargado) return;
+        _guardados++;
         await almacen.GuardarAsync(Estado);
         await canal.AvisarAsync();
         Cambio?.Invoke();
