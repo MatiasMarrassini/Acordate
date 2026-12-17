@@ -1,0 +1,41 @@
+.check-hecho {
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 2px solid var(--ac-texto2);
+    border-radius: 50%;
+    background: transparent;
+    cursor: pointer;
+    transition: background-color .18s ease, border-color .18s ease, transform .12s ease;
+}
+
+.check-hecho:hover { border-color: var(--mud-palette-primary); }
+.check-hecho:active { transform: scale(.9); }
+.check-hecho:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: 2px; }
+
+.check-hecho svg {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: #fff;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0;
+    transform: scale(.6);
+    transition: opacity .18s ease, transform .18s ease;
+}
+
+.check-hecho.hecho {
+    background: var(--mud-palette-primary);
+    border-color: var(--mud-palette-primary);
+}
+
+.check-hecho.hecho svg { opacity: 1; transform: scale(1); }
+
+@media (prefers-reduced-motion: reduce) {
+    .check-hecho, .check-hecho svg { transition: none; }
+}
