@@ -339,7 +339,8 @@ input[type=checkbox] { accent-color: var(--mud-palette-primary); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after {
+    /* Las barras de «cargando» de MudBlazor quedan: muestran que algo pasa. */
+    *:not(.mud-progress-linear *), *::before, *::after {
         animation-duration: .01ms !important;
         animation-iteration-count: 1 !important;
         transition-duration: .01ms !important;

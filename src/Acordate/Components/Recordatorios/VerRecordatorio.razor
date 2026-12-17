@@ -75,7 +75,8 @@
                                     <div class="item @(item.Hecho ? "hecho" : "")">
                                         <CheckHecho Hecho="item.Hecho" Etiqueta="@($"Hecho: {item.Texto}")" DataTest="@($"item-{id}")"
                                                     HechoChanged="_ => AlternarAsync(id)" />
-                                        <span>@item.Texto</span>
+                                        @* El texto también tilda (como el label de antes); el check es el que se anuncia. *@
+                                        <span class="texto-item" @onclick="() => AlternarAsync(id)">@item.Texto</span>
                                     </div>
                                 </li>
                             }

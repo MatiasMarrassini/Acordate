@@ -42,8 +42,6 @@ else if (_bienvenida is false)
     {
         Cfg.Cambio += AlCambiar;
         Tema.Cambio += AlCambiar;
-        _ruta = RutaPagina.Clave(Nav.ToBaseRelativePath(Nav.Uri));
-        Nav.LocationChanged += AlNavegar;
 
         // La landing manda ?empezar=google|invitado: se usa y se saca de la dirección.
         var uri = new Uri(Nav.Uri);
@@ -66,18 +64,12 @@ else if (_bienvenida is false)
 
     private void AlCambiar() => InvokeAsync(StateHasChanged);
 
-    private void AlNavegar(object? _, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
-    {
-        var ruta = RutaPagina.Clave(Nav.ToBaseRelativePath(e.Location));
-        if (ruta == _ruta) return;
-        _ruta = ruta;
-        InvokeAsync(StateHasChanged);
-    }
+    // Se calcula cuando el Router pasa la página nueva (Body), en el mismo dibujado: así la página se crea una sola vez.
+    protected override void OnParametersSet() => _ruta = RutaPagina.Clave(Nav.ToBaseRelativePath(Nav.Uri));
 
     public void Dispose()
     {
         Cfg.Cambio -= AlCambiar;
         Tema.Cambio -= AlCambiar;
-        Nav.LocationChanged -= AlNavegar;
     }
 }

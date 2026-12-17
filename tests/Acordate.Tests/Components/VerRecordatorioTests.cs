@@ -310,4 +310,17 @@ public class VerRecordatorioTests : MudBunitContext
         Assert.NotNull(_provider.Find(".mud-dialog-title [data-test=editar]"));
         Assert.NotNull(_provider.Find(".mud-dialog-title [data-test=mas-acciones]"));
     }
+
+    [Fact]
+    public async Task Ver_TocarElTextoDelItem_LoTilda()
+    {
+        var r = await Guardado();
+        r.Checklist = [new ItemChecklist { Texto = "Salón" }];
+        await _repo.GuardarAsync(r);
+        _ = Abrir(r.Id);
+
+        _provider.Find(".checklist .item .texto-item").Click();
+
+        _provider.WaitForAssertion(() => Assert.True(_repo.ObtenerAsync(r.Id).Result!.Checklist[0].Hecho));
+    }
 }
