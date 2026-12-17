@@ -1,3 +1,4 @@
+using System.Reflection;
 using Microsoft.JSInterop;
 
 namespace Acordate.Services;
@@ -33,4 +34,22 @@ public sealed class VersionApp(IJSRuntime js)
 
     /// <summary>Pasa a la versión nueva y recarga la página.</summary>
     public async Task ActualizarAsync() => await (await Modulo()).InvokeVoidAsync("actualizar");
+
+    /// <summary>La versión que está corriendo, para mostrar en Configuración (p. ej. «Versión del 17/12/2026 · 84c110b»).</summary>
+    public static string Texto { get; } = Formatear(
+        typeof(VersionApp).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion,
+        typeof(VersionApp).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+            .FirstOrDefault(a => a.Key == "FechaCompilacion")?.Value);
+
+    /// <param name="informacional">«1.0.0+&lt;commit&gt;»: el SDK le agrega el commit de git al compilar.</param>
+    /// <param name="fecha">Fecha de compilación, «aaaa-mm-dd».</param>
+    public static string Formatear(string? informacional, string? fecha)
+    {
+        var partes = (informacional ?? "").Split('+', 2);
+        var commit = partes.Length > 1 && partes[1].Length > 0 ? partes[1][..Math.Min(7, partes[1].Length)] : null;
+        var texto = DateOnly.TryParseExact(fecha, "yyyy-MM-dd", out var dia)
+            ? $"Versión del {dia:dd/MM/yyyy}"
+            : $"Versión {partes[0]}".TrimEnd();
+        return commit is null ? texto : $"{texto} · {commit}";
+    }
 }

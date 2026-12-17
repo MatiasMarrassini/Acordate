@@ -556,4 +556,12 @@ public class ConfiguracionPageTests : MudBunitContext
         cut.Find("input[data-test=mostrar-calendario]").Change(true);
         Assert.Empty(_cfg.Actual.PestanasOcultas);
     }
+
+    [Fact]
+    public void MuestraLaVersionAbajo()
+    {
+        var cut = Render<ConfiguracionPage>();
+
+        Assert.StartsWith("Versión", cut.Find("[data-test=version-app]").TextContent.Trim());
+    }
 }
