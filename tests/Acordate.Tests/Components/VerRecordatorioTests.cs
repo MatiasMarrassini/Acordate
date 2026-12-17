@@ -211,7 +211,7 @@ public class VerRecordatorioTests : MudBunitContext
         await _repo.GuardarAsync(r);
         _ = Abrir(r.Id);
 
-        _provider.Find($"input[data-test=item-{r.Checklist[1].Id}]").Change(true);
+        _provider.Find($"[data-test=item-{r.Checklist[1].Id}][role=checkbox]").Click();
 
         _provider.WaitForAssertion(() => Assert.True(_repo.ObtenerAsync(r.Id).Result!.Checklist[1].Hecho));
         Assert.NotEmpty(_provider.FindAll("[data-test=ver-recordatorio]"));

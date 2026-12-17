@@ -588,7 +588,7 @@ public class DialogoRecordatorioTests : MudBunitContext
         item.KeyDown(new KeyboardEventArgs { Key = "Enter" });
 
         _provider.WaitForAssertion(() =>
-            Assert.Contains(_provider.FindAll(".checklist input[type=checkbox]"), c => c.GetAttribute("aria-label") == "Hecho: Comprar la torta"));
+            Assert.Contains(_provider.FindAll(".checklist [role=checkbox]"), c => c.GetAttribute("aria-label") == "Hecho: Comprar la torta"));
     }
 
     [Fact]
@@ -755,5 +755,20 @@ public class DialogoRecordatorioTests : MudBunitContext
         _ = AbrirNuevo(TipoRecordatorio.Importante);
 
         Assert.Null(SwitchRacha());
+    }
+
+    [Fact]
+    public async Task Checklist_TildarConCheckRedondo()
+    {
+        var r = RecordatorioFactory.Crear(TipoRecordatorio.Importante, "Cumple", Ahora);
+        r.Checklist = [new ItemChecklist { Texto = "Salón" }];
+        await _repo.GuardarAsync(r);
+        _ = AbrirEdicion(r.Id);
+        Click("seccion-checklist");
+
+        _provider.Find("[data-test=item-hecho][role=checkbox]").Click();
+        Click("guardar");
+
+        _provider.WaitForAssertion(() => Assert.True(_repo.ObtenerAsync(r.Id).Result!.Checklist[0].Hecho));
     }
 }

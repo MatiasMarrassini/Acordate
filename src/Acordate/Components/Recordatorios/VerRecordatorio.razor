@@ -54,10 +54,11 @@
                             {
                                 var id = item.Id;
                                 <li @key="id">
-                                    <label class="@(item.Hecho ? "hecho" : "")">
-                                        <input type="checkbox" data-test="item-@id" checked="@item.Hecho" @onchange="() => AlternarAsync(id)" />
+                                    <div class="item @(item.Hecho ? "hecho" : "")">
+                                        <CheckHecho Hecho="item.Hecho" Etiqueta="@($"Hecho: {item.Texto}")" DataTest="@($"item-{id}")"
+                                                    HechoChanged="_ => AlternarAsync(id)" />
                                         <span>@item.Texto</span>
-                                    </label>
+                                    </div>
                                 </li>
                             }
                         </ul>

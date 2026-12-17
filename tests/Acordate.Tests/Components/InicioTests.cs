@@ -129,7 +129,7 @@ public class InicioTests : MudBunitContext
         var r = Guardar("Sacar la basura", null, TipoRecordatorio.Rutina, hora: new(8, 0));
         var cut = Render<PanelRutinaHoy>(p => p.Add(c => c.Recordatorios, Activos()).Add(c => c.Hoy, Hoy));
 
-        cut.Find($"[data-test=tildar-{r.Id}]").Change(true);
+        cut.Find($"[data-test=tildar-{r.Id}]").Click();
 
         cut.WaitForAssertion(() => Assert.Equal([Hoy], _repo.ObtenerAsync(r.Id).GetAwaiter().GetResult()!.DiasCompletados));
         cut.Render(p => p.Add(c => c.Recordatorios, Activos()));
@@ -388,5 +388,20 @@ public class InicioTests : MudBunitContext
         cut.Find($"[data-racha-inicio='{r.Id}']").Click();
 
         _dialogos.WaitForAssertion(() => Assert.Equal("Racha actual 2 · Mejor 2", _dialogos.Find("[data-test=det-racha]").TextContent.Trim()));
+    }
+
+    [Fact]
+    public void RutinaHoy_TildarNoAbreElRecordatorio()
+    {
+        var r = Guardar("Sacar la basura", null, TipoRecordatorio.Rutina, hora: new(8, 0));
+        var abierto = false;
+        var cut = Render<PanelRutinaHoy>(p => p.Add(c => c.Recordatorios, Activos()).Add(c => c.Hoy, Hoy)
+            .Add(c => c.AlAbrir, (Guid _) => abierto = true));
+
+        var check = cut.Find($"[data-test=tildar-{r.Id}]");
+        Assert.Equal("checkbox", check.GetAttribute("role"));
+        check.Click();
+
+        Assert.False(abierto);
     }
 }

@@ -15,8 +15,8 @@
         {
             var hecha = r.DiasCompletados.Contains(Hoy);
             <div class="ac-card fila" data-rutina-hoy="@r.Id" @onclick="() => AlAbrir.InvokeAsync(r.Id)">
-                <input type="checkbox" aria-label="Hecha hoy" data-test="tildar-@r.Id" checked="@hecha"
-                       @onclick:stopPropagation @onchange="e => Svc.MarcarRutinaAsync(r.Id, Hoy, e.Value is true)" />
+                <CheckHecho Hecho="hecha" Etiqueta="Hecha hoy" DataTest="@($"tildar-{r.Id}")"
+                            HechoChanged="v => Svc.MarcarRutinaAsync(r.Id, Hoy, v)" />
                 <span class="hora">@(r.Hora is { } h ? PresentacionRecordatorio.Hora(h, PresentacionRecordatorio.Doce(ServiciosHora)) : "—")</span>
                 <span class="rutina-titulo @(hecha ? "hecha" : "")">@r.Titulo</span>
                 <FueguitoRacha Rutina="r" Hoy="Hoy" />

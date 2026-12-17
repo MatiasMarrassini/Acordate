@@ -311,3 +311,6 @@ h2, h3 { letter-spacing: -.01em; }
         font-size: 16px !important;
     }
 }
+
+/* Los checkbox de «elegir» (calendarios, filtros, pestañas) siguen cuadrados, con el color del tema. Los de «hecho» son CheckHecho. */
+input[type=checkbox] { accent-color: var(--mud-palette-primary); }
